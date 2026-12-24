@@ -1,0 +1,36 @@
+-- Corrects names that the source cut off or misspelled. Source: 2024 census preliminary report, Department of Census and Statistics, table A5.
+-- The reason for each one is in fixtures/divisions/name-corrections.csv.
+UPDATE division SET name_si = 'ශ්‍රී ජයවර්ධනපුර කෝට්ටේ' WHERE code = 'LK-1124';
+UPDATE division SET name_ta = 'ஸ்ரீ ஜெயவர்த்தனபுர கோட்டை' WHERE code = 'LK-1124';
+UPDATE division SET name_si = 'කළුතර' WHERE code = 'LK-1321';
+UPDATE division SET name_ta = 'வெலிவிடிய-திவிதுர' WHERE code = 'LK-3130';
+UPDATE division SET name_si = 'කිරින්ද පුහුල්වැල්ල' WHERE code = 'LK-3233';
+UPDATE division SET name_ta = 'கிரிந்த புகல்வெல்ல' WHERE code = 'LK-3233';
+UPDATE division SET name_si = 'වලිකාමම් බටහිර (චන්කානයි)' WHERE code = 'LK-4106';
+UPDATE division SET name_si = 'වලිකාමම් නිරිත (සන්ඩිලිපායි)' WHERE code = 'LK-4109';
+UPDATE division SET name_si = 'වලිකාමම් උතුර' WHERE code = 'LK-4112';
+UPDATE division SET name_si = 'වලිකාමම් දකුණ (උඩුවිල්)' WHERE code = 'LK-4115';
+UPDATE division SET name_si = 'වඩමරාඩ්චි නිරිත (කරවෙඩ්ඩි)' WHERE code = 'LK-4121';
+UPDATE division SET name_si = 'වඩමරාඩ්චි නැගෙනහිර' WHERE code = 'LK-4124';
+UPDATE division SET name_si = 'වඩමරාඩ්චි උතුර (පේදුරුතුඩුව)' WHERE code = 'LK-4127';
+UPDATE division SET name_si = 'තෙන්මරඩ්චි (චාවාකච්චේරි)' WHERE code = 'LK-4130';
+UPDATE division SET name_si = 'පච්චිලෙයිපල්ලි' WHERE code = 'LK-4503';
+UPDATE division SET name_ta = 'கோரளைப்பற்று வடக்கு (வாகரை)' WHERE code = 'LK-5103';
+UPDATE division SET name_ta = 'கோரளைப்பற்று மேற்கு (ஓட்டமாவடி)' WHERE code = 'LK-5106';
+UPDATE division SET name_ta = 'கோரளைப்பற்று தெற்கு (கிரான்)' WHERE code = 'LK-5110';
+UPDATE division SET name_ta = 'மண்முனை தென்மேற்கு' WHERE code = 'LK-5130';
+UPDATE division SET name_si = 'මන්මුනෙයි දකුණ හා එරුවිල් පත්තු' WHERE code = 'LK-5136';
+UPDATE division SET name_ta = 'மண்முனை தெற்கு மற்றும் எருவில் பற்று' WHERE code = 'LK-5136';
+UPDATE division SET name_si = 'කල්මුනේ උතුර' WHERE code = 'LK-5221';
+UPDATE division SET name_ta = 'கல்முனை வடக்கு' WHERE code = 'LK-5221';
+UPDATE division SET name_ta = 'வெருகல் (ஈச்சிலம்பற்று)' WHERE code = 'LK-5333';
+UPDATE division SET name_ta = 'பண்டுவஸ்நுவர மேற்கு' WHERE code = 'LK-6145';
+UPDATE division SET name_si = 'පඬුවස්නුවර නැගෙනහිර' WHERE code = 'LK-6148';
+UPDATE division SET name_ta = 'பண்டுவஸ்நுவர கிழக்கு' WHERE code = 'LK-6148';
+UPDATE division SET name_si = 'කුලියාපිටිය නැගෙනහිර' WHERE code = 'LK-6169';
+UPDATE division SET name_ta = 'குளியாப்பிட்டிய கிழக்கு' WHERE code = 'LK-6169';
+UPDATE division SET name_ta = 'குளியாப்பிட்டிய மேற்கு' WHERE code = 'LK-6172';
+UPDATE division SET name_si = 'මධ්‍යම නුවරගම් පළාත' WHERE code = 'LK-7115';
+UPDATE division SET name_ta = 'நுவரகம பலாத்த மத்தி' WHERE code = 'LK-7115';
+UPDATE division SET name_si = 'නැගෙනහිර නුවරගම් පළාත' WHERE code = 'LK-7133';
+UPDATE division SET name_ta = 'நுவரகம பலாத்த கிழக்கு' WHERE code = 'LK-7133';

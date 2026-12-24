@@ -8,10 +8,14 @@ now shows community warnings only, so that part was taken out.
 Source: [lk_admin_regions](https://github.com/nuuuwan/lk_admin_regions) (MIT) at ea5c426, fetched 2026-12-24. A volunteer project, not an official list.
 
 - All 340 Divisional Secretariat divisions load with a code, a shape and a name in English, Sinhala and Tamil.
-- **About 30 of the 680 Sinhala and Tamil names are cut off at 18 characters**, mostly in Jaffna, Batticaloa, Kurunegala and
-  Anuradhapura. Kalutara in Sinhala is also misspelled (කඵතර, should be කළුතර). The English names are complete. To be
-  corrected in phase 2, from an official list, with a new migration.
-- **Kalmunai and Kalmunai North** have the same Sinhala and Tamil name, and their shapes overlap. A pin in the overlap belongs to both.
+- **31 Sinhala and Tamil names were cut off**, most of them at 17 or 18 characters. Kalutara was misspelled in Sinhala, and Kalmunai North had the
+  same names as Kalmunai. Corrected on 2026-12-24 by migration V3, from table A5 of the
+  [2024 census preliminary report](https://www.statistics.gov.lk/Resource/en/Population/CPH_2024/Population_Preliminary_Report.pdf),
+  read from the pages by eye because the text in the PDF comes out damaged. Each name and its reason:
+  `fixtures/divisions/name-corrections.csv`. The report has mistakes too (its Tamil name for Kalutara), so names that were complete were left alone.
+- **Kalmunai and Kalmunai North** overlap. A pin in the overlap belongs to both. The source also lists separate pieces of these two
+  as holes; the server's repair turns them back into land.
+- For six divisions the size in the source is not the size of its own shape (Kalmunai: 12.7 and 6.5 square kilometres).
 - 138 of the 340 shapes cross themselves slightly. Repair them when loading.
 - The small map gives a different division from the medium one for about 0.5% of points. Use `e4_medium` (15 MB) on the
   server and the small one on the web map.
@@ -34,4 +38,4 @@ Tested with `gvenzl/oracle-free:23.26.4-slim-faststart`.
 
 ## Not checked
 
-- The division names in any language against an official list.
+- The other 646 Sinhala and Tamil names, and the English ones, against an official list.

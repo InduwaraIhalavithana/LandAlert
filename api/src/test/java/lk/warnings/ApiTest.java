@@ -9,7 +9,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.*;
@@ -32,20 +34,31 @@ class ApiTest extends OracleTest {
             .andExpect(jsonPath("$[0].nameTa").value("கொழும்பு"));
     }
 
-    /** Reads the source file again, so a wrong, swapped or damaged name in the migration is caught. */
-    @Test void the_database_holds_exactly_the_names_in_the_source_file() throws Exception {
+    /** Reads the source files again, so a wrong, swapped or damaged name in a migration is caught. */
+    @Test void the_database_holds_exactly_the_names_in_the_source_file_with_its_corrections() throws Exception {
         List<String> lines = Files.readAllLines(Path.of("../fixtures/divisions/dsds.tsv"));
         assertEquals(341, lines.size());
+        Map<String, String> corrected = new HashMap<>();
+        for (String line : Files.readAllLines(Path.of("../fixtures/divisions/name-corrections.csv")).stream().skip(1).toList()) {
+            String[] c = line.split(",", 4);
+            assertNull(corrected.put(c[0] + c[1], c[2]), line);
+        }
+        assertEquals(34, corrected.size());
         for (String line : lines.subList(1, lines.size())) {
             String[] c = line.split("\t", -1);
             List<String> others = List.of(c[5].split(","));
             var row = jdbc.sql("SELECT name_en, name_si, name_ta FROM division WHERE code = ?").param(c[0]).query().singleRow();
             String si = (String) row.get("NAME_SI"), ta = (String) row.get("NAME_TA");
             assertEquals(c[1], row.get("NAME_EN"));
-            assertTrue(others.contains(si) && others.contains(ta), c[0]);
+            String rightSi = corrected.remove(c[0] + "si"), rightTa = corrected.remove(c[0] + "ta");
+            assertTrue(rightSi == null ? others.contains(si) : rightSi.equals(si) && !others.contains(si), c[0]);
+            assertTrue(rightTa == null ? others.contains(ta) : rightTa.equals(ta) && !others.contains(ta), c[0]);
             assertTrue(si.codePoints().anyMatch(p -> Character.UnicodeScript.of(p) == Character.UnicodeScript.SINHALA), c[0]);
             assertTrue(ta.codePoints().anyMatch(p -> Character.UnicodeScript.of(p) == Character.UnicodeScript.TAMIL), c[0]);
         }
+        assertEquals(Map.of(), corrected, "Corrections for a code that does not exist");
+        for (String column : List.of("name_si", "name_ta"))
+            assertEquals(340, jdbc.sql("SELECT COUNT(DISTINCT " + column + ") FROM division").query(Integer.class).single(), column);
     }
 
     @Test void the_old_name_kotmale_points_to_both_new_divisions() {

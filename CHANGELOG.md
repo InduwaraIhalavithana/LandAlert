@@ -1,5 +1,10 @@
 # Changelog
 
+## Phase 2: accounts and places (being built)
+
+- 34 Sinhala and Tamil area names corrected from the 2024 census report, each with its reason in `fixtures/divisions/name-corrections.csv`.
+- The server works out the area of an exact spot from the detailed map. Nothing uses it yet.
+
 ## Phase 1: foundations (2026-12-24)
 
 - API: Spring Boot with Flyway on Oracle, the 340 divisions with their other spellings, one error format, request ids,
