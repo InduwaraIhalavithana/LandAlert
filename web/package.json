@@ -1,5 +1,5 @@
 {
-  "name": "area-warnings-web",
+  "name": "landalert-web",
   "version": "0.1.0",
   "scripts": {
     "start": "ng serve",

@@ -12,7 +12,7 @@
 	<artifactId>api</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name>api</name>
-	<description>Official disaster warnings for one area, in three languages</description>
+	<description>Disaster warnings from the community, in three languages</description>
 	<properties>
 		<java.version>17</java.version>
 		<springdoc.version>3.3.1</springdoc.version>

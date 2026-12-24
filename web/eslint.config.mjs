@@ -13,6 +13,8 @@ export default tseslint.config(
     ],
     processor: angular.processInlineTemplates,
     rules: {
+      // The logo is a component with only a template.
+      '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
       // Component styles become <style> tags, which our Content-Security-Policy blocks. Use src/styles/.
       'no-restricted-syntax': [
         'error',

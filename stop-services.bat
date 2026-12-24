@@ -1,5 +1,5 @@
 @echo off
-title Area Warnings ^| Stop
+title LandAlert ^| Stop
 cls
 setlocal EnableExtensions
 set "ROOT=%~dp0"
@@ -7,18 +7,18 @@ cd /d "%ROOT%"
 
 echo.
 echo  ============================================================
-echo    Area Warnings ^| Stopping
+echo    LandAlert ^| Stopping
 echo  ============================================================
 echo.
 
 where docker >nul 2>&1 || set "PATH=%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin;%ProgramFiles%\Docker\Docker\resources\bin;%PATH%"
 docker info >nul 2>&1
 if errorlevel 1 (
-    echo  Docker Desktop is not running, so Area Warnings is already stopped.
+    echo  Docker Desktop is not running, so LandAlert is already stopped.
     goto :done
 )
 if not exist "%ROOT%.env" (
-    echo  Area Warnings was never started from this folder.
+    echo  LandAlert was never started from this folder.
     goto :done
 )
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%scripts\check-project-folder.ps1"
@@ -30,7 +30,7 @@ if errorlevel 1 (
     echo  [!] Docker could not stop everything. Read the message above.
     goto :done
 )
-echo  Area Warnings is stopped.
+echo  LandAlert is stopped.
 
 :done
 echo.

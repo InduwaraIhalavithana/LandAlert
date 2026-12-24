@@ -3,6 +3,7 @@ import { I18n } from '../i18n/i18n';
 
 @Component({
   selector: 'app-help',
+  host: { class: 'wrap' },
   template: `
     <h1>{{ t().helpTitle }}</h1>
     <p class="lead">{{ t().helpLead }}</p>

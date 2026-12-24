@@ -3,10 +3,8 @@
 .env.*
 !.env.example
 
-# DMC landslide PDFs: no permission to publish them. Never commit one, whatever its folder.
+# No PDFs: scripts/check-repo.sh refuses them too.
 *.pdf
-fixtures/landslides/pdf/
-fixtures/landslides/pdf-copied-days/
 
 # Build output
 target/

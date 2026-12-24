@@ -5,8 +5,12 @@
 - API: Spring Boot with Flyway on Oracle, the 340 divisions with their other spellings, one error format, request ids,
   health check that tests the database, a database account that cannot change tables.
 - Web: home, areas, help and not-found pages in Sinhala, Tamil and English, light and dark, strict security headers.
+- Home page: photos of Sri Lanka behind the heading, four per theme, changing at random with a pause button,
+  a map of all areas to search and choose from, what people can post, how a warning is confirmed, emergency numbers.
+- Direction changed by the owner: community warnings only, no official ones. The phase 0 work on official sources was taken out.
+- Name and logo: LandAlert, in deep blue and turquoise. The full logo, the icons and the README logo come from one script.
 - One-command start and stop, CI, weekly dependency updates.
 
 ## Phase 0: proof (2026-12-24)
 
-- Showed that the sources can be read and matched. See [FINDINGS.md](FINDINGS.md).
+- Showed that the area data loads in three languages and that Oracle runs in the memory available. See [FINDINGS.md](FINDINGS.md).

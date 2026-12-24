@@ -1,99 +1,208 @@
 <section class="hero">
-  <div class="hero-text">
-    <h1>{{ t().homeTitle }}</h1>
-    <p class="lead">{{ t().homeLead }}</p>
-    <div class="card strong">
+  <div class="wrap hero-row">
+    <div class="now panel">
       <app-icon name="alert" />
-      <div>
-        <h2>{{ t().notYetTitle }}</h2>
-        <p>{{ t().notYetText }}</p>
-      </div>
+      <p>
+        <strong>{{ t().notYetTitle }}</strong>
+        {{ t().notYetText }}
+      </p>
+    </div>
+    <ul class="quick">
+      <li>
+        <a href="/#map" (click)="go($event, mapPart)"><app-icon name="pin" />{{ t().quickMap }}</a>
+      </li>
+      <li>
+        <a href="/#types" (click)="go($event, typesPart)"
+          ><app-icon name="slope" />{{ t().quickTypes }}</a
+        >
+      </li>
+      <li>
+        <a href="/#how" (click)="go($event, howPart)"
+          ><app-icon name="people" />{{ t().quickHow }}</a
+        >
+      </li>
+      <li>
+        <a href="tel:117"><app-icon name="phone" />{{ t().quickEmergency }} <strong>117</strong></a>
+      </li>
+    </ul>
+    <div class="say">
+      <app-photos />
+      <h1>{{ t().homeTitle }}</h1>
+    </div>
+    <div class="find">
+      @if (divisions.error()) {
+        <div class="panel" role="alert">
+          <app-icon name="refresh" />
+          <div>
+            <p>
+              <strong>{{ t().statusDown }}</strong>
+              {{ t().statusDownText }}
+            </p>
+            <button type="button" class="button" (click)="divisions.reload()">
+              {{ t().retry }}
+            </button>
+          </div>
+        </div>
+      } @else {
+        <div class="search">
+          <label for="find">{{ t().areasSearch }}</label>
+          <div class="search-box">
+            <app-icon name="search" />
+            <input
+              id="find"
+              type="search"
+              autocomplete="off"
+              maxlength="60"
+              [value]="text()"
+              (input)="text.set(box.value)"
+              #box
+            />
+          </div>
+          <ul class="choices">
+            @for (choice of choices(); track choice.code) {
+              <li>
+                <button
+                  type="button"
+                  [attr.aria-pressed]="picked() === choice.code"
+                  (click)="choose(choice.code, mapPart)"
+                >
+                  {{ choice.name }}
+                </button>
+              </li>
+            }
+          </ul>
+          <p class="count">
+            <span role="status">{{
+              divisions.isLoading()
+                ? t().statusLoading
+                : text().trim()
+                  ? lit().size
+                    ? i18n.count(t().areasFound, lit().size)
+                    : t().areasNone
+                  : i18n.count(t().statusAreas, divisions.value()?.length ?? 0)
+            }}</span>
+            <a routerLink="/areas">{{ t().seeAreas }}</a>
+          </p>
+        </div>
+      }
     </div>
   </div>
-  <div class="island" aria-hidden="true">
-    <svg class="island-map"><use href="/map.svg#lk" /></svg>
-    <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
-  </div>
 </section>
 
-<section aria-labelledby="sources">
-  <h2 id="sources">{{ t().sourcesTitle }}</h2>
-  <ul class="grid three">
-    <li>
-      <a class="card link" href="https://www.meteo.gov.lk/" target="_blank" rel="noopener">
-        <app-icon name="storm" />
-        <span
-          ><strong>{{ t().sourceMet }}</strong
-          >{{ t().sourceMetText }}<span class="hidden">{{ t().newTab }}</span></span
-        >
-        <app-icon class="out" name="out" />
-      </a>
-    </li>
-    <li>
-      <a class="card link" href="https://www.dmc.gov.lk/" target="_blank" rel="noopener">
-        <app-icon name="wave" />
-        <span
-          ><strong>{{ t().sourceDmc }}</strong
-          >{{ t().sourceDmcText }}<span class="hidden">{{ t().newTab }}</span></span
-        >
-        <app-icon class="out" name="out" />
-      </a>
-    </li>
-    <li>
-      <a class="card link" href="https://www.nbro.gov.lk/" target="_blank" rel="noopener">
-        <app-icon name="slope" />
-        <span
-          ><strong>{{ t().sourceNbro }}</strong
-          >{{ t().sourceNbroText }}<span class="hidden">{{ t().newTab }}</span></span
-        >
-        <app-icon class="out" name="out" />
-      </a>
-    </li>
-  </ul>
-</section>
-
-<div class="split">
-  <section aria-labelledby="how">
-    <h2 id="how">{{ t().howTitle }}</h2>
-    <ol class="card steps">
-      <li>
-        <app-icon name="collect" /><strong>{{ t().how1 }}</strong
-        ><span>{{ t().how1Text }}</span>
-      </li>
-      <li>
-        <app-icon name="pin" /><strong>{{ t().how2 }}</strong
-        ><span>{{ t().how2Text }}</span>
-      </li>
-      <li>
-        <app-icon name="bell" /><strong>{{ t().how3 }}</strong
-        ><span>{{ t().how3Text }}</span>
-      </li>
-    </ol>
-  </section>
-
-  <section aria-labelledby="status">
-    <h2 id="status">{{ t().statusTitle }}</h2>
-    <div class="card status" role="status">
-      @if (divisions.isLoading()) {
-        <app-icon class="spin" name="refresh" />
-        <p>
-          <strong>{{ t().statusLoading }}</strong>
-        </p>
-      } @else if (divisions.error()) {
-        <app-icon name="alert" />
-        <p>
-          <strong>{{ t().statusDown }}</strong>{{ t().statusDownText }}
-        </p>
-        <button type="button" class="button" (click)="divisions.reload()">{{ t().retry }}</button>
+<div class="wrap map-part" id="map" #mapPart>
+  <section class="map-text" aria-labelledby="map-title">
+    <h2 id="map-title">{{ t().mapTitle }}</h2>
+    <div aria-live="polite">
+      @if (names(); as a) {
+        <div class="chosen panel">
+          <app-icon name="pin" />
+          <div>
+            <p class="names">
+              @for (n of a; track n.language) {
+                <span [lang]="n.language">{{ n.name }}</span>
+              }
+            </p>
+            <p>{{ t().notYetTitle }}</p>
+          </div>
+        </div>
       } @else {
-        <app-icon name="check" />
-        <p>
-          <strong>{{ t().statusOk }}</strong>{{
-            i18n.count(t().statusAreas, divisions.value()?.length ?? 0)
-          }}
-        </p>
-        <a class="button" routerLink="/areas">{{ t().seeAreas }}</a>
+        <div class="chosen panel">
+          <app-icon name="pin" />
+          <p>{{ t().mapChoose }}</p>
+        </div>
       }
     </div>
   </section>
+  <div class="chart">
+    <app-area-map
+      [lit]="lit()"
+      [picked]="picked()"
+      (pick)="picked.set($event)"
+      (point)="pointed.set($event)"
+    />
+    <p class="chart-name" aria-hidden="true">{{ label() }}</p>
+  </div>
+  <section class="types" aria-labelledby="types">
+    <h2 id="types" #typesPart>{{ t().typesTitle }}</h2>
+    <ul>
+      @for (type of types(); track type.icon) {
+        <li><app-icon [name]="type.icon" />{{ type.name }}</li>
+      }
+    </ul>
+  </section>
+</div>
+
+<div class="wrap home">
+  <div class="split">
+    <section aria-labelledby="how">
+      <h2 id="how" #howPart>{{ t().howTitle }}</h2>
+      <ol class="stairs">
+        @for (s of steps(); track $index) {
+          <li [class]="'stair s' + ($index + 1)">
+            <div class="block">
+              <strong>{{ s.big }}</strong><span>{{ s.unit }}</span>
+            </div>
+            <h3>{{ $index + 1 }}. {{ s.name }}</h3>
+            <p>{{ s.text }}</p>
+          </li>
+        }
+      </ol>
+    </section>
+
+    <section aria-labelledby="numbers">
+      <h2 id="numbers">{{ t().numbersTitle }}</h2>
+      <ul class="calls">
+        <li>
+          <a class="main-call" href="tel:117"
+            ><app-icon name="phone" /><strong>117</strong><span>{{ t().number117 }}</span></a
+          >
+        </li>
+        <li>
+          <a href="tel:1990"
+            ><strong>1990</strong><span>{{ t().number1990 }}</span></a
+          >
+        </li>
+        <li>
+          <a href="tel:119"
+            ><strong>119</strong><span>{{ t().number119 }}</span></a
+          >
+        </li>
+        <li>
+          <a href="tel:110"
+            ><strong>110</strong><span>{{ t().number110 }}</span></a
+          >
+        </li>
+      </ul>
+    </section>
+  </div>
+
+  <section class="how" aria-labelledby="rules">
+    <app-logo />
+    <div>
+      <h2 id="rules">{{ t().rulesTitle }}</h2>
+      <ul class="steps">
+        <li>
+          <app-icon name="alert" /><strong>{{ t().rule1 }}</strong
+          ><span>{{ t().rule1Text }}</span>
+        </li>
+        <li>
+          <app-icon name="lock" /><strong>{{ t().rule2 }}</strong
+          ><span>{{ t().rule2Text }}</span>
+        </li>
+        <li>
+          <app-icon name="phone" /><strong>{{ t().rule3 }}</strong
+          ><span>{{ t().rule3Text }}</span>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <p class="photo-credit">
+    {{ t().photos }}:
+    @for (p of photos; track p.page) {
+      <a [href]="p.page" target="_blank" rel="noopener">{{ t()[p.name] }}</a>, {{ p.by }},
+      <a [href]="p.licence.url" target="_blank" rel="noopener">{{ p.licence.name }}</a>;
+    }
+    {{ t().photosChanged }}
+  </p>
 </div>

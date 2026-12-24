@@ -32,7 +32,8 @@ export class App {
   );
   private readonly pageTitle = computed(() => {
     const key = this.titleKey();
-    return key ? `${this.t()[key]} | ${this.t().siteName}` : this.t().siteName;
+    const site = this.t().brandStart + this.t().brandEnd;
+    return key ? `${this.t()[key]} | ${site}` : `${site} | ${this.t().homeTitle}`;
   });
 
   constructor() {

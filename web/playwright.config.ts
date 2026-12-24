@@ -9,7 +9,7 @@ export default defineConfig({
   workers: process.env['CI'] ? 2 : 4,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: process.env['SITE_URL'] ?? 'http://localhost:4200',
+    baseURL: process.env['SITE_URL'] ?? 'http://localhost:8300',
     // On the owner's computer use the installed Chrome, so nothing has to be downloaded.
     channel: process.env['CI'] ? undefined : 'chrome',
     contextOptions: { reducedMotion: 'reduce' },

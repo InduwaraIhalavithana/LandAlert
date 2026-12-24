@@ -19,10 +19,11 @@ const plain = (text: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}]/gu, '');
 
-/** Finds a name in any of the three languages, whatever the capitals, spaces and hyphens. */
+/** Finds a name in any of the three languages, whatever the capitals, spaces and hyphens. Names that start with the text come first. */
 export function search(divisions: Division[], text: string): Division[] {
   const wanted = plain(text);
-  return divisions.filter((d) =>
-    [d.nameEn, d.nameSi, d.nameTa].some((name) => plain(name).includes(wanted)),
-  );
+  const names = (d: Division) => [d.nameEn, d.nameSi, d.nameTa].map(plain);
+  const starts = (d: Division) => names(d).some((name) => name.startsWith(wanted));
+  const found = divisions.filter((d) => names(d).some((name) => name.includes(wanted)));
+  return [...found.filter(starts), ...found.filter((d) => !starts(d))];
 }

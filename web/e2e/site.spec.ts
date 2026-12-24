@@ -51,11 +51,17 @@ for (const language of LANGUAGES) {
       for (const width of [320, 390, 768, 1024, 1280, 1536, 1745, 1920]) {
         await page.setViewportSize({ width, height: 900 });
         const wide = await page.evaluate(() =>
-          [...document.querySelectorAll('body *:not(.ring):not(.skip)')]
+          [...document.querySelectorAll('body *:not(.skip):not(.ring)')]
             .filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1)
             .map((e) => `${e.tagName}.${e.className}`),
         );
         expect(wide, `${path} at ${width}`).toEqual([]);
+        const cut = await page.evaluate(() =>
+          [...document.querySelectorAll('.top a, .top button')]
+            .filter((e) => e.scrollWidth > e.clientWidth + 1)
+            .map((e) => e.textContent.trim()),
+        );
+        expect(cut, `words cut in the header, ${path} at ${width}`).toEqual([]);
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
           `${path} at ${width}`,
@@ -69,8 +75,133 @@ test('the home page says it has no warnings and shows the areas from the databas
   page,
 }) => {
   await open(page, '/');
-  await expect(page.getByText('No warnings are collected yet')).toBeVisible();
+  await expect(page.getByText('No community warnings yet')).toBeVisible();
   await expect(page.getByText('Areas loaded: 340')).toBeVisible();
+});
+
+for (const [language, title] of [
+  ['en', 'LandAlert | Disaster warnings from your community'],
+  ['si', 'ලෑන්ඩ් ඇලර්ට් | ඔබේ ප්‍රජාවෙන් ආපදා අනතුරු ඇඟවීම්'],
+  ['ta', 'லேண்ட் அலர்ட் | உங்கள் சமூகத்திடமிருந்து அனர்த்த எச்சரிக்கைகள்'],
+]) {
+  test(`the browser tab says what the site is, ${language}`, async ({ page }) => {
+    await open(page, '/', language);
+    await expect(page).toHaveTitle(title);
+  });
+}
+
+test('an area can be chosen from the search and from the map', async ({ page }) => {
+  await open(page, '/');
+  await expect(page.locator('.chart .area')).toHaveCount(340);
+  await expect(page.locator('.names')).toHaveCount(0);
+  await page.getByLabel('Search for an area').fill('Kaduwela');
+  await expect(page.locator('.chart .area.lit')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Kaduwela' }).click();
+  // The map is further down, so the choice must bring it into view.
+  await expect(page.locator('.chosen')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.names')).toContainText('Kaduwela');
+  await expect(page.locator('.names')).toContainText('කඩුවෙල');
+  await expect(page.locator('.chart .area.picked')).toHaveCount(1);
+  // The reader's own language comes first.
+  await page.getByRole('button', { name: 'සිංහල' }).click();
+  await expect(page.locator('.names span').first()).toHaveText('කඩුවෙල');
+  await page.getByRole('button', { name: 'English' }).click();
+  // The middle of a wide area, so the click lands inside it.
+  await page.locator('.chart .area[data-code="LK-7112"]').click();
+  await expect(page.locator('.names')).not.toContainText('Kaduwela');
+  await expect(page.locator('.now')).toContainText('No community warnings yet');
+});
+
+const PHOTOS = {
+  light: ['ella', 'ella-rock', 'knuckles', 'mirissa'],
+  dark: ['clouds', 'dawn', 'galle', 'storm'],
+};
+
+for (const theme of THEMES) {
+  for (const [width, end] of [
+    [1280, ''],
+    [390, '-phone'],
+  ] as const) {
+    test(`with reduced motion only one ${theme} photo is loaded at ${width}`, async ({
+      browser,
+    }) => {
+      const seen = await Promise.all(
+        [0, 0.3, 0.6, 0.9].map(async (random) => {
+          const page = await browser.newPage({ viewport: { width, height: 844 } });
+          await page.addInitScript((r) => (Math.random = () => r), random);
+          const photos: string[] = [];
+          page.on('response', (r) => {
+            // A missing file would be answered with the start page, so the type matters.
+            if (r.url().endsWith('.webp') && r.headers()['content-type'] === 'image/webp')
+              photos.push(/([a-z-]+)-[A-Z0-9]{8}/.exec(r.url())?.[1] ?? r.url());
+          });
+          await open(page, '/', 'en', theme);
+          await page.waitForLoadState('networkidle');
+          await expect(page.locator('.photo-button')).toHaveCount(0);
+          await page.close();
+          return photos;
+        }),
+      );
+      // Four visits, one photo each, together all the photos of the theme.
+      expect(seen.map((s) => s.length)).toEqual([1, 1, 1, 1]);
+      expect(seen.flat().sort()).toEqual(PHOTOS[theme].map((p) => p + end));
+    });
+  }
+}
+
+for (const width of [1280, 390]) {
+  test(`the photos change by themselves, and the button stops them, at ${width}`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width, height: 844 },
+      reducedMotion: 'no-preference',
+    });
+    const page = await context.newPage();
+    await page.clock.install();
+    await open(page, '/');
+    const now = () => page.locator('.photo.on').getAttribute('src');
+    const next = async () => {
+      // Only a loaded photo is shown, so wait for both.
+      await expect
+        .poll(() =>
+          page.locator('.photo').evaluateAll((all) => {
+            const images = all as HTMLImageElement[];
+            return images.length === 2 && images.every((i) => i.naturalWidth > 0);
+          }),
+        )
+        .toBe(true);
+      await page.clock.runFor(10_000);
+    };
+    for (let i = 0; i < 5; i++) {
+      const before = await now();
+      await next();
+      await expect.poll(now).not.toBe(before);
+      await expect(page.locator('.photo.on')).toHaveCSS('opacity', '1');
+    }
+    await page.getByRole('button', { name: 'Stop changing photos' }).click();
+    const stopped = await now();
+    await page.clock.runFor(60_000);
+    expect(await now()).toBe(stopped);
+    await page.getByRole('button', { name: 'Change photos again' }).click();
+    await next();
+    await expect.poll(now).not.toBe(stopped);
+    const result = await new AxeBuilder({ page }).include('.hero').analyze();
+    expect(result.violations.map((v) => v.id)).toEqual([]);
+    await context.close();
+  });
+}
+
+test('the quick links on a phone go to their part of the page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, '/');
+  for (const id of ['map', 'types', 'how']) {
+    await page.locator(`.quick a[href="/#${id}"]`).click();
+    const top = () => page.locator(`#${id}`).evaluate((e) => e.getBoundingClientRect().top);
+    await expect.poll(top).toBeLessThan(50);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(await top()).toBeGreaterThan(400);
+  }
 });
 
 test('changing language keeps the typed text, scroll position and theme, and is remembered', async ({
@@ -88,7 +219,7 @@ test('changing language keeps the typed text, scroll position and theme, and is 
   expect(Math.abs((await page.evaluate(() => window.scrollY)) - 200)).toBeLessThan(30);
   await page.reload();
   await expect(page.locator('h1')).toHaveText('ප්‍රදේශ');
-  await expect(page).toHaveTitle('ප්‍රදේශ | ප්‍රදේශ අනතුරු ඇඟවීම්');
+  await expect(page).toHaveTitle('ප්‍රදේශ | ලෑන්ඩ් ඇලර්ට්');
 });
 
 test('a search finds an area in any language, and an unknown name can be cleared', async ({

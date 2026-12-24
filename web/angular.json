@@ -25,6 +25,7 @@
                 "input": "public"
               }
             ],
+            "loader": { ".webp": "file" },
             "styles": ["src/styles/fonts.css", "src/styles/tokens.css", "src/styles/site.css"]
           },
           "configurations": {
@@ -66,7 +67,7 @@
           },
           "defaultConfiguration": "development",
           "options": {
-            "port": 4200,
+            "port": 8300,
             "proxyConfig": "proxy.conf.json"
           }
         },

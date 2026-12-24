@@ -31,6 +31,12 @@ describe('divisions', () => {
     expect(search([colombo, jaEla], 'Atlantis')).toEqual([]);
   });
 
+  it('puts names that start with the text first', () => {
+    const kaduwela = { ...colombo, nameEn: 'Kaduwela' };
+    const weligama = { ...jaEla, nameEn: 'Weligama' };
+    expect(search([kaduwela, weligama], 'wel')).toEqual([weligama, kaduwela]);
+  });
+
   it('gives the name in the chosen language', () => {
     expect([nameOf(colombo, 'en'), nameOf(colombo, 'si'), nameOf(colombo, 'ta')]).toEqual([
       'Colombo',

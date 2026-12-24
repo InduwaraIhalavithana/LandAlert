@@ -1,17 +1,23 @@
-# Area Warnings
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+  <img src="docs/logo-light.svg" alt="" width="180">
+</picture>
 
-Official disaster warnings for one area in Sri Lanka, in Sinhala, Tamil and English. A student project that runs on one
-computer. **Not an official service. In danger, call 117.**
+# LandAlert
+
+Disaster warnings from people in your area of Sri Lanka, in Sinhala, Tamil and English: one person posts, others nearby
+confirm, everyone near the place is alerted. A student project that runs on one computer. **The warnings are not official.
+In danger, call 117.**
 
 **State:** phase 1 (foundations) is built. The site opens in three languages with light and dark themes and shows the 340
-Divisional Secretariat divisions from its database. **It does not collect any warnings yet**; that is phase 2.
+Divisional Secretariat divisions from its database. **Nobody can post a warning yet**; that comes next.
 
 ## Run it (Windows)
 
 You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) with about 3 GB of free memory and 8 GB of disk.
 
 1. Double-click `start-services.bat`. The first time takes several minutes. It makes `.env` with random passwords.
-2. Open <http://localhost:4200>.
+2. Open <http://localhost:8300>.
 3. Double-click `stop-services.bat` to stop. The data is kept.
 
 On Linux or macOS: copy `.env.example` to `.env`, fill in the three values (letters and digits, starting with a letter),
@@ -20,7 +26,7 @@ then `docker compose up -d --build --wait`.
 ## How it fits together
 
 ```
-browser -> web (nginx, :4200) -> /api -> api (Spring Boot, :8400) -> oracle (:1521)
+browser -> web (nginx, :8300) -> /api -> api (Spring Boot, :8301) -> oracle (:8302)
 ```
 
 | Folder | Holds |
@@ -28,18 +34,17 @@ browser -> web (nginx, :4200) -> /api -> api (Spring Boot, :8400) -> oracle (:15
 | `api/` | Java 17, Spring Boot. One package per feature. Flyway migrations in `src/main/resources/db/migration` |
 | `web/` | Angular. Texts in `src/app/i18n`, colours and sizes in `src/styles/tokens.css` |
 | `database/` | Runs once on a new database: makes the API's own limited account |
-| `fixtures/` | Test data: divisions, simulated weather warnings, the volunteer's landslide data |
-| `proof/`, `oracle/` | The phase 0 proof. Not part of the site and not run by CI; its landslide tests need PDFs that are not in git. The readers move to `api/` in phase 2 |
-| `scripts/` | Make the division migration and the map; checks used by the launchers and CI |
+| `fixtures/` | The divisions: names, shapes, other spellings |
+| `docs/` | The logo for this page |
+| `scripts/` | Make the division migration, the map and the logo; checks used by the launchers and CI |
 
 Rules worth knowing:
 
 - **Two database accounts.** Flyway signs in as the owner of the tables. The API can only do what a migration grants it.
 - **Translations are typed.** A text missing in Sinhala or Tamil stops the build.
 - **No component styles and no inline styles.** The Content-Security-Policy blocks them, and the linter refuses them.
-- **Yellow, amber and red are only for warning levels.**
-- **The DMC landslide PDFs are never committed.** We have no permission to publish them. `scripts/check-repo.sh` fails if
-  one gets in, under any name.
+- **Yellow, amber and red are only for the warnings themselves.**
+- **No PDFs, `.env` files or passwords in git.** `scripts/check-repo.sh` fails if one gets in, under any name.
 
 ## Work on it
 
@@ -57,6 +62,21 @@ Needs Java 17 and Node 22. The tests start their own throwaway Oracle, so **stop
 
 ## Sources and licences
 
-Area names and shapes: [lk_admin_regions](https://github.com/nuuuwan/lk_admin_regions) (MIT). Landslide copy:
-[lk_dmc_landslides](https://github.com/nuuuwan/lk_dmc_landslides) (MIT). Fonts: Noto Sans (SIL Open Font License).
-What was learned about each source: [FINDINGS.md](FINDINGS.md). Changes: [CHANGELOG.md](CHANGELOG.md).
+The code is under the [MIT licence](LICENSE). The photos, fonts and area data are not: they keep their own licences, below.
+
+Area names and shapes: [lk_admin_regions](https://github.com/nuuuwan/lk_admin_regions) (MIT). Fonts: Noto Sans (SIL Open Font License).
+
+Photos, cropped and with changed colours. They keep their own licence; the two CC BY-SA ones stay CC BY-SA 4.0 in our copies too.
+
+| File in `web/src/styles/photos/` | Photo | By | Licence |
+|---|---|---|---|
+| `galle` | [Galle Lighthouse](https://commons.wikimedia.org/wiki/File:Galle_Lighthouse_1.jpg) | Philip Nalangan | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `ella` | [Ella Valley](https://commons.wikimedia.org/wiki/File:Ella_Valley,_Sri_Lanka,_Slopes.jpg) | Vyacheslav Argenberg | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `storm` | [Rain clouds over the sea](https://commons.wikimedia.org/wiki/File:Dark_clouds_gathering_before_a_storm.jpg) | Nethmi Gunasekera | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `dawn` | [Knuckles before sunrise](https://commons.wikimedia.org/wiki/File:Just_before_morning.jpg) | MalinduEhala | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `clouds` | [Ella hills](https://commons.wikimedia.org/wiki/File:Sri_Lanka_Ella_%2816520384968%29.jpg) | Peyman Zehtab Fard | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| `mirissa` | [Mirissa](https://commons.wikimedia.org/wiki/File:Mirissa_beach_aerial_%2829448581263%29.jpg) | dronepicr | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| `ella-rock` | [Ella Rock](https://commons.wikimedia.org/wiki/File:Ella,_Sri_Lanka,_Ella_rock.jpg) | Vyacheslav Argenberg | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `knuckles` | [Knuckles mountains](https://commons.wikimedia.org/wiki/File:Knuckles_5.jpg) | Javith Dulnita | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
+What was learned about the area data and Oracle: [FINDINGS.md](FINDINGS.md). Changes: [CHANGELOG.md](CHANGELOG.md).

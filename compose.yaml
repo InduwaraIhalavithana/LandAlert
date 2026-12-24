@@ -9,7 +9,7 @@ services:
       APP_USER_PASSWORD: ${APP_USER_PASSWORD:?Run start-services.bat, it makes .env}
       API_DB_PASSWORD: ${API_DB_PASSWORD:?Run start-services.bat, it makes .env}
       TZ: UTC
-    ports: ["127.0.0.1:1521:1521"]
+    ports: ["127.0.0.1:8302:1521"]
     mem_limit: 2g
     volumes:
       - db-data:/opt/oracle/oradata
@@ -24,19 +24,19 @@ services:
       APP_USER_PASSWORD: ${APP_USER_PASSWORD:?}
       API_DB_PASSWORD: ${API_DB_PASSWORD:?}
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
-    ports: ["127.0.0.1:8400:8400"]
+    ports: ["127.0.0.1:8301:8301"]
     mem_limit: 512m
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     depends_on: { oracle: { condition: service_healthy } }
-    healthcheck: { test: ["CMD", "curl", "-fsS", "http://localhost:8400/actuator/health"], interval: 10s, timeout: 10s, retries: 12, start_period: 30s }
+    healthcheck: { test: ["CMD", "curl", "-fsS", "http://localhost:8301/actuator/health"], interval: 10s, timeout: 10s, retries: 12, start_period: 30s }
     restart: unless-stopped
 
   web:
     build: web
-    ports: ["127.0.0.1:4200:8080"]
+    ports: ["127.0.0.1:8300:8080"]
     mem_limit: 64m
     read_only: true
     tmpfs: [/tmp]

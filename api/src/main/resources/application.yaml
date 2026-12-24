@@ -1,6 +1,6 @@
 # Settings without a default (${NAME}) stop the start-up with a clear message when they are missing.
 server:
-  port: 8400
+  port: 8301
   shutdown: graceful
 spring:
   application:

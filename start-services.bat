@@ -1,5 +1,5 @@
 @echo off
-title Area Warnings ^| Start
+title LandAlert ^| Start
 cls
 setlocal EnableExtensions
 set "ROOT=%~dp0"
@@ -7,7 +7,7 @@ cd /d "%ROOT%"
 
 echo.
 echo  ============================================================
-echo    Area Warnings ^| Starting
+echo    LandAlert ^| Starting
 echo  ============================================================
 echo.
 
@@ -19,7 +19,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%scripts\env-file.ps1"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%scripts\check-project-folder.ps1" || goto :fail
 
 REM -- The ports must be free, unless this project's own containers hold them.
-for %%s in (web:4200 api:8400 oracle:1521) do for /f "tokens=1,2 delims=:" %%a in ("%%s") do call :check_port %%a %%b || goto :fail
+for %%s in (web:8300 api:8301 oracle:8302) do for /f "tokens=1,2 delims=:" %%a in ("%%s") do call :check_port %%a %%b || goto :fail
 
 REM -- One at a time: building both together with the database running can use up Docker's memory.
 echo  [2/4] Building the API ^(the first time takes several minutes^)...
@@ -37,16 +37,16 @@ if errorlevel 1 (
 
 echo.
 echo  ============================================================
-echo    Area Warnings is running.
+echo    LandAlert is running.
 echo.
-echo    Website  :  http://localhost:4200
-echo    API      :  http://localhost:8400/api/v1/divisions
+echo    Website  :  http://localhost:8300
+echo    API      :  http://localhost:8301/api/v1/divisions
 echo.
 echo    Double-click stop-services.bat to stop everything.
 echo  ============================================================
 echo.
 if /i "%~1"=="/q" exit /b 0
-start "" "http://localhost:4200/"
+start "" "http://localhost:8300/"
 pause
 exit /b 0
 

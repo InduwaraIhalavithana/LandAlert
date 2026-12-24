@@ -1,18 +1,43 @@
-/* Every colour, size and speed of the site. One colour family, from the logo: lagoon teal.
-   Yellow, amber and red are kept for warning levels (phase 3), so nothing else may use them. */
+/* Every colour, size and speed of the site. Two colours, from the logo: deep blue for buttons and links, turquoise for the rest.
+   Yellow, amber and red are kept for the warnings themselves, so nothing else may use them. */
 :root {
-  --page: #f8f5ef;
-  --card: #fffdf9;
-  --line: #ded7c9;
-  --text: #17282b;
-  --soft: #4c5f62;
-  --lead: #0a6f73;
-  --lead-strong: #07555a;
+  --page: #f8f6f1;
+  --card: #fffefb;
+  --line: #dcdad2;
+  --text: #10233b;
+  --soft: #47586c;
+  --lead: #0b3a78;
+  --lead-strong: #072a5a;
   --on-lead: #ffffff;
-  --tint: #dcefee;
-  --land: #0a6f73;
-  --land-line: #f8f5ef;
-  --shadow: 0 1px 2px rgb(23 40 43 / 6%), 0 8px 24px -12px rgb(23 40 43 / 18%);
+  --accent: #0b7285;
+  --tint: #d3eef0;
+  --land: #5fb6c4;
+  --land-line: #ffffff;
+  --land-lit: #0b3a78;
+  --land-picked: #0b3a78;
+  --call: #0b6477;
+  --call-hover: #094f5e;
+  --bar: #0b6477;
+  --step1: #0b7f8f;
+  --step2: #0b6a80;
+  --step3: #0b3a78;
+  --on-bar: #ffffff;
+  --panel: #fffefb;
+  --panel-line: #9fd3da;
+  --hero: #f9fbfd;
+  --hero-wash: rgb(120 190 235 / 14%);
+
+  --shadow: 0 1px 2px rgb(16 35 59 / 6%), 0 8px 24px -12px rgb(16 35 59 / 18%);
+
+  --logo-lead: #0b3a78;
+  --logo-wave: #1a9cc0;
+  --logo-edge: #4cc9e8;
+  --logo-sign: #ffffff;
+  --logo-mark: #0b3a78;
+  --logo-part1: #0b3a78;
+  --logo-part2: #11588f;
+  --logo-part3: #0f7196;
+  --logo-part4: #0a7f9f;
 
   --wrap: 100rem;
   --gap: clamp(1rem, 2vw, 1.75rem);
@@ -25,17 +50,41 @@
 }
 
 :root[data-theme='dark'] {
-  --page: #081012;
-  --card: #101c1f;
-  --line: #24383c;
-  --text: #e8f1f1;
-  --soft: #a3b8ba;
-  --lead: #5fd0cb;
-  --lead-strong: #8fe3df;
-  --on-lead: #06201f;
-  --tint: #12302f;
-  --land: #1d5c5d;
-  --land-line: #081012;
+  --page: #050d17;
+  --card: #0b1826;
+  --line: #20354b;
+  --text: #e8f1f8;
+  --soft: #a3b6c8;
+  --lead: #4cc9e8;
+  --lead-strong: #8adff2;
+  --on-lead: #062347;
+  --accent: #4cc9e8;
+  --tint: #0d3a44;
+  --land: #1a7d9c;
+  --land-line: #062347;
+  --land-lit: #4cc9e8;
+  --land-picked: #ffffff;
+  --call: #0b6072;
+  --call-hover: #0e7489;
+  --bar: #0b4a56;
+  --step1: #0e7f8d;
+  --step2: #12708f;
+  --step3: #1a5aa3;
+  --on-bar: #e8f1f8;
+  --panel: #08222b;
+  --panel-line: #23707e;
+  --hero: #071525;
+  --hero-wash: rgb(8 45 95 / 42%);
   --shadow: none;
+
+  --logo-lead: #8cc4ee;
+  --logo-wave: #4cc9e8;
+  --logo-edge: #062347;
+  --logo-sign: #4cc9e8;
+  --logo-mark: #062347;
+  --logo-part1: #1a5aa3;
+  --logo-part2: #176c9f;
+  --logo-part3: #137894;
+  --logo-part4: #0d7f8f;
   color-scheme: dark;
 }

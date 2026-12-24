@@ -5,6 +5,7 @@ import { Icon } from '../shared/icon';
 
 @Component({
   selector: 'app-missing',
+  host: { class: 'wrap' },
   imports: [RouterLink, Icon],
   template: `
     <div class="missing">

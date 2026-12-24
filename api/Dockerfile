@@ -14,5 +14,5 @@ COPY --from=build /out/spring-boot-loader/ ./
 COPY --from=build /out/snapshot-dependencies/ ./
 COPY --from=build /out/application/ ./
 USER 10001
-EXPOSE 8400
+EXPOSE 8301
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=50", "-XX:+ExitOnOutOfMemoryError", "org.springframework.boot.loader.launch.JarLauncher"]

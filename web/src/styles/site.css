@@ -19,6 +19,7 @@ app-root {
 }
 h1,
 h2,
+h3,
 p,
 ul,
 ol {
@@ -70,6 +71,7 @@ main:focus {
   outline: none;
 }
 .wrap {
+  display: block;
   width: 100%;
   max-width: calc(var(--wrap) + 2 * var(--edge));
   margin-inline: auto;
@@ -115,38 +117,58 @@ main:focus {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1.5rem;
-  padding-block: 0.625rem;
+  gap: 0.75rem 2.5rem;
+  padding-block: 0.875rem;
 }
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
+  gap: 0.75rem;
   color: var(--text);
-  font-size: 1.125rem;
-  font-weight: 750;
+  font-size: 1.625rem;
+  font-weight: 800;
   line-height: 1.3;
   text-decoration: none;
 }
+.brand img {
+  width: 3.25rem;
+  height: 3.25rem;
+}
+.brand-end {
+  color: var(--accent);
+}
 .menu {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: 0.5rem;
 }
 .menu a {
-  padding: 0.375rem 0.75rem;
-  border-radius: 2rem;
-  color: var(--soft);
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.375rem 1.25rem;
+  border-radius: 0.75rem;
+  color: var(--text);
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.3;
+  text-align: center;
   text-decoration: none;
   transition: background var(--quick);
+}
+.menu app-icon {
+  color: var(--accent);
 }
 .menu a:hover {
   background: var(--tint);
 }
 .menu a.on {
-  background: var(--tint);
-  color: var(--lead-strong);
+  background: var(--call);
+  color: #fff;
+}
+.menu a.on app-icon {
+  color: inherit;
 }
 .tools {
   display: flex;
@@ -157,39 +179,43 @@ main:focus {
 .languages {
   display: flex;
   padding: 0.1875rem;
-  border: 1px solid var(--line);
-  border-radius: 2rem;
+  border: 1px solid var(--panel-line);
+  border-radius: 0.75rem;
 }
 .languages button {
-  min-height: 2rem;
-  padding: 0 0.75rem;
+  min-height: 2.5rem;
+  padding: 0 0.875rem;
   border: 0;
-  border-radius: 2rem;
+  border-radius: 0.5625rem;
   background: none;
-  color: var(--soft);
-  font-size: 0.875rem;
+  color: var(--text);
+  font-size: 1rem;
   font-weight: 600;
 }
+.languages button:hover {
+  background: var(--tint);
+}
 .languages button[aria-pressed='true'] {
-  background: var(--lead);
-  color: var(--on-lead);
+  background: var(--call);
+  color: #fff;
 }
 .round {
   display: grid;
   place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 1px solid var(--line);
-  border-radius: 50%;
+  width: 3rem;
+  height: 3rem;
+  border: 1px solid var(--panel-line);
+  border-radius: 0.75rem;
   background: none;
+  color: var(--accent);
 }
 .round:hover {
   background: var(--tint);
 }
 .notice {
-  background: var(--lead);
-  color: var(--on-lead);
-  font-size: 0.9375rem;
+  background: var(--bar);
+  color: var(--on-bar);
+  font-size: 1rem;
 }
 .notice p {
   display: flex;
@@ -220,7 +246,7 @@ main {
   padding-block: clamp(1.25rem, 3vw, 2.5rem) 3rem;
 }
 main section + section,
-main section + .split {
+main .split + section {
   margin-top: clamp(1.5rem, 3vw, 2.5rem);
 }
 .split > section + section {
@@ -271,9 +297,6 @@ main section + .split {
   gap: var(--gap);
 }
 @media (min-width: 60rem) {
-  .three {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .split {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
@@ -282,69 +305,270 @@ main section + .split {
   }
 }
 
-/* Home */
-.hero {
-  /* Only the rings reach past the edge. The width test measures everything else. */
-  overflow: clip;
-  overflow-clip-margin: 1rem;
+/* Home: photos behind the heading and the search. The text never lies on the busy part: the photo fades into a plain colour. */
+main:has(app-home) {
+  padding-top: 0;
+}
+.hero-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap);
-  align-items: center;
-}
-.strong {
-  display: flex;
   gap: 1rem;
-  max-width: 44rem;
-  margin-top: 1.5rem;
-  border-left: 0.375rem solid var(--lead);
+  padding-block: 1rem 1.5rem;
 }
-.strong h2 {
-  margin-bottom: 0.25rem;
+.panel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 0.875rem;
+  max-width: 36rem;
+  padding: 0.875rem 1.125rem;
+  border: 1px solid var(--panel-line);
+  border-left: 0.375rem solid var(--accent);
+  border-radius: var(--round);
+  background: var(--panel);
+  color: var(--soft);
 }
-.strong app-icon {
-  color: var(--lead);
+.panel > app-icon {
+  color: var(--accent);
 }
-.island {
-  position: relative;
-  justify-self: center;
-  width: min(62vw, 15rem);
-  aspect-ratio: 404 / 675;
-}
-.island-map {
-  position: relative;
-  z-index: 1;
+.panel strong {
   display: block;
+  color: var(--text);
+  font-size: 1.0625rem;
+}
+.panel .button {
+  margin-top: 0.75rem;
+}
+.chosen {
+  max-width: 44rem;
+}
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.875rem;
+  color: var(--text);
+}
+.names :first-child {
+  font-size: 1.375rem;
+  font-weight: 750;
+}
+.quick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+.quick a {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.25rem;
+  height: 100%;
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: none;
+}
+.quick app-icon {
+  padding: 0.75rem;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--lead-strong);
+}
+.quick a[href^='tel'] app-icon {
+  background: var(--call);
+  color: #fff;
+}
+.quick strong {
+  font-size: 1.0625rem;
+  line-height: 1.1;
+}
+/* On a phone the words lie on a dark fade over the photo, so they are white in both themes. */
+.say {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: end;
+  min-height: 19rem;
+  margin-inline: calc(-1 * var(--edge));
+  padding: 11rem var(--edge) 1.25rem;
+  background: #050d17;
+  color: #fff;
+}
+.photos::after,
+.photo {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  fill: var(--land);
-  stroke: var(--land-line);
-  stroke-width: 1;
+}
+.photos {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+}
+.photos::after {
+  content: '';
+  background: linear-gradient(transparent 6rem, rgb(5 13 23 / 80%) 11rem, #050d17 95%);
+}
+/* The new photo fades in on top of the old one, which stays until the fade is over. */
+.photo {
+  object-fit: cover;
+  object-position: 0 30%;
+  opacity: 0;
+}
+.photo.old {
+  opacity: 1;
+}
+.photo.on {
+  z-index: 1;
+  opacity: 1;
+  transition: opacity 1.2s ease-in-out;
+}
+.photos::after {
+  z-index: 2;
+}
+.photo-button {
+  position: absolute;
+  z-index: 3;
+  top: 0.75rem;
+  right: var(--edge);
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--panel-line);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--text);
+}
+.photo-button:hover {
+  background: var(--tint);
+}
+.hero .search {
+  margin-block: 0;
+}
+.hero .search-box {
+  max-width: 36rem;
+}
+.hero .search input {
+  min-height: 3.5rem;
+  font-size: 1.125rem;
+}
+.hero .search-box app-icon {
+  top: 1rem;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  max-width: 36rem;
+  min-height: 2.25rem;
+}
+.choices button {
+  min-height: 2.25rem;
+  padding: 0.125rem 0.875rem;
+  border: 1px solid var(--panel-line);
+  border-radius: 2rem;
+  background: var(--panel);
+  font-weight: 600;
+  text-align: left;
+  transition: background var(--quick);
+}
+.choices button:hover {
+  background: var(--tint);
+}
+.choices button[aria-pressed='true'] {
+  border-color: var(--lead);
+  background: var(--lead);
+  color: var(--on-lead);
+}
+.search .count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  margin-top: 0.75rem;
+}
+.count a {
+  font-weight: 600;
+}
+.map-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 1.5rem;
+  scroll-margin-top: 1rem;
+}
+.chart {
+  position: relative;
+  justify-self: center;
+  width: min(72vw, 19rem);
+}
+.chart-name {
+  position: absolute;
+  top: 3%;
+  left: 56%;
+  max-width: 56%;
+  padding: 0.125rem 0.625rem;
+  border-radius: 0.5rem;
+  background: var(--panel);
+  font-weight: 700;
+  line-height: 1.4;
+  pointer-events: none;
+}
+.chart-name:empty {
+  display: none;
+}
+.map {
+  display: block;
+  overflow: visible;
+  width: 100%;
+  aspect-ratio: 404 / 675;
+}
+.coast {
+  fill: none;
+  stroke: var(--land-lit);
+  stroke-width: 7;
   stroke-linejoin: round;
 }
-/* Rings spreading from the middle of the island, as in the logo. */
+.area {
+  fill: var(--land);
+  stroke: var(--land-line);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+  cursor: pointer;
+  transition: fill var(--quick);
+}
+.area:hover,
+.area.lit {
+  fill: var(--land-lit);
+}
+.area.picked {
+  fill: var(--land-picked);
+}
 .ring {
-  position: absolute;
-  top: 55%;
-  left: 50%;
-  width: 150%;
-  aspect-ratio: 1;
-  border: 2px solid var(--lead);
-  border-radius: 50%;
+  fill: none;
+  stroke: var(--land-picked);
+  stroke-width: 4;
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
   opacity: 0;
-  translate: -50% -50%;
-  animation: spread 6s linear infinite;
+  animation: spread 3.6s linear infinite;
 }
 .r2 {
-  animation-delay: -2s;
+  animation-delay: 1.2s;
 }
 .r3 {
-  animation-delay: -4s;
+  animation-delay: 2.4s;
 }
 @keyframes spread {
   from {
-    opacity: 0.55;
-    scale: 0.2;
+    opacity: 0.9;
+    scale: 0.1;
   }
   to {
     opacity: 0;
@@ -352,47 +576,300 @@ main section + .split {
   }
 }
 @media (min-width: 48rem) {
+  .map-part {
+    grid-template: auto 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 var(--gap);
+  }
+  .map-part > .chart {
+    grid-row: 1 / -1;
+    grid-column: 2;
+    align-self: center;
+  }
+}
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .now {
+    max-width: none;
+  }
+}
+@media (min-width: 64rem) {
   .hero {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    position: relative;
+    isolation: isolate;
+    background: var(--hero);
   }
-  .island {
-    width: min(100%, 18rem);
+  .photos {
+    left: 40%;
+    mask-image: linear-gradient(to right, transparent, #000 18%);
+  }
+  .photos::after {
+    background: var(--hero-wash);
+  }
+  .photo-button {
+    top: auto;
+    bottom: 1.25rem;
+  }
+  .hero-row {
+    grid-template: 1fr auto 1fr / minmax(0, 43fr) minmax(0, 57fr);
+    gap: 1.25rem 0;
+    min-height: min(36rem, 100dvh - 7.75rem);
+    padding-block: 2rem;
+  }
+  .hero-row > * {
+    grid-column: 1;
+  }
+  .quick {
+    display: none;
+  }
+  .say {
+    position: static;
+    isolation: auto;
+    grid-row: 1;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    background: none;
+    color: var(--text);
+  }
+  .find {
+    grid-row: 2;
+  }
+  .now {
+    grid-row: 3;
+    align-self: start;
+  }
+  .chart {
+    width: 22rem;
   }
 }
-.link > span,
-.strong > div {
-  min-width: 0;
+
+/* What people can post. */
+main .map-part > .types {
+  margin-top: 1.5rem;
 }
-.link {
+.types ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+/* An odd last card fills its row, so no card stands alone. */
+.types li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.types li {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  height: 100%;
-  color: var(--soft);
-  text-decoration: none;
-  transition:
-    border-color var(--quick),
-    translate var(--quick);
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
-.link:hover {
-  border-color: var(--lead);
-  translate: 0 -2px;
+@media (min-width: 48rem) {
+  .types {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    max-width: 44rem;
+  }
 }
-.link strong {
-  color: var(--text);
-}
-.link > app-icon:first-child {
-  padding: 0.625rem;
+.types app-icon {
+  padding: 0.5rem;
   border-radius: 0.75rem;
   background: var(--tint);
   color: var(--lead-strong);
 }
-.link .out {
-  margin-left: auto;
+.types .icon {
+  width: 2.25rem;
+  height: 2.25rem;
 }
-.link .out .icon {
-  width: 1.125rem;
-  height: 1.125rem;
+@media (max-width: 47.99rem) {
+  .types li {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+.photo-credit {
+  margin-top: 2rem;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.home {
+  padding-top: 2rem;
+}
+.under {
+  margin: -0.5rem 0 1rem;
+  color: var(--soft);
+}
+
+/* How a warning grows, from one person to everyone nearby. Lying down on a phone, standing up on a wide screen. */
+.stairs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem 0.375rem;
+}
+.block {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  padding: 0.625rem 0.875rem;
+  color: #fff;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+.block strong {
+  font-size: clamp(1.75rem, 1rem + 2.5vw, 3rem);
+  font-weight: 800;
+  line-height: 1.1;
+}
+.s1 .block {
+  width: 50%;
+  background: var(--step1);
+}
+.s2 .block {
+  width: 72%;
+  background: var(--step2);
+}
+.s3 .block {
+  background: var(--step3);
+}
+.stair h3 {
+  align-self: start;
+  margin: 0.5rem 0 0.125rem;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+.stair p {
+  align-self: start;
+  padding-right: 0.5rem;
+  color: var(--soft);
+}
+
+@media (min-width: 48rem) {
+  .stairs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 0;
+  }
+  .stair {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    align-items: end;
+  }
+  .stair .block {
+    width: auto;
+  }
+  .s1 .block {
+    min-height: 7rem;
+  }
+  .s2 .block {
+    min-height: 9.333rem;
+  }
+  .s3 .block {
+    min-height: 14rem;
+  }
+}
+
+.calls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.375rem;
+}
+.calls a {
+  display: flex;
+  align-items: center;
+  gap: 0 1rem;
+  height: 100%;
+  padding: 0.875rem 1rem;
+  background: var(--tint);
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  text-decoration: none;
+  transition: background var(--quick);
+}
+.calls a:hover {
+  background: var(--line);
+}
+.calls strong {
+  min-width: 4rem;
+  color: var(--lead-strong);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.calls .main-call {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  column-gap: 1rem;
+  background: var(--call);
+  color: #fff;
+}
+.calls .main-call:hover {
+  background: var(--call-hover);
+}
+.main-call strong {
+  color: inherit;
+  font-size: clamp(3rem, 2rem + 3vw, 4.5rem);
+  line-height: 1;
+}
+.main-call .icon {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.main-call span {
+  grid-column: 1 / -1;
+  margin-top: 0.5rem;
+}
+
+.how {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: center;
+}
+app-logo {
+  justify-self: center;
+  width: 13rem;
+}
+.logo {
+  display: block;
+  width: 100%;
+}
+/* The signal goes out from the island, one wave after the other. */
+.wave {
+  animation: signal 3s ease-in-out infinite;
+}
+.w2 {
+  animation-delay: 0.3s;
+}
+.w3 {
+  animation-delay: 0.6s;
+}
+@keyframes signal {
+  0%,
+  60%,
+  100% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0.25;
+  }
+}
+@media (min-width: 60rem) {
+  .how {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 3rem;
+  }
+  .calls {
+    height: 100%;
+    grid-template-rows: 1fr;
+  }
 }
 .steps {
   display: grid;
@@ -455,6 +932,26 @@ main > router-outlet + * > .status {
 }
 
 /* Areas */
+.areas-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+}
+.areas-top app-area-map {
+  display: none;
+  width: 9.5rem;
+  margin-bottom: 1rem;
+}
+@media (min-width: 48rem) {
+  .areas-top {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+  .areas-top app-area-map {
+    display: block;
+    margin-right: clamp(0rem, 6vw, 8rem);
+  }
+}
 .search {
   margin-block: 1.5rem 1rem;
 }
@@ -568,13 +1065,50 @@ details p {
   padding-block: 1rem;
 }
 
-@media (max-width: 47.99rem) {
+/* Not enough room for one row in Tamil: the menu gets a row of its own, in three parts. */
+@media (max-width: 79.99rem) {
   .menu {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     order: 1;
     width: 100%;
   }
+  .menu a {
+    background: var(--tint);
+  }
+}
+@media (max-width: 47.99rem) {
+  /* The parts follow the length of the words: "Areas" is long in Tamil. */
+  .menu {
+    grid-template-columns: repeat(3, auto);
+  }
+  .tools,
+  .languages {
+    flex: 1 0 auto;
+  }
   .languages button {
-    padding-inline: 0.5rem;
+    flex: 1;
+  }
+  .menu a {
+    flex-direction: column;
+    gap: 0.125rem;
+    padding-inline: 0.25rem;
+    font-size: 1rem;
+  }
+  .brand {
+    font-size: 1.375rem;
+  }
+  .brand img {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .languages button {
+    padding-inline: 0.625rem;
+  }
+}
+@media (max-width: 22.5rem) {
+  .quick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -585,11 +1119,11 @@ details p {
     transition: none !important;
   }
   .ring {
-    opacity: 0.25;
-    scale: 0.6;
+    opacity: 0.6;
+    scale: 0.4;
   }
   .r2 {
-    scale: 0.8;
+    scale: 0.7;
   }
   .r3 {
     scale: 1;
