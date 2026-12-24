@@ -17,6 +17,12 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/help').then((m) => m.Help),
   },
   {
+    // Not in the menu: only the admin needs it.
+    path: 'admin',
+    data: title('adminTitle'),
+    loadComponent: () => import('./pages/admin').then((m) => m.Admin),
+  },
+  {
     path: '**',
     data: title('missingTitle'),
     loadComponent: () => import('./pages/missing').then((m) => m.Missing),

@@ -55,7 +55,8 @@ spring:
         await-termination: true
         await-termination-period: 15s
 app:
-  admin-email: ${ADMIN_EMAIL} # nobody can sign up with it or reset its password
+  admin-email: ${ADMIN_EMAIL} # nobody can sign up with it, reset its password or delete it
+  admin-password: ${ADMIN_PASSWORD} # the account gets it at each start, see AdminAccount
   mail-from: LandAlert <no-reply@landalert.example>
 management:
   health:

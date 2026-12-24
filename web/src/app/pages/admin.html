@@ -1,0 +1,101 @@
+<h1 tabindex="-1" #heading>{{ t().adminTitle }}</h1>
+
+@if (session.isLoading()) {
+  <div class="card status" role="status">
+    <app-icon class="spin" name="refresh" />
+    <p>
+      <strong>{{ t().statusLoading }}</strong>
+    </p>
+  </div>
+} @else if (session.error()) {
+  <div class="card status" role="alert">
+    <app-icon name="alert" />
+    <p>
+      <strong>{{ t().statusDown }}</strong>{{ t().statusDownText }}
+    </p>
+    <button type="button" class="button" (click)="session.reload()">{{ t().retry }}</button>
+  </div>
+} @else if (who()?.admin) {
+  <div class="split adm-page">
+    <div class="card adm-me">
+      <strong>{{ t().adminWho }}</strong>
+      <p>{{ who()?.email }}</p>
+      <ng-container [ngTemplateOutlet]="out" />
+    </div>
+    <section aria-labelledby="log">
+      <h2 id="log">{{ t().adminLogTitle }}</h2>
+      <div>
+        <p class="under">{{ t().adminLogText }}</p>
+        <ol class="adm-log">
+          @for (entry of entries(); track entry.id) {
+            <li class="card">
+              <app-icon [name]="actions[entry.action].icon" />
+              <strong>{{ t()[actions[entry.action].text] }}</strong>
+              <span>{{ entry.who }}</span>
+              <time [attr.datetime]="entry.doneAt">{{ time(entry.doneAt) }}</time>
+            </li>
+          }
+        </ol>
+        <ng-container [ngTemplateOutlet]="trouble" />
+        @if (!entries().length && busy()) {
+          <div class="card status" role="status">
+            <app-icon class="spin" name="refresh" />
+            <p>
+              <strong>{{ t().statusLoading }}</strong>
+            </p>
+          </div>
+        } @else if (!entries().length && problem()) {
+          <button type="button" class="button" (click)="load()">{{ t().retry }}</button>
+        } @else if (more()) {
+          <button
+            type="button"
+            class="button"
+            [attr.aria-disabled]="busy()"
+            (click)="load(entries().at(-1)?.id)"
+          >
+            {{ busy() ? t().adminWait : t().adminOlder }}
+          </button>
+        }
+      </div>
+    </section>
+  </div>
+} @else if (who()?.email) {
+  <div class="card status">
+    <app-icon name="lock" />
+    <p>
+      <strong>{{ t().adminOnly }}</strong>{{ t().adminOnlyText }}
+    </p>
+    <ng-container [ngTemplateOutlet]="out" />
+  </div>
+  <ng-container [ngTemplateOutlet]="trouble" />
+} @else {
+  <p class="lead">{{ t().adminLead }}</p>
+  <form class="card adm-form" (submit)="enter(email.value, password); $event.preventDefault()">
+    <label
+      >{{ t().adminEmail }}
+      <input type="email" autocomplete="username" maxlength="254" required #email />
+    </label>
+    <label
+      >{{ t().adminSignInWord }}
+      <input type="password" autocomplete="current-password" maxlength="200" required #password />
+    </label>
+    <ng-container [ngTemplateOutlet]="trouble" />
+    <button type="submit" class="button" [attr.aria-disabled]="busy()">
+      {{ busy() ? t().adminWait : t().adminSignIn }}
+    </button>
+  </form>
+}
+
+<ng-template #trouble>
+  <div role="alert">
+    @if (problemText()) {
+      <p class="adm-problem"><app-icon name="alert" />{{ problemText() }}</p>
+    }
+  </div>
+</ng-template>
+
+<ng-template #out>
+  <button type="button" class="button" [attr.aria-disabled]="busy()" (click)="leave()">
+    {{ t().adminSignOut }}
+  </button>
+</ng-template>

@@ -9,7 +9,7 @@ import org.springframework.web.ErrorResponseException;
 public class Refused extends ErrorResponseException {
     private static final long serialVersionUID = 1;
 
-    public enum Reason { WRONG_CODE, WRONG_PASSWORD, WEAK_PASSWORD, TOO_MANY, MAIL_DOWN, SIGNED_OUT, BAD_TOKEN,
+    public enum Reason { WRONG_CODE, WRONG_PASSWORD, WEAK_PASSWORD, TOO_MANY, MAIL_DOWN, SIGNED_OUT, BAD_TOKEN, NOT_ADMIN, ADMIN_STAYS,
         BAD_NAME, NAME_TAKEN, NO_PLACE, OUTSIDE, PLACES_FULL }
 
     private final HttpHeaders headers = new HttpHeaders();

@@ -148,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -179,6 +195,8 @@ export interface components {
         Session: {
             /** @description Missing when nobody is signed in */
             email?: string;
+            /** @description The admin's pages ask this. The server checks it again on every request */
+            admin?: boolean;
         };
         CodeRequest: {
             email: string;
@@ -201,6 +219,19 @@ export interface components {
             nameEn?: string;
             nameSi?: string;
             nameTa?: string;
+        };
+        LogEntry: {
+            /** Format: int64 */
+            id?: number;
+            who?: string;
+            /** @enum {string} */
+            action?: "ACCOUNT_MADE" | "PASSWORD_SET" | "SIGNED_IN" | "SIGNED_OUT";
+            /** Format: date-time */
+            doneAt?: string;
+        };
+        LogPage: {
+            entries?: components["schemas"]["LogEntry"][];
+            more?: boolean;
         };
     };
     responses: never;
@@ -491,6 +522,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Division"][];
+                };
+            };
+        };
+    };
+    adminLog: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogPage"];
                 };
             };
         };

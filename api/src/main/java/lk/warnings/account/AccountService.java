@@ -2,6 +2,8 @@ package lk.warnings.account;
 
 import lk.warnings.account.Codes.Purpose;
 import lk.warnings.account.Users.User;
+import lk.warnings.admin.AdminLog;
+import lk.warnings.admin.AdminLog.Action;
 import lk.warnings.limit.Limits;
 import lk.warnings.mail.Mailer;
 import lk.warnings.web.Refused;
@@ -32,17 +34,19 @@ class AccountService {
     private final Codes codes;
     private final Limits limits;
     private final Mailer mailer;
+    private final AdminLog adminLog;
     private final PasswordEncoder encoder;
     private final TransactionTemplate transaction;
     private final String adminEmail;
     private final String nobody;
 
-    AccountService(Users users, Codes codes, Limits limits, Mailer mailer, PasswordEncoder encoder, TransactionTemplate transaction,
-                   @Value("${app.admin-email}") String adminEmail) {
+    AccountService(Users users, Codes codes, Limits limits, Mailer mailer, AdminLog adminLog, PasswordEncoder encoder,
+                   TransactionTemplate transaction, @Value("${app.admin-email}") String adminEmail) {
         this.users = users;
         this.codes = codes;
         this.limits = limits;
         this.mailer = mailer;
+        this.adminLog = adminLog;
         this.encoder = encoder;
         this.transaction = transaction;
         this.adminEmail = clean(adminEmail);
@@ -101,8 +105,22 @@ class AccountService {
             throw new Refused(HttpStatus.UNAUTHORIZED, Refused.Reason.WRONG_PASSWORD, "The email or password is wrong.");
         }
         limits.clear("password", email);
+        note(user.get(), Action.SIGNED_IN);
         LOG.info("Account {} signed in", user.get().id());
         return user.get();
+    }
+
+    void signingOut(User user) {
+        note(user, Action.SIGNED_OUT);
+    }
+
+    /** Never kept in the session, so it is right on every request, also after ADMIN_EMAIL has changed. */
+    boolean isAdmin(User user) {
+        return user.email().equals(adminEmail);
+    }
+
+    private void note(User user, Action action) {
+        if (isAdmin(user)) transaction.executeWithoutResult(t -> adminLog.add(user.id(), action));
     }
 
     /** Also ends every session of the account, on every device. */
@@ -128,6 +146,7 @@ class AccountService {
     /** Asks for the password again: a phone left unlocked must not be enough to delete an account. */
     void delete(long id, String password) {
         User user = users.byId(id).orElseThrow(Refused::signedOut);
+        if (isAdmin(user)) throw new Refused(HttpStatus.FORBIDDEN, Refused.Reason.ADMIN_STAYS, "The admin account cannot be deleted.");
         limits.take("password", user.email(), PASSWORD_TRIES, QUARTER);
         if (!encoder.matches(password, user.passwordHash())) {
             LOG.warn("Deleting account {} refused: wrong password", id);
@@ -151,7 +170,7 @@ class AccountService {
         return new Refused(HttpStatus.BAD_REQUEST, Refused.Reason.WRONG_CODE, "The code is wrong or too old. Ask for a new one.");
     }
 
-    private static String clean(String email) {
+    static String clean(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
     }
 }

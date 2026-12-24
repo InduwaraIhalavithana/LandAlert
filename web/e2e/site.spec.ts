@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type Page, expect, test } from '@playwright/test';
 
-const PAGES = ['/', '/areas', '/help', '/no-such-page'];
+const PAGES = ['/', '/areas', '/help', '/admin', '/no-such-page'];
 const LANGUAGES = ['en', 'si', 'ta'] as const;
 const THEMES = ['light', 'dark'] as const;
 
@@ -16,6 +16,7 @@ async function open(page: Page, path: string, language = 'en', theme = 'light') 
   );
   await page.goto(path);
   await expect(page.locator('h1')).toBeVisible();
+  if (path === '/admin') await expect(page.locator('.adm-form')).toBeVisible();
   if (path === '/areas') await expect(page.locator('.areas li')).toHaveCount(340);
 }
 
@@ -258,6 +259,191 @@ for (const path of ['/', '/areas']) {
   });
 }
 
+// ---- the admin page ----
+
+const ADMIN = 'admin@landalert.example';
+const ACTIONS = ['SIGNED_IN', 'SIGNED_OUT', 'PASSWORD_SET', 'ACCOUNT_MADE'];
+
+/** Fake answers in the shape of the real ones: 120 lines, newest first, 50 to a page. */
+async function fakeAdmin(page: Page, email: string | undefined = ADMIN) {
+  const state = { email: email as string | undefined, requests: [] as string[] };
+  await page.route('**/api/v1/session', async (route) => {
+    const method = route.request().method();
+    state.requests.push(method);
+    if (method === 'DELETE') {
+      state.email = undefined;
+      return route.fulfill({ status: 204 });
+    }
+    if (method === 'POST') state.email = ADMIN;
+    return route.fulfill({ json: { email: state.email, admin: state.email === ADMIN } });
+  });
+  await page.route('**/api/v1/admin/log*', (route) => {
+    const before = Number(new URL(route.request().url()).searchParams.get('before') ?? 121);
+    const ids = Array.from({ length: Math.min(50, before - 1) }, (_, i) => before - 1 - i);
+    return route.fulfill({
+      json: {
+        entries: ids.map((id) => ({
+          id,
+          who: ADMIN,
+          action: id === 1 ? 'ACCOUNT_MADE' : ACTIONS[id % 4],
+          doneAt: new Date(Date.UTC(2026, 11, 24, 20, 0) - (120 - id) * 3_600_000).toISOString(),
+        })),
+        more: before - 1 > 50,
+      },
+    });
+  });
+  return state;
+}
+
+for (const language of LANGUAGES) {
+  test(`the admin log is accessible and fits every screen, ${language}`, async ({ page }) => {
+    await fakeAdmin(page);
+    for (const theme of THEMES) {
+      await page.goto('/admin');
+      await page.evaluate(
+        ([l, t]) => {
+          localStorage.setItem('lang', l);
+          localStorage.setItem('theme', t);
+        },
+        [language, theme],
+      );
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expect(page.locator('.adm-log li')).toHaveCount(50);
+      const result = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(result.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+    }
+    for (const width of [320, 390, 768, 1024, 1280, 1536, 1745, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const wide = await page.evaluate(() =>
+        [...document.querySelectorAll('main *')]
+          .filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1)
+          .map((e) => `${e.tagName}.${e.className}`),
+      );
+      expect(wide, `at ${width}`).toEqual([]);
+    }
+  });
+}
+
+test('the admin log shows who, what and when, in Sri Lanka time, page by page', async ({
+  browser,
+}) => {
+  const page = await browser.newPage({ timezoneId: 'America/New_York' });
+  await fakeAdmin(page);
+  await page.goto('/admin');
+  const first = page.locator('.adm-log li').first();
+  await expect(first).toContainText('Signed in');
+  await expect(first).toContainText(ADMIN);
+  // 20:00 in London is 01:30 the next day in Colombo.
+  await expect(first.locator('time')).toHaveText(/Dec 25, 2026, 1:30\sAM/);
+  const older = page.getByRole('button', { name: 'Show older ones' });
+  await older.click();
+  await expect(page.locator('.adm-log li')).toHaveCount(100);
+  await older.click();
+  await expect(page.locator('.adm-log li')).toHaveCount(120);
+  await expect(older).toHaveCount(0);
+  await expect(page.locator('.adm-log li').last()).toContainText('Admin account made');
+  await page.getByRole('button', { name: 'සිංහල' }).click();
+  await expect(first).toContainText('පිවිසීම');
+  await expect(first.locator('time')).toHaveText('2026-12-25 01:30');
+  await expect(page.locator('.adm-log li')).toHaveCount(120);
+  await page.close();
+});
+
+test('someone who is not the admin sees no log and can sign out', async ({ page }) => {
+  const state = await fakeAdmin(page, 'person@example.com');
+  await page.goto('/admin');
+  await expect(page.getByText('This page is only for the admin')).toBeVisible();
+  await expect(page.locator('.adm-log')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.locator('.adm-form')).toBeVisible();
+  expect(state.requests).toEqual(['GET', 'DELETE']);
+});
+
+test('a refused sign-in says why, keeps the email and can be tried again', async ({ page }) => {
+  await page.goto('/admin');
+  const email = page.getByLabel('Email');
+  const password = page.getByLabel('Password');
+  const send = page.getByRole('button', { name: 'Sign in' });
+  let answer: Parameters<import('@playwright/test').Route['fulfill']>[0] = { status: 401 };
+  let sent = 0;
+  await page.route('**/api/v1/session', async (route) => {
+    sent++;
+    await new Promise((done) => setTimeout(done, 300));
+    await route.fulfill(answer);
+  });
+  for (const [status, headers, text] of [
+    [401, {}, 'The email or password is wrong.'],
+    [429, { 'Retry-After': '840' }, 'Too many tries. Minutes to wait: 14'],
+    [403, {}, 'That did not work. Try again.'],
+    [503, {}, 'The server is not answering'],
+  ] as const) {
+    answer = { status, headers };
+    sent = 0;
+    await email.fill('someone@example.com');
+    await password.fill('made up for this test');
+    // Pressed twice from script, faster than a person can.
+    await send.evaluate((b: HTMLElement) => {
+      b.click();
+      b.click();
+    });
+    await expect(page.getByRole('button', { name: 'Please wait' })).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveText(text);
+    await expect(email).toHaveValue('someone@example.com');
+    await expect(password).toHaveValue('');
+    expect(sent, 'a double click must send one request').toBe(1);
+  }
+});
+
+test('the admin page says so when the server is down, and can try again', async ({ page }) => {
+  let down = true;
+  await page.route('**/api/v1/session', (route) =>
+    down ? route.fulfill({ status: 503 }) : route.continue(),
+  );
+  await page.goto('/admin');
+  await expect(page.getByText('The server is not answering')).toBeVisible();
+  down = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('.adm-form')).toBeVisible();
+});
+
+test('the admin log says when it is loading and when it failed, and can try again', async ({
+  page,
+}) => {
+  await fakeAdmin(page);
+  let answer: () => void = () => undefined;
+  let status = 503;
+  await page.route('**/api/v1/admin/log*', async (route) => {
+    await new Promise<void>((done) => (answer = done));
+    if (status === 503) await route.fulfill({ status });
+    else await route.fallback();
+  });
+  await page.goto('/admin');
+  const waiting = page.getByRole('status').getByText('Checking the server');
+  await expect(waiting).toBeVisible();
+  answer();
+  await expect(page.getByRole('alert')).toHaveText('The server is not answering');
+  await expect(waiting).toHaveCount(0);
+  status = 200;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(waiting).toBeVisible();
+  answer();
+  await expect(page.locator('.adm-log li')).toHaveCount(50);
+  await expect(waiting).toHaveCount(0);
+});
+
+test('when the session has ended, the admin page asks for the password again', async ({ page }) => {
+  await fakeAdmin(page);
+  await page.goto('/admin');
+  await expect(page.locator('.adm-log li')).toHaveCount(50);
+  await page.route('**/api/v1/admin/log*', (route) => route.fulfill({ status: 401 }));
+  await page.getByRole('button', { name: 'Show older ones' }).click();
+  await expect(page.locator('.adm-form')).toBeVisible();
+  await expect(page.locator('.adm-log')).toHaveCount(0);
+});
+
 test('Sinhala and Tamil use our own fonts', async ({ page }) => {
   for (const [language, font] of [
     ['si', 'Noto Sans Sinhala Variable'],
@@ -285,7 +471,14 @@ test('the whole site works with the keyboard', async ({ page }) => {
 });
 
 test('every answer carries the security headers', async ({ request }) => {
-  for (const path of ['/', '/areas', '/api/v1/divisions', '/theme.js']) {
+  for (const path of [
+    '/',
+    '/areas',
+    '/admin',
+    '/api/v1/divisions',
+    '/api/v1/admin/log',
+    '/theme.js',
+  ]) {
     const headers = (await request.get(path)).headers();
     expect(headers['content-security-policy'], path).toContain("default-src 'none'");
     expect(headers['content-security-policy'], path).not.toContain('unsafe');
