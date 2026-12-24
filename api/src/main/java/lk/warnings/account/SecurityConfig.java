@@ -30,7 +30,7 @@ class SecurityConfig {
             .csrf(CsrfConfigurer::spa)
             .addFilterBefore(new SignedIn(accounts), AnonymousAuthenticationFilter.class)
             .exceptionHandling(e -> e
-                .authenticationEntryPoint((request, response, why) -> errors.resolveException(request, response, null, AccountService.signedOut()))
+                .authenticationEntryPoint((request, response, why) -> errors.resolveException(request, response, null, Refused.signedOut()))
                 .accessDeniedHandler((request, response, why) -> errors.resolveException(request, response, null,
                     new Refused(HttpStatus.FORBIDDEN, Refused.Reason.BAD_TOKEN, "Reload the page and try again."))))
             // nginx sends the other security headers. Answers must not stay in a shared browser's cache.

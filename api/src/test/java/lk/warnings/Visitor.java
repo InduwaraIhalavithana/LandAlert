@@ -15,12 +15,19 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * One browser: its own network address, and cookies that it keeps and sends back, the anti-forgery one included.
@@ -38,6 +45,26 @@ public class Visitor {
     public Visitor(MockMvc mvc) throws Exception {
         this.mvc = mvc;
         send(MockMvcRequestBuilders.get("/api/v1/session"));
+    }
+
+    /** A browser in which a new person has just signed up, with a code from the test inbox. */
+    public static Visitor signedUp(MockMvc mvc, GenericContainer<?> inbox, String email) throws Exception {
+        Visitor v = new Visitor(mvc);
+        v.send(MockMvcRequestBuilders.post("/api/v1/account/code"), "email", email, "language", "en").andExpect(status().isAccepted());
+        v.send(MockMvcRequestBuilders.post("/api/v1/account"), "email", email, "code", codeIn(mail(inbox, email, 0)), "password", PASSWORD)
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.email").value(email));
+        return v;
+    }
+
+    public static <T> List<T> together(int times, Callable<T> work) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(times);
+        try {
+            var all = new ArrayList<T>();
+            for (var f : pool.invokeAll(Collections.nCopies(times, work))) all.add(f.get());
+            return all;
+        } finally {
+            pool.shutdown();
+        }
     }
 
     public static String newEmail() {

@@ -9,13 +9,18 @@ import org.springframework.web.ErrorResponseException;
 public class Refused extends ErrorResponseException {
     private static final long serialVersionUID = 1;
 
-    public enum Reason { WRONG_CODE, WRONG_PASSWORD, WEAK_PASSWORD, TOO_MANY, MAIL_DOWN, SIGNED_OUT, BAD_TOKEN }
+    public enum Reason { WRONG_CODE, WRONG_PASSWORD, WEAK_PASSWORD, TOO_MANY, MAIL_DOWN, SIGNED_OUT, BAD_TOKEN,
+        BAD_NAME, NAME_TAKEN, NO_PLACE, OUTSIDE, PLACES_FULL }
 
     private final HttpHeaders headers = new HttpHeaders();
 
     public Refused(HttpStatus status, Reason reason, String detail) {
         super(status, ProblemDetail.forStatusAndDetail(status, detail), null);
         getBody().setProperty("reason", reason);
+    }
+
+    public static Refused signedOut() {
+        return new Refused(HttpStatus.UNAUTHORIZED, Reason.SIGNED_OUT, "Sign in first.");
     }
 
     public static Refused tooMany(long secondsLeft) {

@@ -3,11 +3,14 @@
 ## Phase 2: accounts and places (being built)
 
 - 34 Sinhala and Tamil area names corrected from the 2024 census report, each with its reason in `fixtures/divisions/name-corrections.csv`.
-- The server works out the area of an exact spot from the detailed map. Nothing uses it yet.
+- The server works out the area of an exact spot from the detailed map.
 - Accounts on the server, no pages yet: sign up with an email code, sign in and out, set a new password with a code, delete the
   account and everything stored about it. Mails in Sinhala, Tamil and English.
 - Limits on passwords, codes and mails, per account and per visitor, counted in the database.
 - The list of areas is read from the database once and kept, so it is about twice as fast and still works when the database is down.
+- My places on the server, no pages yet: up to five named places, each with alerts for 3, 5 or 10 km or its whole area. The area comes
+  from the exact spot, and only the spot rounded to about 1 km is stored. Nobody can see or change another person's places.
+- "Wait this long" after too many tries could say one second more than the limit. Fixed.
 - A test inbox on port 8303 that keeps every mail on this computer.
 
 ## Phase 1: foundations (2026-12-24)

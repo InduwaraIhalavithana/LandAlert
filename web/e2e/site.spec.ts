@@ -184,8 +184,14 @@ for (const width of [1280, 390]) {
     await page.clock.runFor(60_000);
     expect(await now()).toBe(stopped);
     await page.getByRole('button', { name: 'Change photos again' }).click();
-    await next();
-    await expect.poll(now).not.toBe(stopped);
+    await expect(page.getByRole('button', { name: 'Stop changing photos' })).toBeVisible();
+    // A new photo is picked now and may still be loading at the first turn, so keep the clock going until it is shown.
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(10_000);
+        return now();
+      })
+      .not.toBe(stopped);
     const result = await new AxeBuilder({ page }).include('.hero').analyze();
     expect(result.violations.map((v) => v.id)).toEqual([]);
     await context.close();

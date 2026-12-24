@@ -94,7 +94,7 @@ class AccountController {
     @PostMapping("/me/delete")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@Valid @RequestBody Deletion body, HttpServletRequest request, HttpServletResponse response) {
-        accounts.delete(SignedIn.user(request).orElseThrow(AccountService::signedOut).id(), body.password());
+        accounts.delete(SignedIn.userId(request), body.password());
         SignedIn.end(request, response);
     }
 }

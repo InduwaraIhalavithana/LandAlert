@@ -15,16 +15,13 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import static lk.warnings.Visitor.PASSWORD;
 import static lk.warnings.Visitor.newEmail;
+import static lk.warnings.Visitor.together;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -48,9 +45,7 @@ class AccountTest extends OracleTest {
     }
 
     private Visitor signedUp(String email) throws Exception {
-        Visitor v = new Visitor(mvc);
-        signUp(v, email, code(v, "/api/v1/account/code", email)).andExpect(status().isCreated()).andExpect(jsonPath("$.email").value(email));
-        return v;
+        return Visitor.signedUp(mvc, MAIL, email);
     }
 
     private static ResultActions signUp(Visitor v, String email, String code) throws Exception {
@@ -77,17 +72,6 @@ class AccountTest extends OracleTest {
 
     private int count(String table, String column, Object value) {
         return jdbc.sql("SELECT COUNT(*) FROM " + table + " WHERE " + column + " = ?").param(value).query(Integer.class).single();
-    }
-
-    private static <T> List<T> together(int times, Callable<T> work) throws Exception {
-        ExecutorService pool = Executors.newFixedThreadPool(times);
-        try {
-            var all = new ArrayList<T>();
-            for (var f : pool.invokeAll(Collections.nCopies(times, work))) all.add(f.get());
-            return all;
-        } finally {
-            pool.shutdown();
-        }
     }
 
     // ---- the journey ----

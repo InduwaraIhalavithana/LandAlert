@@ -10,8 +10,8 @@ confirm, everyone near the place is alerted. A student project that runs on one 
 In danger, call 117.**
 
 **State:** phase 1 (foundations) is built, phase 2 (accounts and places) is being built. The site opens in three languages with
-light and dark themes and shows the 340 Divisional Secretariat divisions from its database. The server can already make accounts,
-but there are no pages for them yet. **Nobody can post a warning yet.**
+light and dark themes and shows the 340 Divisional Secretariat divisions from its database. The server can already make accounts
+and save places, but there are no pages for them yet. **Nobody can post a warning yet.**
 
 ## Run it (Windows)
 
@@ -49,6 +49,9 @@ Rules worth knowing:
   `XSRF-TOKEN` cookie sent back as the `X-XSRF-TOKEN` header, which Angular does by itself. Everything under `/api/v1/me` needs an
   account; `AccessTest` fails when another address is open to guests without being on its list.
 - **No answer tells who has an account**, and no email address or password is ever logged.
+- **Places.** Every query about a place also asks whose it is, and another person's place gives the same 404 as none. The exact spot is
+  used once, to find the area, and is never stored or logged. The API's database account cannot change a spot or an area afterwards,
+  so moving a place means deleting it and adding it again.
 - **With HTTPS**, set `COOKIE_SECURE=true` in `.env`.
 - **Translations are typed.** A text missing in Sinhala or Tamil stops the build.
 - **No component styles and no inline styles.** The Content-Security-Policy blocks them, and the linter refuses them.

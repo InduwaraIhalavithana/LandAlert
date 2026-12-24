@@ -127,7 +127,7 @@ class AccountService {
 
     /** Asks for the password again: a phone left unlocked must not be enough to delete an account. */
     void delete(long id, String password) {
-        User user = users.byId(id).orElseThrow(AccountService::signedOut);
+        User user = users.byId(id).orElseThrow(Refused::signedOut);
         limits.take("password", user.email(), PASSWORD_TRIES, QUARTER);
         if (!encoder.matches(password, user.passwordHash())) {
             LOG.warn("Deleting account {} refused: wrong password", id);
@@ -149,10 +149,6 @@ class AccountService {
 
     private static Refused wrongCode() {
         return new Refused(HttpStatus.BAD_REQUEST, Refused.Reason.WRONG_CODE, "The code is wrong or too old. Ask for a new one.");
-    }
-
-    static Refused signedOut() {
-        return new Refused(HttpStatus.UNAUTHORIZED, Refused.Reason.SIGNED_OUT, "Sign in first.");
     }
 
     private static String clean(String email) {
