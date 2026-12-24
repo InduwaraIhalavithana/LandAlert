@@ -9,8 +9,9 @@ Disaster warnings from people in your area of Sri Lanka, in Sinhala, Tamil and E
 confirm, everyone near the place is alerted. A student project that runs on one computer. **The warnings are not official.
 In danger, call 117.**
 
-**State:** phase 1 (foundations) is built. The site opens in three languages with light and dark themes and shows the 340
-Divisional Secretariat divisions from its database. **Nobody can post a warning yet**; that comes next.
+**State:** phase 1 (foundations) is built, phase 2 (accounts and places) is being built. The site opens in three languages with
+light and dark themes and shows the 340 Divisional Secretariat divisions from its database. The server can already make accounts,
+but there are no pages for them yet. **Nobody can post a warning yet.**
 
 ## Run it (Windows)
 
@@ -20,6 +21,8 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) with 
 2. Open <http://localhost:8300>.
 3. Double-click `stop-services.bat` to stop. The data is kept.
 
+Every mail the site sends stays on this computer, in the test inbox at <http://localhost:8303>. None reaches a real address.
+
 On Linux or macOS: copy `.env.example` to `.env`, fill in the three values (letters and digits, starting with a letter),
 then `docker compose up -d --build --wait`.
 
@@ -27,6 +30,7 @@ then `docker compose up -d --build --wait`.
 
 ```
 browser -> web (nginx, :8300) -> /api -> api (Spring Boot, :8301) -> oracle (:8302)
+                                                                       -> mail (test inbox, :8303)
 ```
 
 | Folder | Holds |
@@ -41,6 +45,11 @@ browser -> web (nginx, :8300) -> /api -> api (Spring Boot, :8301) -> oracle (:83
 Rules worth knowing:
 
 - **Two database accounts.** Flyway signs in as the owner of the tables. The API can only do what a migration grants it.
+- **Accounts.** The session cookie is `HttpOnly`, sessions and limits are kept in the database, and every write needs the
+  `XSRF-TOKEN` cookie sent back as the `X-XSRF-TOKEN` header, which Angular does by itself. Everything under `/api/v1/me` needs an
+  account; `AccessTest` fails when another address is open to guests without being on its list.
+- **No answer tells who has an account**, and no email address or password is ever logged.
+- **With HTTPS**, set `COOKIE_SECURE=true` in `.env`.
 - **Translations are typed.** A text missing in Sinhala or Tamil stops the build.
 - **No component styles and no inline styles.** The Content-Security-Policy blocks them, and the linter refuses them.
 - **Yellow, amber and red are only for the warnings themselves.**

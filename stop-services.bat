@@ -24,7 +24,7 @@ if not exist "%ROOT%.env" (
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%scripts\check-project-folder.ps1"
 if errorlevel 1 goto :done
 
-echo  Stopping the website, API and database ^(your data is kept^)...
+echo  Stopping the website, API, test inbox and database ^(your data is kept^)...
 docker compose stop
 if errorlevel 1 (
     echo  [!] Docker could not stop everything. Read the message above.
