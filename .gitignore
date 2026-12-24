@@ -1,0 +1,21 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# DMC landslide PDFs: no permission to publish them. Never commit one, whatever its folder.
+*.pdf
+fixtures/landslides/pdf/
+fixtures/landslides/pdf-copied-days/
+
+# Build output
+target/
+node_modules/
+dist/
+.angular/
+coverage/
+playwright-report/
+test-results/
+.vscode/
+.idea/
+*.log

@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo:
+    name: Repository (no PDFs, no secrets)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: No DMC PDFs and no .env (we have no permission to publish the PDFs)
+        run: bash scripts/check-repo.sh
+
+  api:
+    name: API (compile with -Werror, tests on a real Oracle)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - run: sh mvnw -B -ntp verify
+      # Scan the full list: in pom.xml most versions come from Spring's parent file, and the scanner skips those.
+      - name: Known vulnerabilities in the Java packages
+        run: |
+          sh mvnw -B -ntp -q org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom -DoutputDirectory=target/sbom -DoutputName=bom -DoutputFormat=json
+          docker run --rm -v "$PWD/target/sbom:/src:ro" ghcr.io/google/osv-scanner:v2.8.1@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612 scan source -L /src/bom.json
+
+  web:
+    name: Web (format, lint, types, tests, build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.23.5"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: The API types are up to date
+        run: npm run types && git diff --exit-code -- src/app/api/schema.d.ts
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm audit
+      - run: npm run build
+
+  e2e:
+    name: Whole site (Docker, Playwright, axe)
+    runs-on: ubuntu-24.04
+    needs: [repo, api, web]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.23.5"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Start the site from a clean clone
+        run: |
+          sed -E "s/^([A-Z_]+)=$/\1=p$(openssl rand -hex 16)/" .env.example > .env
+          docker compose up -d --build --wait
+      - name: Playwright
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run e2e
+      - name: Container logs
+        if: failure()
+        run: docker compose logs --tail 200
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: web/playwright-report
+          retention-days: 7

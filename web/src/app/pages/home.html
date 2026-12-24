@@ -1,0 +1,99 @@
+<section class="hero">
+  <div class="hero-text">
+    <h1>{{ t().homeTitle }}</h1>
+    <p class="lead">{{ t().homeLead }}</p>
+    <div class="card strong">
+      <app-icon name="alert" />
+      <div>
+        <h2>{{ t().notYetTitle }}</h2>
+        <p>{{ t().notYetText }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="island" aria-hidden="true">
+    <svg class="island-map"><use href="/map.svg#lk" /></svg>
+    <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
+  </div>
+</section>
+
+<section aria-labelledby="sources">
+  <h2 id="sources">{{ t().sourcesTitle }}</h2>
+  <ul class="grid three">
+    <li>
+      <a class="card link" href="https://www.meteo.gov.lk/" target="_blank" rel="noopener">
+        <app-icon name="storm" />
+        <span
+          ><strong>{{ t().sourceMet }}</strong
+          >{{ t().sourceMetText }}<span class="hidden">{{ t().newTab }}</span></span
+        >
+        <app-icon class="out" name="out" />
+      </a>
+    </li>
+    <li>
+      <a class="card link" href="https://www.dmc.gov.lk/" target="_blank" rel="noopener">
+        <app-icon name="wave" />
+        <span
+          ><strong>{{ t().sourceDmc }}</strong
+          >{{ t().sourceDmcText }}<span class="hidden">{{ t().newTab }}</span></span
+        >
+        <app-icon class="out" name="out" />
+      </a>
+    </li>
+    <li>
+      <a class="card link" href="https://www.nbro.gov.lk/" target="_blank" rel="noopener">
+        <app-icon name="slope" />
+        <span
+          ><strong>{{ t().sourceNbro }}</strong
+          >{{ t().sourceNbroText }}<span class="hidden">{{ t().newTab }}</span></span
+        >
+        <app-icon class="out" name="out" />
+      </a>
+    </li>
+  </ul>
+</section>
+
+<div class="split">
+  <section aria-labelledby="how">
+    <h2 id="how">{{ t().howTitle }}</h2>
+    <ol class="card steps">
+      <li>
+        <app-icon name="collect" /><strong>{{ t().how1 }}</strong
+        ><span>{{ t().how1Text }}</span>
+      </li>
+      <li>
+        <app-icon name="pin" /><strong>{{ t().how2 }}</strong
+        ><span>{{ t().how2Text }}</span>
+      </li>
+      <li>
+        <app-icon name="bell" /><strong>{{ t().how3 }}</strong
+        ><span>{{ t().how3Text }}</span>
+      </li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="status">
+    <h2 id="status">{{ t().statusTitle }}</h2>
+    <div class="card status" role="status">
+      @if (divisions.isLoading()) {
+        <app-icon class="spin" name="refresh" />
+        <p>
+          <strong>{{ t().statusLoading }}</strong>
+        </p>
+      } @else if (divisions.error()) {
+        <app-icon name="alert" />
+        <p>
+          <strong>{{ t().statusDown }}</strong>{{ t().statusDownText }}
+        </p>
+        <button type="button" class="button" (click)="divisions.reload()">{{ t().retry }}</button>
+      } @else {
+        <app-icon name="check" />
+        <p>
+          <strong>{{ t().statusOk }}</strong>{{
+            i18n.count(t().statusAreas, divisions.value()?.length ?? 0)
+          }}
+        </p>
+        <a class="button" routerLink="/areas">{{ t().seeAreas }}</a>
+      }
+    </div>
+  </section>
+</div>

@@ -1,0 +1,4 @@
+/* One family for all three scripts, served by us. The browser loads only the script a page uses. */
+@import '@fontsource-variable/noto-sans/wght.css';
+@import '@fontsource-variable/noto-sans-sinhala/wght.css';
+@import '@fontsource-variable/noto-sans-tamil/wght.css';

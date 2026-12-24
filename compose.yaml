@@ -1,0 +1,50 @@
+# Start: double-click start-services.bat. Stop: stop-services.bat. All ports are open to this computer only.
+name: disaster-warnings
+services:
+  oracle:
+    image: gvenzl/oracle-free:23.26.4-slim-faststart@sha256:cebd977833411a42170777d8e9ccf616a028a2bb137ae96498354ab6c7510268
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?Run start-services.bat, it makes .env}
+      APP_USER: warnings # owns the tables; only Flyway uses it
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD:?Run start-services.bat, it makes .env}
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?Run start-services.bat, it makes .env}
+      TZ: UTC
+    ports: ["127.0.0.1:1521:1521"]
+    mem_limit: 2g
+    volumes:
+      - db-data:/opt/oracle/oradata
+      - ./database/01-api-user.sh:/container-entrypoint-initdb.d/01-api-user.sh:ro
+    healthcheck: { test: ["CMD", "healthcheck.sh"], interval: 10s, timeout: 10s, retries: 30, start_period: 20s }
+    restart: unless-stopped
+
+  api:
+    build: api
+    environment:
+      DB_URL: jdbc:oracle:thin:@//oracle:1521/FREEPDB1
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD:?}
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?}
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+    ports: ["127.0.0.1:8400:8400"]
+    mem_limit: 512m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: { oracle: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "curl", "-fsS", "http://localhost:8400/actuator/health"], interval: 10s, timeout: 10s, retries: 12, start_period: 30s }
+    restart: unless-stopped
+
+  web:
+    build: web
+    ports: ["127.0.0.1:4200:8080"]
+    mem_limit: 64m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: { api: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/"], interval: 10s, timeout: 5s, retries: 6 }
+    restart: unless-stopped
+
+volumes:
+  db-data:

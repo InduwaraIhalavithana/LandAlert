@@ -1,0 +1,34 @@
+# Weekly update pull requests. A new release waits 7 days first, so a hijacked one is usually pulled before it gets here.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /api
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups: { java-minor: { update-types: [minor, patch] } }
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups: { web-minor: { update-types: [minor, patch] } }
+    ignore:
+      # Angular decides which TypeScript and Node it supports.
+      - { dependency-name: typescript, update-types: ["version-update:semver-major", "version-update:semver-minor"] }
+      - { dependency-name: "@types/node", update-types: ["version-update:semver-major"] }
+  - package-ecosystem: docker
+    directories: [/api, /web]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    ignore:
+      # Java 17 and Node 22 are the project's versions.
+      - { dependency-name: eclipse-temurin, update-types: ["version-update:semver-major"] }
+      - { dependency-name: node, update-types: ["version-update:semver-major"] }
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups: { actions: { patterns: ["*"] } }

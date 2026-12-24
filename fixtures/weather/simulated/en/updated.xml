@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SIMULATED for testing. This is not a real warning. -->
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.1">
+  <identifier>SIMULATED-updated</identifier><sender>simulated@example.invalid</sender><sent>2026-12-24T13:00:00+05:30</sent>
+  <status>Actual</status><msgType>Update</msgType><scope>Public</scope><note>SIMULATED, not a real warning</note><references>simulated@example.invalid,SIMULATED-new,2026-12-24T10:00:00+05:30</references>
+  <info>
+    <language>en</language><category>Met</category><event>Lightning</event>
+    <urgency>Expected</urgency><severity>Extreme</severity><certainty>Likely</certainty>
+    <onset>2026-12-24T13:00:00+05:30</onset><expires>2026-12-24T23:30:00+05:30</expires>
+    <headline>[SIMULATED] Lightning</headline><description>Severe lightning is likely this afternoon.</description><instruction>Stay indoors. Do not stand under trees.</instruction>
+    <area><areaDesc>Districts: Ratnapura, Colombo Divisional Secretariats: Kuruwita, Nivitigala, Avissawella, Ratnapura, Eheliyagoda</areaDesc></area>
+  </info>
+</alert>

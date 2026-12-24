@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SIMULATED for testing. This is not a real warning. -->
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.1">
+  <identifier>SIMULATED-new</identifier><sender>simulated@example.invalid</sender><sent>2026-12-24T10:00:00+05:30</sent>
+  <status>Actual</status><msgType>Alert</msgType><scope>Public</scope><note>SIMULATED, not a real warning</note>
+  <info>
+    <language>si</language><category>Met</category><event>අකුණු</event>
+    <urgency>Expected</urgency><severity>Severe</severity><certainty>Likely</certainty>
+    <onset>2026-12-24T12:00:00+05:30</onset><expires>2026-12-24T23:00:00+05:30</expires>
+    <headline>[ආදර්ශන] අකුණු</headline><description>අද සවස් වරුවේ දැඩි අකුණු ඇති විය හැක.</description><instruction>ගෙතුළ රැඳී සිටින්න. ගස් යට නොසිටින්න.</instruction>
+    <area><areaDesc>Districts: Ratnapura, Colombo Divisional Secretariats: Kuruwita, Nivitigala, Avissawella, Ratnapura</areaDesc></area>
+  </info>
+</alert>

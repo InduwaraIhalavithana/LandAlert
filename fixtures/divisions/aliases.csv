@@ -1,0 +1,19 @@
+code,alias,why
+LK-9106,Kuruwita,Met Department spelling (seen in a real alert)
+LK-1115,Avissawella,Met Department uses the town name (seen in a real alert)
+LK-8139,Haputhale,DMC landslide report spelling
+LK-9139,Kahawaththa,DMC landslide report spelling
+LK-9121,Openayake,DMC landslide report spelling
+LK-8109,Meegahakiwula,DMC landslide report spelling
+LK-8112,Kandaketiya,DMC landslide report spelling
+LK-8203,Bibila,DMC landslide report spelling
+LK-2303,Kotmale East,DMC landslide report spelling
+LK-2302,Kotmale West,DMC landslide report spelling
+LK-8142,Haldumulla,DMC landslide report spelling
+LK-9119,Kaltota,DMC landslide report spelling
+LK-2310,Nildandahina,DMC landslide report spelling
+LK-2310,Nidandahinna,DMC landslide report spelling
+LK-8209,Madagama,DMC landslide report spelling
+LK-2133,Harispathuwa,DMC landslide report spelling
+LK-2303,Kotmale,Old name from before the 2019 split: could be either so it must be flagged
+LK-2302,Kotmale,Old name from before the 2019 split: could be either so it must be flagged

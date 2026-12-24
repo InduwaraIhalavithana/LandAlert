@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SIMULATED for testing -->
+<rss version="2.0"><channel><title>SIMULATED CAP feed</title><language>en</language>
+<item><title>[SIMULATED] new</title><link>https://was.meteo.gov.lk/cap/en/0b8eb6f46fca3c5d2e263a6dcbc8dc66.xml</link>
+<guid isPermaLink="false">cap:en:0b8eb6f46fca3c5d2e263a6dcbc8dc66</guid></item>
+<item><title>[SIMULATED] updated</title><link>https://was.meteo.gov.lk/cap/en/3fea39b3779755a8ab5ef9d9d502cb28.xml</link>
+<guid isPermaLink="false">cap:en:3fea39b3779755a8ab5ef9d9d502cb28</guid></item>
+<item><title>[SIMULATED] cancelled</title><link>https://was.meteo.gov.lk/cap/en/2f97fa4af8e8cb82a7dd21b99da79526.xml</link>
+<guid isPermaLink="false">cap:en:2f97fa4af8e8cb82a7dd21b99da79526</guid></item>
+<item><title>[SIMULATED] expired</title><link>https://was.meteo.gov.lk/cap/en/73b5d35d4c5388b7a4377e1a8563b138.xml</link>
+<guid isPermaLink="false">cap:en:73b5d35d4c5388b7a4377e1a8563b138</guid></item>
+<item><title>[SIMULATED] test-message</title><link>https://was.meteo.gov.lk/cap/en/afa7d9544123780e6e9c30887c72f2d2.xml</link>
+<guid isPermaLink="false">cap:en:afa7d9544123780e6e9c30887c72f2d2</guid></item>
+<item><title>[SIMULATED] unknown-name</title><link>https://was.meteo.gov.lk/cap/en/c706bb01b7e43e4c80c5368f88531a17.xml</link>
+<guid isPermaLink="false">cap:en:c706bb01b7e43e4c80c5368f88531a17</guid></item>
+<item><title>[SIMULATED] starts-tomorrow</title><link>https://was.meteo.gov.lk/cap/en/9993ca15a9a834c41ac1f79649ab7bc7.xml</link>
+<guid isPermaLink="false">cap:en:9993ca15a9a834c41ac1f79649ab7bc7</guid></item>
+</channel></rss>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SIMULATED for testing. This is not a real warning. -->
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.1">
+  <identifier>SIMULATED-cancelled</identifier><sender>simulated@example.invalid</sender><sent>2026-12-24T16:00:00+05:30</sent>
+  <status>Actual</status><msgType>Cancel</msgType><scope>Public</scope><note>SIMULATED, not a real warning</note><references>simulated@example.invalid,SIMULATED-updated,2026-12-24T13:00:00+05:30</references>
+  <info>
+    <language>ta</language><category>Met</category><event>மின்னல்</event>
+    <urgency>Expected</urgency><severity>Minor</severity><certainty>Likely</certainty>
+    <expires>2026-12-24T23:30:00+05:30</expires>
+    <headline>[மாதிரி] மின்னல்</headline><description>இன்று பிற்பகல் கடும் மின்னல் ஏற்படலாம்.</description><instruction>வீட்டிற்குள் இருங்கள். மரங்களின் கீழ் நிற்க வேண்டாம்.</instruction>
+    <area><areaDesc>Districts: Ratnapura, Colombo Divisional Secretariats: Kuruwita, Nivitigala, Avissawella, Ratnapura, Eheliyagoda</areaDesc></area>
+  </info>
+</alert>

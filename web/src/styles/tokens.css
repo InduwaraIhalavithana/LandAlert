@@ -1,0 +1,41 @@
+/* Every colour, size and speed of the site. One colour family, from the logo: lagoon teal.
+   Yellow, amber and red are kept for warning levels (phase 3), so nothing else may use them. */
+:root {
+  --page: #f8f5ef;
+  --card: #fffdf9;
+  --line: #ded7c9;
+  --text: #17282b;
+  --soft: #4c5f62;
+  --lead: #0a6f73;
+  --lead-strong: #07555a;
+  --on-lead: #ffffff;
+  --tint: #dcefee;
+  --land: #0a6f73;
+  --land-line: #f8f5ef;
+  --shadow: 0 1px 2px rgb(23 40 43 / 6%), 0 8px 24px -12px rgb(23 40 43 / 18%);
+
+  --wrap: 100rem;
+  --gap: clamp(1rem, 2vw, 1.75rem);
+  --edge: clamp(1rem, 4vw, 4rem);
+  --round: 0.875rem;
+  --quick: 160ms ease-out;
+  --font:
+    'Noto Sans Variable', 'Noto Sans Sinhala Variable', 'Noto Sans Tamil Variable', sans-serif;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --page: #081012;
+  --card: #101c1f;
+  --line: #24383c;
+  --text: #e8f1f1;
+  --soft: #a3b8ba;
+  --lead: #5fd0cb;
+  --lead-strong: #8fe3df;
+  --on-lead: #06201f;
+  --tint: #12302f;
+  --land: #1d5c5d;
+  --land-line: #081012;
+  --shadow: none;
+  color-scheme: dark;
+}

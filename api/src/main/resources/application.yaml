@@ -1,0 +1,35 @@
+# Settings without a default (${NAME}) stop the start-up with a clear message when they are missing.
+server:
+  port: 8400
+  shutdown: graceful
+spring:
+  application:
+    name: api
+  # The API signs in as warnings_app, which can only use the tables it was granted. It cannot create or drop any.
+  datasource:
+    url: ${DB_URL}
+    username: warnings_app
+    password: ${API_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 8
+      connection-timeout: 5000
+      connection-init-sql: ALTER SESSION SET CURRENT_SCHEMA = warnings
+  # Flyway signs in as the owner of the tables.
+  flyway:
+    url: ${DB_URL}
+    user: warnings
+    password: ${APP_USER_PASSWORD}
+    encoding: UTF-8
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+springdoc:
+  api-docs:
+    path: /api/openapi
+    version: openapi_3_1

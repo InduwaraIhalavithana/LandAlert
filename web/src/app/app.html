@@ -1,0 +1,64 @@
+<a class="skip" href="#content" (click)="content.focus(); $event.preventDefault()">{{
+  t().skip
+}}</a>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" routerLink="/">
+      <img src="/favicon.svg" alt="" width="36" height="36" />
+      <span>{{ t().siteName }}</span>
+    </a>
+    <nav class="menu" [attr.aria-label]="t().mainMenu">
+      <a
+        routerLink="/"
+        routerLinkActive="on"
+        [routerLinkActiveOptions]="{ exact: true }"
+        ariaCurrentWhenActive="page"
+        >{{ t().navHome }}</a
+      >
+      <a routerLink="/areas" routerLinkActive="on" ariaCurrentWhenActive="page">{{
+        t().navAreas
+      }}</a>
+      <a routerLink="/help" routerLinkActive="on" ariaCurrentWhenActive="page">{{ t().navHelp }}</a>
+    </nav>
+    <div class="tools">
+      <div class="languages" role="group" [attr.aria-label]="t().language">
+        @for (language of languages; track language.code) {
+          <button
+            type="button"
+            [lang]="language.code"
+            [attr.aria-pressed]="i18n.language() === language.code"
+            (click)="i18n.use(language.code)"
+          >
+            {{ language.name }}
+          </button>
+        }
+      </div>
+      <button
+        type="button"
+        class="round"
+        [attr.aria-label]="theme.dark() ? t().toLight : t().toDark"
+        (click)="theme.toggle()"
+      >
+        <app-icon [name]="theme.dark() ? 'sun' : 'moon'" />
+      </button>
+    </div>
+  </div>
+  <div class="notice">
+    <p class="wrap">
+      <span>{{ t().notOfficial }}</span>
+      <a href="tel:117"><app-icon name="phone" />{{ t().inDanger }}</a>
+    </p>
+  </div>
+</header>
+
+<main id="content" class="wrap" tabindex="-1" #content>
+  <router-outlet />
+</main>
+
+<footer class="foot">
+  <p class="wrap">
+    <span>{{ t().mapCredit }}</span>
+    <a routerLink="/help">{{ t().navHelp }}</a>
+  </p>
+</footer>

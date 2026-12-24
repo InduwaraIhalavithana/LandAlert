@@ -1,0 +1,10 @@
+* text=auto
+# cmd.exe can mis-handle labels in LF files; Linux cannot run scripts with CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+mvnw text eol=lf
+*.sh text eol=lf
+*.sql text eol=lf
+*.csv text eol=lf
+*.tsv text eol=lf
+*.png binary
