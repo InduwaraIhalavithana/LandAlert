@@ -4,19 +4,29 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.oracle.OracleContainer;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
 import java.util.UUID;
 
-/** Every test gets a new throwaway Oracle, the same image as compose.yaml. It can never reach a real database. */
-@SpringBootTest
+/** Every test gets a new throwaway Oracle and mail inbox, the same images as compose.yaml. It can never reach a real database. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)   // the real server, so the cookie settings count
 @AutoConfigureMockMvc
-abstract class OracleTest {
+public abstract class OracleTest {
     static final String OWNER_PASSWORD = "t" + UUID.randomUUID().toString().substring(0, 20);
     static final String API_PASSWORD = "t" + UUID.randomUUID().toString().substring(0, 20);
+    protected static final String ADMIN_EMAIL = "admin@landalert.example";
     static final OracleContainer ORACLE = oracle();
+    protected static final GenericContainer<?> MAIL = mail();
+
+    @SuppressWarnings("resource")
+    private static GenericContainer<?> mail() {
+        GenericContainer<?> c = new GenericContainer<>(DockerImageName.parse("axllent/mailpit:v1.34.0")).withExposedPorts(1025, 8025);
+        c.start();
+        return c;
+    }
 
     @SuppressWarnings("resource")   // lives until the tests end; Testcontainers removes it
     private static OracleContainer oracle() {
@@ -34,5 +44,8 @@ abstract class OracleTest {
         r.add("DB_URL", ORACLE::getJdbcUrl);
         r.add("APP_USER_PASSWORD", () -> OWNER_PASSWORD);
         r.add("API_DB_PASSWORD", () -> API_PASSWORD);
+        r.add("ADMIN_EMAIL", () -> ADMIN_EMAIL);
+        r.add("MAIL_HOST", MAIL::getHost);
+        r.add("MAIL_PORT", () -> MAIL.getMappedPort(1025));
     }
 }

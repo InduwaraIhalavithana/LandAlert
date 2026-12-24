@@ -26,6 +26,7 @@ class ApiTest extends OracleTest {
     @Test void lists_every_division_with_names_in_three_languages() throws Exception {
         mvc.perform(get("/api/v1/divisions")).andExpect(status().isOk())
             .andExpect(header().exists("X-Request-Id"))
+            .andExpect(header().string("Cache-Control", "max-age=3600, private"))
             .andExpect(jsonPath("$", hasSize(340)))
             .andExpect(jsonPath("$[0].code").value("LK-1103"))
             .andExpect(jsonPath("$[0].districtCode").value("LK-11"))
@@ -83,7 +84,7 @@ class ApiTest extends OracleTest {
 
     @Test void wrong_addresses_and_methods_get_one_error_format() throws Exception {
         mvc.perform(get("/api/v1/nothing")).andExpect(status().isNotFound()).andExpect(jsonPath("$.status").value(404));
-        mvc.perform(post("/api/v1/divisions")).andExpect(status().isMethodNotAllowed()).andExpect(jsonPath("$.status").value(405));
+        new Visitor(mvc).send(post("/api/v1/divisions")).andExpect(status().isMethodNotAllowed()).andExpect(jsonPath("$.status").value(405));
     }
 
     /** The web app's types are made from openapi.json. To update it on purpose: ./mvnw test -Dopenapi.write=true */

@@ -2,6 +2,17 @@
 server:
   port: 8301
   shutdown: graceful
+  request:
+    header:
+      forwarded:
+        strategy: web_server # nginx says which address the visitor has; believed only from private networks
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${COOKIE_SECURE:false} # set to true wherever the site has HTTPS
+        max-age: 14d
 spring:
   application:
     name: api
@@ -20,7 +31,36 @@ spring:
     user: warnings
     password: ${APP_USER_PASSWORD}
     encoding: UTF-8
+  session:
+    timeout: 14d
+    jdbc:
+      initialize-schema: never # Flyway makes the tables
+      cleanup-cron: "0 0 * * * *"
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT}
+    properties:
+      "[mail.smtp.localhost]": landalert # without this and the next line each mail looks up the computer's name, 5 seconds on Windows
+      "[mail.from]": no-reply@landalert.example
+      "[mail.smtp.connectiontimeout]": 3000
+      "[mail.smtp.timeout]": 3000
+      "[mail.smtp.writetimeout]": 3000
+  task:
+    execution:
+      pool:
+        core-size: 2
+        queue-capacity: 100
+        max-size: 2
+      shutdown:
+        await-termination: true
+        await-termination-period: 15s
+app:
+  admin-email: ${ADMIN_EMAIL} # nobody can sign up with it or reset its password
+  mail-from: LandAlert <no-reply@landalert.example>
 management:
+  health:
+    mail:
+      enabled: false # the site still works without mail, so it must not be restarted for it
   endpoints:
     web:
       exposure:

@@ -23,6 +23,10 @@ services:
       DB_URL: jdbc:oracle:thin:@//oracle:1521/FREEPDB1
       APP_USER_PASSWORD: ${APP_USER_PASSWORD:?}
       API_DB_PASSWORD: ${API_DB_PASSWORD:?}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@landalert.example}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      MAIL_HOST: mail
+      MAIL_PORT: 1025
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
     ports: ["127.0.0.1:8301:8301"]
     mem_limit: 512m
@@ -32,6 +36,18 @@ services:
     security_opt: ["no-new-privileges:true"]
     depends_on: { oracle: { condition: service_healthy } }
     healthcheck: { test: ["CMD", "curl", "-fsS", "http://localhost:8301/actuator/health"], interval: 10s, timeout: 10s, retries: 12, start_period: 30s }
+    restart: unless-stopped
+
+  # The test inbox: every mail stays here, none reaches a real address. Only the API can send to it.
+  mail:
+    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    environment: { MP_MAX_MESSAGES: 500 }
+    ports: ["127.0.0.1:8303:8025"]
+    mem_limit: 64m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
   web:

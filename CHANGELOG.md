@@ -4,6 +4,11 @@
 
 - 34 Sinhala and Tamil area names corrected from the 2024 census report, each with its reason in `fixtures/divisions/name-corrections.csv`.
 - The server works out the area of an exact spot from the detailed map. Nothing uses it yet.
+- Accounts on the server, no pages yet: sign up with an email code, sign in and out, set a new password with a code, delete the
+  account and everything stored about it. Mails in Sinhala, Tamil and English.
+- Limits on passwords, codes and mails, per account and per visitor, counted in the database.
+- The list of areas is read from the database once and kept, so it is about twice as fast and still works when the database is down.
+- A test inbox on port 8303 that keeps every mail on this computer.
 
 ## Phase 1: foundations (2026-12-24)
 
