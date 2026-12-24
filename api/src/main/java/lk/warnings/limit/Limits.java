@@ -38,7 +38,7 @@ public class Limits {
             }
         }
         Count now = jdbc.sql("""
-            SELECT hits, CEIL((CAST(SYS_EXTRACT_UTC(ends_at) AS DATE) - CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE)) * 86400) AS seconds_left
+            SELECT hits, ROUND((CAST(SYS_EXTRACT_UTC(ends_at) AS DATE) - CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE)) * 86400) AS seconds_left
             FROM rate_limit WHERE bucket = ?""").param(bucket).query(Count.class).single();
         if (now.hits() > max) throw Refused.tooMany(now.secondsLeft());
     }

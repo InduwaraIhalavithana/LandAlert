@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lk.warnings.account.Users.User;
+import lk.warnings.web.Refused;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -22,7 +23,7 @@ import java.util.Optional;
  * Who is signed in. A session holds the account's id and password version, never the email address. On every request the account
  * is looked up again, so a session that slipped in while the account was being deleted or its password reset is worth nothing.
  */
-class SignedIn extends OncePerRequestFilter {
+public class SignedIn extends OncePerRequestFilter {
     private static final String USER = SignedIn.class.getName();
     private static final HttpSessionSecurityContextRepository SESSION = new HttpSessionSecurityContextRepository();
 
@@ -46,6 +47,11 @@ class SignedIn extends OncePerRequestFilter {
 
     static Optional<User> user(HttpServletRequest request) {
         return Optional.ofNullable((User) request.getAttribute(USER));
+    }
+
+    /** For the other features: whose data this request may touch. */
+    public static long userId(HttpServletRequest request) {
+        return user(request).orElseThrow(Refused::signedOut).id();
     }
 
     /** Always starts a new session, so an id planted in the browser beforehand is of no use. */
