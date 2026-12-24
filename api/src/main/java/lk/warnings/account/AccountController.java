@@ -36,7 +36,8 @@ class AccountController {
     record Deletion(@NotNull @Size(max = 200) String password) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Session(@Schema(description = "Missing when nobody is signed in", requiredMode = Schema.RequiredMode.NOT_REQUIRED) String email) {}
+    record Session(@Schema(description = "Missing when nobody is signed in", requiredMode = Schema.RequiredMode.NOT_REQUIRED) String email,
+                   @Schema(description = "The admin's pages ask this. The server checks it again on every request") boolean admin) {}
 
     private final AccountService accounts;
 
@@ -47,19 +48,20 @@ class AccountController {
     /** Open to guests: the website asks this first, which also gives the browser its XSRF-TOKEN cookie. */
     @GetMapping("/session")
     Session session(HttpServletRequest request) {
-        return new Session(SignedIn.user(request).map(User::email).orElse(null));
+        return SignedIn.user(request).map(this::session).orElse(new Session(null, false));
     }
 
     @PostMapping("/session")
     Session signIn(@Valid @RequestBody SignIn body, HttpServletRequest request, HttpServletResponse response) {
         User user = accounts.signIn(body.email(), body.password(), request.getRemoteAddr());
         SignedIn.begin(user, request, response);
-        return new Session(user.email());
+        return session(user);
     }
 
     @DeleteMapping("/session")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void signOut(HttpServletRequest request, HttpServletResponse response) {
+        SignedIn.user(request).ifPresent(accounts::signingOut);
         SignedIn.end(request, response);
     }
 
@@ -74,7 +76,7 @@ class AccountController {
     Session signUp(@Valid @RequestBody NewPassword body, HttpServletRequest request, HttpServletResponse response) {
         User user = accounts.signUp(body.email(), body.code(), body.password(), request.getRemoteAddr());
         SignedIn.begin(user, request, response);
-        return new Session(user.email());
+        return session(user);
     }
 
     @PostMapping("/password/code")
@@ -96,5 +98,9 @@ class AccountController {
     void delete(@Valid @RequestBody Deletion body, HttpServletRequest request, HttpServletResponse response) {
         accounts.delete(SignedIn.userId(request), body.password());
         SignedIn.end(request, response);
+    }
+
+    private Session session(User user) {
+        return new Session(user.email(), accounts.isAdmin(user));
     }
 }

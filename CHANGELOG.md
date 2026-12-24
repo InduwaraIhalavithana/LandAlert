@@ -1,6 +1,6 @@
 # Changelog
 
-## Phase 2: accounts and places (being built)
+## Phase 2: accounts, places and admin (being built)
 
 - 34 Sinhala and Tamil area names corrected from the 2024 census report, each with its reason in `fixtures/divisions/name-corrections.csv`.
 - The server works out the area of an exact spot from the detailed map.
@@ -10,6 +10,8 @@
 - The list of areas is read from the database once and kept, so it is about twice as fast and still works when the database is down.
 - My places on the server, no pages yet: up to five named places, each with alerts for 3, 5 or 10 km or its whole area. The area comes
   from the exact spot, and only the spot rounded to about 1 km is stored. Nobody can see or change another person's places.
+- One admin account, made at the start from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. A new password in `.env` replaces the old one and ends its sessions.
+- An admin page at `/admin`: sign in, see who did what and when, sign out. The log can be added to, never changed or emptied by the site.
 - "Wait this long" after too many tries could say one second more than the limit. Fixed.
 - A test inbox on port 8303 that keeps every mail on this computer.
 

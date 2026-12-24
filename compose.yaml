@@ -24,6 +24,7 @@ services:
       APP_USER_PASSWORD: ${APP_USER_PASSWORD:?}
       API_DB_PASSWORD: ${API_DB_PASSWORD:?}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@landalert.example}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run start-services.bat, it adds it to .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       MAIL_HOST: mail
       MAIL_PORT: 1025

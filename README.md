@@ -11,7 +11,7 @@ In danger, call 117.**
 
 **State:** phase 1 (foundations) is built, phase 2 (accounts and places) is being built. The site opens in three languages with
 light and dark themes and shows the 340 Divisional Secretariat divisions from its database. The server can already make accounts
-and save places, but there are no pages for them yet. **Nobody can post a warning yet.**
+and save places, but the only page for them so far is the admin's. **Nobody can post a warning yet.**
 
 ## Run it (Windows)
 
@@ -21,9 +21,13 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) with 
 2. Open <http://localhost:8300>.
 3. Double-click `stop-services.bat` to stop. The data is kept.
 
+**Admin:** open <http://localhost:8300/admin> and sign in with `admin@landalert.example` and the `ADMIN_PASSWORD` in your `.env`. It is not in
+the menu. To choose your own password (10 characters or more, letters and digits only), change it in `.env` and start again: that also signs the admin out everywhere.
+There is no reset by mail. To use another address, add `ADMIN_EMAIL=` with it to `.env`.
+
 Every mail the site sends stays on this computer, in the test inbox at <http://localhost:8303>. None reaches a real address.
 
-On Linux or macOS: copy `.env.example` to `.env`, fill in the three values (letters and digits, starting with a letter),
+On Linux or macOS: copy `.env.example` to `.env`, fill in the four values (letters and digits, starting with a letter),
 then `docker compose up -d --build --wait`.
 
 ## How it fits together
@@ -49,6 +53,10 @@ Rules worth knowing:
   `XSRF-TOKEN` cookie sent back as the `X-XSRF-TOKEN` header, which Angular does by itself. Everything under `/api/v1/me` needs an
   account; `AccessTest` fails when another address is open to guests without being on its list.
 - **No answer tells who has an account**, and no email address or password is ever logged.
+- **One admin**, the account with the address in `ADMIN_EMAIL`. The server makes it at the start, and nobody can sign up with that address,
+  reset it or delete it. Everything under `/api/v1/admin` is for the admin only, checked on every request.
+- **Every admin change is logged** in `admin_log`, in the same transaction as the change (`AdminLog.add`). The API's database account can add
+  a line and read the log. It cannot change or delete one, or choose its time.
 - **Places.** Every query about a place also asks whose it is, and another person's place gives the same 404 as none. The exact spot is
   used once, to find the area, and is never stored or logged. The API's database account cannot change a spot or an area afterwards,
   so moving a place means deleting it and adding it again.

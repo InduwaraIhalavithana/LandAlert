@@ -24,7 +24,7 @@ import java.util.Optional;
  * is looked up again, so a session that slipped in while the account was being deleted or its password reset is worth nothing.
  */
 public class SignedIn extends OncePerRequestFilter {
-    private static final String USER = SignedIn.class.getName();
+    private static final String USER = SignedIn.class.getName(), ADMIN = USER + ".admin";
     private static final HttpSessionSecurityContextRepository SESSION = new HttpSessionSecurityContextRepository();
 
     private final AccountService accounts;
@@ -39,8 +39,10 @@ public class SignedIn extends OncePerRequestFilter {
         Authentication who = SecurityContextHolder.getContext().getAuthentication();
         if (who != null) {
             Optional<User> user = accounts.current(Long.parseLong(who.getName()), (Integer) who.getDetails());
-            if (user.isPresent()) request.setAttribute(USER, user.get());
-            else end(request, response);
+            if (user.isPresent()) {
+                request.setAttribute(USER, user.get());
+                request.setAttribute(ADMIN, accounts.isAdmin(user.get()));
+            } else end(request, response);
         }
         chain.doFilter(request, response);
     }
@@ -52,6 +54,10 @@ public class SignedIn extends OncePerRequestFilter {
     /** For the other features: whose data this request may touch. */
     public static long userId(HttpServletRequest request) {
         return user(request).orElseThrow(Refused::signedOut).id();
+    }
+
+    static boolean isAdmin(HttpServletRequest request) {
+        return Boolean.TRUE.equals(request.getAttribute(ADMIN));
     }
 
     /** Always starts a new session, so an id planted in the browser beforehand is of no use. */
@@ -68,5 +74,6 @@ public class SignedIn extends OncePerRequestFilter {
     static void end(HttpServletRequest request, HttpServletResponse response) {
         new SecurityContextLogoutHandler().logout(request, response, null);
         request.removeAttribute(USER);
+        request.removeAttribute(ADMIN);
     }
 }
