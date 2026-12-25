@@ -28,6 +28,16 @@ public class Limits {
     /** Counts one try, and refuses it when there were already {@code max} in the window. Saved even if the caller fails later. */
     @Transactional(propagation = Propagation.REQUIRES_NEW, noRollbackFor = Refused.class)
     public void take(String action, String who, int max, Duration window) {
+        count(action, who, max, window);
+    }
+
+    /** The same inside the caller's transaction: when the caller fails, nothing was counted. For limits on what was done, not on tries. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void takeWithCaller(String action, String who, int max, Duration window) {
+        count(action, who, max, window);
+    }
+
+    private void count(String action, String who, int max, Duration window) {
         String bucket = bucket(action, who);
         if (!add(bucket, window)) {
             try {

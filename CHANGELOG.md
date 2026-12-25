@@ -1,5 +1,15 @@
 # Changelog
 
+## Phase 3: community warnings (being built)
+
+- The server can take a warning: one of seven types and a pin within 2 km of the person, no text and no photo. Where the person stands is compared once and never stored.
+  There are no pages for it yet.
+- When the same type is already marked close by, the server asks "Is it this one?" before it makes a second one, also when two people post at the same moment.
+- One post every 10 minutes and three a day. A person can delete their own post until someone confirms it.
+- When an account is deleted, its confirmed posts stay without the person and the others are deleted.
+- Everyone can read the warnings, and nobody sees who posted. They are kept in memory, so reading goes on when the database is down, for signed-in people too.
+  The answer says how old the list is.
+
 ## Phase 2: accounts, places and admin (2026-12-25)
 
 - 34 Sinhala and Tamil area names corrected from the 2024 census report, each with its reason in `fixtures/divisions/name-corrections.csv`.

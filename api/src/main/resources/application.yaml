@@ -25,6 +25,8 @@ spring:
       maximum-pool-size: 8
       connection-timeout: 5000
       connection-init-sql: ALTER SESSION SET CURRENT_SCHEMA = warnings
+      data-source-properties:
+        "[oracle.jdbc.ReadTimeout]": 8000 # a database that is stuck, not stopped: without it one reading of the reports could wait for ever
   # Flyway signs in as the owner of the tables.
   flyway:
     url: ${DB_URL}

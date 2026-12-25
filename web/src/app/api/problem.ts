@@ -24,6 +24,10 @@ export const REASONS: Record<string, Problem> = {
   NO_PLACE: { text: 'noPlace' },
   OUTSIDE: { text: 'outside' },
   PLACES_FULL: { text: 'placesFull' },
+  TOO_FAR: { text: 'tooFar' },
+  SAME_NEARBY: { text: 'sameNearby' },
+  NO_REPORT: { text: 'noReport' },
+  REPORT_STAYS: { text: 'reportStays' },
 };
 
 export function reasonOf(error: unknown): string | undefined {

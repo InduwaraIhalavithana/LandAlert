@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import type { APIRequestContext } from '@playwright/test';
 import { expect } from '../base';
 import { code, test } from '../people';
 
@@ -8,6 +9,12 @@ test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 const HEALTH = 'http://127.0.0.1:8301/actuator/health';
 const docker = (...what: string[]) =>
   execFileSync('docker', ['compose', ...what], { cwd: '..', stdio: 'pipe' });
+
+const reports = async (who: APIRequestContext) => {
+  const answer = await who.get('/api/v1/reports');
+  expect(answer.status()).toBe(200);
+  return (await answer.json()) as { live: boolean; reports: { id: number }[] };
+};
 
 for (const [how, stop, start] of [
   ['stopped', 'stop', 'start'],
@@ -63,6 +70,14 @@ test('with the database stopped the page says so and keeps the text, and it reco
     longitude: 79.8428,
     reach: '3',
   });
+  const spot = { latitude: 6.9344, longitude: 79.8428 };
+  const posted = await someone.send('POST', '/me/reports', {
+    type: 'FLOOD',
+    ...spot,
+    myLatitude: spot.latitude,
+    myLongitude: spot.longitude,
+  });
+  const { id } = (await posted.json()) as { id: number };
   await page.goto('/places');
   await page.getByRole('button', { name: 'Change: Home' }).click();
   await page.getByLabel('Name of the place').fill('Old home');
@@ -74,8 +89,13 @@ test('with the database stopped the page says so and keeps the text, and it reco
     await expect(page.getByText('The server is not answering')).toBeVisible({ timeout: 12_000 });
     await expect(page.getByLabel('Name of the place')).toHaveValue('Old home');
     expect((await page.request.get(HEALTH)).status()).toBe(503);
-    // The areas are kept in memory. Only for guests: a session is read from the database.
-    expect((await request.get('/api/v1/divisions')).status()).toBe(200);
+    // The areas and the warnings are kept in memory, for a guest and for someone who is signed in.
+    // After a while the answer says that it is old.
+    for (const who of [request, page.request]) {
+      expect((await who.get('/api/v1/divisions')).status()).toBe(200);
+      await expect.poll(() => reports(who), { timeout: 40_000 }).toMatchObject({ live: false });
+      expect((await reports(who)).reports.map((r) => r.id)).toContain(id);
+    }
   } finally {
     docker('start', 'oracle');
     await expect
@@ -85,4 +105,21 @@ test('with the database stopped the page says so and keeps the text, and it reco
   // Still signed in, with the text still there: pressing the button again is enough.
   await save.click();
   await expect(page.getByRole('heading', { name: 'Old home' })).toBeVisible();
+});
+
+test('with the database stuck a reading gives up, and the warnings are live again by themselves', async ({
+  request,
+}) => {
+  const since = new Date().toISOString();
+  const log = () => docker('logs', '--since', since, 'api').toString();
+  await expect.poll(() => reports(request), { timeout: 30_000 }).toMatchObject({ live: true });
+  docker('pause', 'oracle');
+  try {
+    // Said while it is still stuck: the reading did not wait for an answer that may never come.
+    await expect.poll(log, { timeout: 45_000 }).toContain('The reports cannot be read');
+    await expect.poll(() => reports(request), { timeout: 30_000 }).toMatchObject({ live: false });
+  } finally {
+    docker('unpause', 'oracle');
+  }
+  await expect.poll(() => reports(request), { timeout: 60_000 }).toMatchObject({ live: true });
 });

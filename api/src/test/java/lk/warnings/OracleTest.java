@@ -2,6 +2,8 @@ package lk.warnings;
 
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
@@ -38,6 +40,11 @@ public abstract class OracleTest {
             .withCreateContainerCmdModifier(cmd -> cmd.getHostConfig().withMemory(2L << 30));
         c.start();
         return c;
+    }
+
+    /** The owner of the tables, for what the API's own account cannot do, such as moving a time into the past. */
+    protected static JdbcClient owner() {
+        return JdbcClient.create(new DriverManagerDataSource(ORACLE.getJdbcUrl(), "warnings", OWNER_PASSWORD));
     }
 
     @DynamicPropertySource

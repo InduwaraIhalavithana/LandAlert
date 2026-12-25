@@ -1,0 +1,66 @@
+package lk.warnings.report;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import lk.warnings.account.SignedIn;
+import lk.warnings.report.ReportBoard.ReportList;
+import lk.warnings.report.ReportService.Spot;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/** Community warnings. Reading is for everyone and the same for everyone; what belongs to one person is under /me. */
+@RestController
+@RequestMapping(path = "/api/v1", produces = MediaType.APPLICATION_JSON_VALUE)
+class ReportController {
+    /**
+     * The pin, and where the person is: both in the body, because addresses end up in logs.
+     * {@code different}: reports nearby that the person was asked about and said are something else.
+     */
+    record NewReport(@NotNull Report.Type type, @NotNull Double latitude, @NotNull Double longitude,
+                     @NotNull Double myLatitude, @NotNull Double myLongitude, @Size(max = 100) List<@NotNull Long> different) {}
+
+    /** A report of the signed-in person. */
+    record MyReport(long id) {}
+
+    private final ReportService reports;
+
+    ReportController(ReportService reports) {
+        this.reports = reports;
+    }
+
+    /** All active ones at once: the map of the whole country needs them all. */
+    @GetMapping("/reports")
+    ReportList reports() {
+        return reports.all();
+    }
+
+    @GetMapping("/me/reports")
+    List<MyReport> myReports(HttpServletRequest request) {
+        return reports.of(SignedIn.userId(request)).stream().map(MyReport::new).toList();
+    }
+
+    @PostMapping("/me/reports")
+    @ResponseStatus(HttpStatus.CREATED)
+    MyReport postReport(@Valid @RequestBody NewReport body, HttpServletRequest request) {
+        return new MyReport(reports.post(SignedIn.userId(request), body.type(), new Spot(body.latitude(), body.longitude()),
+            new Spot(body.myLatitude(), body.myLongitude()), body.different() == null ? List.of() : body.different()));
+    }
+
+    @DeleteMapping("/me/reports/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deleteReport(@PathVariable long id, HttpServletRequest request) {
+        reports.withdraw(SignedIn.userId(request), id);
+    }
+}
