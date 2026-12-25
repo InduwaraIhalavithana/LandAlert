@@ -18,7 +18,7 @@
               <app-icon [name]="actions[entry.action].icon" />
               <strong>{{ t()[actions[entry.action].text] }} {{ entry.about }}</strong>
               <span>{{ entry.who }}</span>
-              <time [attr.datetime]="entry.doneAt">{{ time(entry.doneAt) }}</time>
+              <time [attr.datetime]="entry.doneAt">{{ times.full(entry.doneAt) }}</time>
             </li>
           }
         </ol>

@@ -1,4 +1,13 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  type ElementRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { type Division, nameOf, search } from '../api/divisions';
 import { I18n } from '../i18n/i18n';
 import { Icon } from './icon';
@@ -64,6 +73,16 @@ export class AreaPick {
       .slice(0, MOST)
       .map((d) => ({ code: d.code, name: nameOf(d, this.i18n.language()) })),
   );
+
+  private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
+
+  clear(): void {
+    this.text.set('');
+  }
+
+  focus(): void {
+    this.box().nativeElement.focus();
+  }
 
   /** Enter takes the first one, and does not send the form around it. */
   protected first(event: Event): void {

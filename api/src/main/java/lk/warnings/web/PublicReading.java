@@ -22,12 +22,12 @@ import java.util.Set;
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 5)   // before the filter of Spring Session
 class PublicReading extends OncePerRequestFilter {
-    private static final Set<String> ADDRESSES = Set.of("/api/v1/divisions", "/api/v1/reports");
+    private static final Set<String> ADDRESSES = Set.of("GET /api/v1/divisions", "POST /api/v1/divisions/here", "GET /api/v1/reports");
     private static final String SESSION = "SESSION";
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !"GET".equals(request.getMethod()) || !ADDRESSES.contains(request.getRequestURI());
+        return !ADDRESSES.contains(request.getMethod() + " " + request.getRequestURI());
     }
 
     @Override

@@ -1,4 +1,4 @@
-import { httpResource, type HttpResourceRef } from '@angular/common/http';
+import { type HttpClient, httpResource, type HttpResourceRef } from '@angular/common/http';
 import type { Language } from '../i18n/i18n';
 import type { components } from './schema';
 
@@ -8,6 +8,10 @@ export type Division = Required<components['schemas']['Division']>;
 export function divisionsResource(): HttpResourceRef<Division[] | undefined> {
   return httpResource<Division[]>(() => '/api/v1/divisions');
 }
+
+/** The areas at a spot: two where shapes overlap. In the body, so that where someone is never stands in an address or a log. */
+export const areasAt = (http: HttpClient, latitude: number, longitude: number) =>
+  http.post<string[]>('/api/v1/divisions/here', { latitude, longitude });
 
 export function nameOf(division: Division, language: Language): string {
   return { en: division.nameEn, si: division.nameSi, ta: division.nameTa }[language];

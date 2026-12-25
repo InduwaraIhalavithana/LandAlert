@@ -23,16 +23,19 @@ import {
   placesResource,
 } from '../api/places';
 import { reasonOf } from '../api/problem';
+import { Reports } from '../api/reports';
 import type { Messages } from '../i18n/en';
 import { I18n } from '../i18n/i18n';
 import { AreaMap } from '../shared/area-map';
 import { Field, allRight } from '../shared/field';
 import { Icon } from '../shared/icon';
+import { OldNote } from '../shared/old-note';
 import { sending } from '../shared/sending';
 import { SignInForm } from '../shared/sign-in-form';
 import { Trouble } from '../shared/trouble';
 import { Waiting } from '../shared/waiting';
 import { PlaceForm, badName } from './place-form';
+import { PlaceWarnings } from './place-warnings';
 import { ReachPick } from './reach-pick';
 
 /** Which place is open, and for what. One at a time. */
@@ -44,7 +47,19 @@ interface Open {
 @Component({
   selector: 'app-places',
   host: { class: 'wrap' },
-  imports: [AreaMap, Field, Icon, PlaceForm, ReachPick, RouterLink, SignInForm, Trouble, Waiting],
+  imports: [
+    AreaMap,
+    Field,
+    Icon,
+    OldNote,
+    PlaceForm,
+    PlaceWarnings,
+    ReachPick,
+    RouterLink,
+    SignInForm,
+    Trouble,
+    Waiting,
+  ],
   templateUrl: './places.html',
 })
 export class Places {
@@ -53,6 +68,7 @@ export class Places {
   protected readonly account = inject(Account);
   protected readonly divisions = divisionsResource();
   protected readonly places = placesResource(() => this.account.who()?.email);
+  protected readonly reports = inject(Reports).watch();
   protected readonly send = sending();
 
   protected readonly adding = signal(false);
@@ -63,6 +79,9 @@ export class Places {
   protected readonly said = signal<keyof Messages | undefined>(undefined);
 
   protected readonly list = computed(() => (this.places.hasValue() ? this.places.value() : []));
+  protected readonly areaList = computed(() =>
+    this.divisions.hasValue() ? this.divisions.value() : [],
+  );
   protected readonly left = computed(() => MOST_PLACES - this.list().length);
   protected readonly lit = computed(
     () => new Set([...this.list().flatMap((p) => p.areas), this.chosen() ?? '']),
@@ -77,8 +96,7 @@ export class Places {
   private readonly nameField = viewChild<Field>('nameField');
 
   protected areas(place: Place): string {
-    const all = this.divisions.hasValue() ? this.divisions.value() : [];
-    return all
+    return this.areaList()
       .filter((d) => place.areas.includes(d.code))
       .map((d) => nameOf(d, this.i18n.language()))
       .join(', ');

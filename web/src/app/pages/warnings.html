@@ -1,0 +1,68 @@
+<div class="warnings-page">
+  <div class="choose">
+    <h1>{{ t().warningsTitle }}</h1>
+    <p class="lead">{{ t().warningsLead }}</p>
+    <div class="pick-room">
+      <app-waiting [on]="divisions" />
+      @if (divisions.hasValue()) {
+        <app-area-pick
+          [label]="t().areasSearch"
+          [divisions]="divisions.value()"
+          [picked]="area.codes()[0]"
+          (pick)="choose([$event])"
+        />
+      }
+    </div>
+    <div class="buttons">
+      <button
+        type="button"
+        class="button second"
+        [attr.aria-disabled]="looking() || send.busy()"
+        (click)="find()"
+      >
+        <app-icon name="target" />{{ looking() || send.busy() ? t().hereFinding : t().whereHere }}
+      </button>
+      @if (area.codes().length) {
+        <button type="button" class="button second" (click)="choose([])">
+          <app-icon name="map" />{{ t().wholeCountry }}
+        </button>
+      }
+    </div>
+    <p class="hint">{{ t().hereNotice }}</p>
+    <app-trouble [text]="send.problemText()" />
+  </div>
+
+  @if (reports.all(); as all) {
+    <app-warning-map
+      [reports]="all"
+      [codes]="area.codes()"
+      (pick)="choose($event ? [$event] : [])"
+    />
+  }
+
+  <section class="found" aria-labelledby="found">
+    <h2 id="found" tabindex="-1" #heading>{{ name() || t().wholeCountry }}</h2>
+    <app-old-note />
+    <app-waiting [on]="reports" />
+    @if (reports.all()) {
+      <p class="found-count" role="status">
+        {{ here().length ? i18n.count(t().warningsCount, here().length) : '' }}
+      </p>
+      @if (here().length) {
+        <app-warning-list [reports]="shown()" [divisions]="areaList()" [now]="reports.now()" />
+        @if (shown().length < here().length) {
+          <button type="button" class="button" (click)="more()">
+            <app-icon name="plus" />{{ t().warningsMore }}
+          </button>
+        }
+      } @else {
+        <div class="card status">
+          <app-icon name="search" />
+          <p>
+            <strong>{{ t().noWarnings }}</strong>{{ t().noWarningsText }}
+          </p>
+        </div>
+      }
+    }
+  </section>
+</div>

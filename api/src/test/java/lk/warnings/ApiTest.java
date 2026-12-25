@@ -76,6 +76,18 @@ class ApiTest extends OracleTest {
         assertEquals(340, jdbc.sql("SELECT COUNT(*) FROM division").query(Integer.class).single());
     }
 
+    @Test void a_guest_can_ask_which_area_a_spot_is_in() throws Exception {
+        Visitor guest = new Visitor(mvc);
+        // In Ratmalana, 350 m from Moratuwa. The second is where Kalmunai North and Kalmunai overlap.
+        guest.send(post("/api/v1/divisions/here"), "latitude", 6.81472, "longitude", 79.88535).andExpect(status().isOk()).andExpect(content().json("[\"LK-1131\"]"));
+        guest.send(post("/api/v1/divisions/here"), "latitude", 7.42044, "longitude", 81.81017).andExpect(content().json("[\"LK-5221\",\"LK-5224\"]"));
+        guest.send(post("/api/v1/divisions/here"), "latitude", 13.08, "longitude", 80.27).andExpect(status().isBadRequest()).andExpect(jsonPath("$.reason").value("OUTSIDE"));
+        guest.send(post("/api/v1/divisions/here"), "latitude", "NaN", "longitude", 80.27).andExpect(status().isBadRequest());
+        guest.send(post("/api/v1/divisions/here"), "latitude", 6.8).andExpect(status().isBadRequest());
+        // Never in an address.
+        mvc.perform(get("/api/v1/divisions/here?latitude=6.8&longitude=79.9")).andExpect(status().isMethodNotAllowed());
+    }
+
     @Test void health_covers_the_database_and_hides_the_details() throws Exception {
         mvc.perform(get("/actuator/health")).andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("UP")).andExpect(jsonPath("$.components").doesNotExist());

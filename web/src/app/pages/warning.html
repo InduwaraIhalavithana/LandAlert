@@ -1,0 +1,96 @@
+<p class="back">
+  <a routerLink="/warnings"><app-icon name="list" />{{ t().warningsAll }}</a>
+</p>
+@if (report(); as r) {
+  <div class="one">
+    <div>
+      <div class="one-top" [class.confirmed]="r.state === 'CONFIRMED'">
+        <app-icon class="warning-type" [name]="kind(r).icon" />
+        <div>
+          <h1>{{ t()[kind(r).name] }}</h1>
+          <p class="one-area">{{ area(r) }}</p>
+        </div>
+      </div>
+      <p class="unofficial">{{ t().unofficial }}</p>
+      @if (r.sample) {
+        <p class="sample one-sample">
+          <strong>{{ t().sample }}</strong> {{ t().sampleText }}
+        </p>
+      }
+      <app-old-note />
+      <section class="card one-state" [attr.aria-label]="t().stateTitle">
+        <p class="state" [class.confirmed]="r.state === 'CONFIRMED'">
+          <app-icon [name]="state(r).icon" />{{ t()[state(r).name] }}
+        </p>
+        <p>{{ t()[state(r).text] }}</p>
+        <dl>
+          <div>
+            <dt>{{ t().factConfirmed }}</dt>
+            <dd class="big">{{ i18n.count('{count}', r.confirmations) }}</dd>
+          </div>
+          <div>
+            <dt>{{ t().factLast }}</dt>
+            <dd>
+              @if (r.lastConfirmedAt; as at) {
+                <time [attr.datetime]="at">{{ times.short(at, reports.now()) }}</time>
+                <span>{{ times.ago(at, reports.now()) }}</span>
+              } @else {
+                {{ t().factNever }}
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>{{ t().factPosted }}</dt>
+            <dd>
+              <time [attr.datetime]="r.postedAt">{{ times.short(r.postedAt, reports.now()) }}</time>
+              <span>{{ t().factBy }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ t().factEnds }}</dt>
+            <dd>
+              <time [attr.datetime]="r.endsAt">{{ times.short(r.endsAt, reports.now()) }}</time>
+              @if (r.state === 'NEW' || r.state === 'CONFIRMED') {
+                <span>{{ t().factEndsText }}</span>
+              }
+            </dd>
+          </div>
+        </dl>
+      </section>
+      <section class="todo" aria-labelledby="todo">
+        <h2 id="todo">{{ t().todoTitle }}</h2>
+        <p>{{ t()[kind(r).advice] }}</p>
+        <p>{{ t().rule1Text }}</p>
+        <ul>
+          @for (call of calls(r); track call.number) {
+            <li>
+              <a [href]="'tel:' + call.number"
+                ><app-icon name="phone" /><strong>{{ call.number }}</strong
+                ><span>{{ call.name }}</span></a
+              >
+            </li>
+          }
+        </ul>
+      </section>
+    </div>
+    <section class="one-map" aria-labelledby="where">
+      <h2 id="where">{{ t().whereTitle }}</h2>
+      @if (streets()) {
+        <app-street-map [marker]="spot()" />
+      } @else {
+        <app-area-map [picked]="r.areas[0]" [around]="r.areas[0]" [lit]="lit()" />
+        <button type="button" class="button" (click)="streets.set(true)">
+          <app-icon name="map" />{{ t().streetsShow }}
+        </button>
+        <p class="hint">{{ t().streetsNotice }}</p>
+      }
+    </section>
+  </div>
+} @else if (reports.all()) {
+  <h1>{{ t().warningGone }}</h1>
+  <p class="lead">{{ t().warningGoneText }}</p>
+  <app-old-note />
+} @else {
+  <h1>{{ t().warningTitle }}</h1>
+  <app-waiting [on]="reports" />
+}

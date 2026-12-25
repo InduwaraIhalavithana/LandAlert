@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { LANGUAGES, THEMES, WCAG, WIDTHS, choose, expect, test, troubles, wide } from './base';
+import { fakeReports, report } from './reports';
 
 type Answer = Parameters<Route['fulfill']>[0];
 interface Place {
@@ -36,6 +37,8 @@ async function fake(page: Page, start: Partial<Place>[] = [{}, { name: LONG, rea
     sent: [] as { method: string; path: string; body: Record<string, unknown> }[],
     delay: 0,
   };
+  // One near both places. Never those of the real server, which may have samples.
+  await fakeReports(page, [report(1, { state: 'CONFIRMED', sample: true })]);
   await page.route(
     '**/api/v1/{session,account,account/**,password,password/**,me/**}',
     async (route) => {
@@ -360,7 +363,7 @@ test('without internet, saving says so, keeps the text and works again later', a
   await page.unrouteAll();
   await context.setOffline(true);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('The server is not answering')).toBeVisible();
+  await expect(page.locator('app-trouble').getByText('The server is not answering')).toBeVisible();
   await expect(page.getByLabel('Name of the place')).toHaveValue('Old home');
   await context.setOffline(false);
   await fake(page);

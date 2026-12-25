@@ -2,8 +2,15 @@
 
 ## Phase 3: community warnings (being built)
 
+- The page "Warnings" replaces "Areas": all active warnings on a map and as a list, for the whole country or one area, which the device remembers. "Where I am now"
+  sends the spot once to find the area. It is not stored.
+- Each warning has its own page: how sure it is, when it was posted and ends, what to do, who to call, and where it is. The street map there loads only when asked for.
+- My places shows the warnings near each place or in its area, with a rough distance.
+- Made-up warnings carry the word "Sample" everywhere. An empty list always says that this does not mean there is no danger.
+- The list is read again every 30 seconds. When the server stops, it stays and says how old it is. Without a first list the page says the server is not answering.
+- Home, Help and Privacy say what the site does now. On a tablet, the long Tamil word for "Warnings" is no longer cut in the menu.
 - The server can take a warning: one of seven types and a pin within 2 km of the person, no text and no photo. Where the person stands is compared once and never stored.
-  There are no pages for it yet.
+  There is no page for posting yet.
 - When the same type is already marked close by, the server asks "Is it this one?" before it makes a second one, also when two people post at the same moment.
 - One post every 10 minutes and three a day. A person can delete their own post until someone confirms it.
 - People within 2 km vote "I see it too", "Not true" or "It's cleared". One vote each, which can be changed. The poster can only say it is cleared.

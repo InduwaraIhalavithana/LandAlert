@@ -8,10 +8,17 @@ const title = (key: keyof Messages) => ({ title: key });
 export const routes: Routes = [
   { path: '', component: Home, pathMatch: 'full' },
   {
-    path: 'areas',
-    data: title('areasTitle'),
-    loadComponent: () => import('./pages/areas').then((m) => m.Areas),
+    path: 'warnings',
+    data: title('warningsTitle'),
+    loadComponent: () => import('./pages/warnings').then((m) => m.Warnings),
   },
+  {
+    path: 'warnings/:id',
+    data: title('warningTitle'),
+    loadComponent: () => import('./pages/warning').then((m) => m.Warning),
+  },
+  // The page of phase 1 that only listed the areas.
+  { path: 'areas', redirectTo: 'warnings' },
   {
     path: 'help',
     data: title('helpTitle'),

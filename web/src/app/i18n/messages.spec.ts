@@ -24,6 +24,11 @@ describe.each([
   ['ta', ta],
 ] as const)('%s help', (_language, texts) => {
   it('names buttons and pages as they are written on them', () => {
+    expect(texts.a1).toContain(texts.warningsTitle);
+    expect(texts.a1).toContain(texts.navPlaces);
+    expect(texts.a1).toContain(texts.sample);
+    expect(texts.notYetText).toContain(texts.sample);
+    expect(texts.placesSoonText).toContain(texts.warningsTitle);
     expect(texts.a7).toContain(texts.navPlaces);
     expect(texts.a8).toContain(texts.newCode);
     expect(texts.a9).toContain(texts.accountTitle);

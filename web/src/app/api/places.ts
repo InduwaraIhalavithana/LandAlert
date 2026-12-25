@@ -1,5 +1,6 @@
 import { type HttpClient, httpResource } from '@angular/common/http';
 import type { Division } from './divisions';
+import { type Report, metres } from './reports';
 import type { components } from './schema';
 
 type Schemas = components['schemas'];
@@ -22,6 +23,15 @@ export const addPlace = (http: HttpClient, place: NewPlace) => http.post<Place>(
 export const changePlace = (http: HttpClient, id: number, name: string, reach: Reach) =>
   http.put<Place>(`${URL}/${id}`, { name, reach });
 export const deletePlace = (http: HttpClient, id: number) => http.delete(`${URL}/${id}`);
+
+/** Whether a warning is near enough to a place, or in its area. Measured from what is saved of the place, which is rounded to about 1 km. */
+export function reaches(
+  place: Pick<Place, 'reach' | 'areas' | 'latitude' | 'longitude'>,
+  report: Pick<Report, 'areas' | 'latitude' | 'longitude'>,
+): boolean {
+  if (place.reach === 'AREA') return report.areas.some((code) => place.areas.includes(code));
+  return metres(place, report) <= Number(place.reach) * 1000;
+}
 
 /** A spot well inside each area, for choosing one without a map: latitude, longitude. Made and checked by SpotsTest.java. */
 export type Spots = Record<Division['code'], [number, number]>;

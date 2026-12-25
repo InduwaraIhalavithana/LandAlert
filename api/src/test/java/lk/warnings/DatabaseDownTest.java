@@ -37,6 +37,8 @@ class DatabaseDownTest extends OracleTest {
             assertEquals(200, onTheRealServer(open, null), open);
             assertEquals(200, onTheRealServer(open, session), open);
         }
+        // Where someone is needs no database either. The token is only compared with its own cookie.
+        assertEquals(200, whereIsThis(session));
         // Everything else reads the session first, in a filter before any controller.
         mvc.perform(get("/api/v1/session").cookie(session))
             .andExpect(status().isServiceUnavailable())
@@ -46,6 +48,14 @@ class DatabaseDownTest extends OracleTest {
         new Visitor(mvc).send(post("/api/v1/session"), "email", "a@example.com", "password", "x")
             .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.status").value(503));
         mvc.perform(get("/actuator/health")).andExpect(status().isServiceUnavailable());
+    }
+
+    private int whereIsThis(Cookie session) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/divisions/here"))
+            .header("Content-Type", "application/json").header("X-XSRF-TOKEN", "made-up")
+            .header("Cookie", "XSRF-TOKEN=made-up; " + session.getName() + "=" + session.getValue())
+            .POST(HttpRequest.BodyPublishers.ofString("{\"latitude\": 6.81472, \"longitude\": 79.88535}"));
+        return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.discarding()).statusCode();
     }
 
     /** Spring reads the session in more places there than in MockMvc. */
