@@ -3,22 +3,8 @@
     <h1>{{ t().areasTitle }}</h1>
     <p class="lead">{{ t().areasLead }}</p>
 
-    @if (divisions.isLoading()) {
-      <div class="card status" role="status">
-        <app-icon class="spin" name="refresh" />
-        <p>
-          <strong>{{ t().statusLoading }}</strong>
-        </p>
-      </div>
-    } @else if (divisions.error()) {
-      <div class="card status" role="alert">
-        <app-icon name="alert" />
-        <p>
-          <strong>{{ t().statusDown }}</strong>{{ t().statusDownText }}
-        </p>
-        <button type="button" class="button" (click)="divisions.reload()">{{ t().retry }}</button>
-      </div>
-    } @else {
+    <app-waiting [on]="divisions" />
+    @if (divisions.hasValue()) {
       <div class="search">
         <label for="search">{{ t().areasSearch }}</label>
         <div class="search-box">

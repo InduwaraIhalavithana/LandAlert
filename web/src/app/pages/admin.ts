@@ -1,9 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import {
   Component,
-  DestroyRef,
-  ElementRef,
+  type ElementRef,
   computed,
   effect,
   inject,
@@ -11,47 +10,33 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, type Observable } from 'rxjs';
-import {
-  ACTIONS,
-  type LogEntry,
-  type Problem,
-  logPage,
-  problemOf,
-  sessionResource,
-  signIn,
-  signOut,
-} from '../api/admin';
+import { Account } from '../api/account';
+import { ACTIONS, type LogEntry, logPage } from '../api/admin';
 import { I18n } from '../i18n/i18n';
 import { Icon } from '../shared/icon';
+import { sending } from '../shared/sending';
+import { SignInForm } from '../shared/sign-in-form';
+import { Trouble } from '../shared/trouble';
+import { Waiting } from '../shared/waiting';
 
 /** Sign-in and log of the one admin. The server decides who that is; this page only shows what it is given. */
 @Component({
   selector: 'app-admin',
   host: { class: 'wrap' },
-  imports: [Icon, NgTemplateOutlet],
+  imports: [Icon, NgTemplateOutlet, SignInForm, Trouble, Waiting],
   templateUrl: './admin.html',
 })
 export class Admin {
   protected readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
   protected readonly actions = ACTIONS;
-  protected readonly session = sessionResource();
-  protected readonly who = computed(() =>
-    this.session.hasValue() ? this.session.value() : undefined,
-  );
+  protected readonly account = inject(Account);
+  protected readonly who = this.account.who;
+  protected readonly send = sending();
   protected readonly entries = signal<LogEntry[]>([]);
   protected readonly more = signal(false);
-  protected readonly busy = signal(false);
-  protected readonly problem = signal<Problem | undefined>(undefined);
-  protected readonly problemText = computed(() => {
-    const p = this.problem();
-    return p && this.i18n.count(this.t()[p.text], p.count ?? 0);
-  });
 
   private readonly http = inject(HttpClient);
-  private readonly gone = inject(DestroyRef);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly clock = computed(() => {
     const language = this.i18n.language();
@@ -67,7 +52,12 @@ export class Admin {
 
   constructor() {
     effect(() => {
-      if (this.who()?.admin) untracked(() => this.load());
+      const admin = this.who()?.admin;
+      untracked(() => {
+        if (admin) return this.load();
+        this.entries.set([]);
+        this.more.set(false);
+      });
     });
   }
 
@@ -75,67 +65,20 @@ export class Admin {
     return this.clock().format(new Date(at));
   }
 
-  protected enter(email: string, password: HTMLInputElement): void {
-    this.run(
-      signIn(this.http, email, password.value),
-      (session) => {
-        this.session.set(session);
-        this.heading().nativeElement.focus();
-      },
-      () => (password.value = ''),
-    );
+  /** The form or the button that was pressed is gone, so the keyboard goes on from the heading. */
+  protected toTop(): void {
+    this.heading().nativeElement.focus();
   }
 
   protected leave(): void {
-    this.run(signOut(this.http), () => this.signedOut());
+    this.send.run(this.account.signOut(), () => this.toTop());
   }
 
   /** The newest lines, or the ones after the last line shown. */
   protected load(before?: number): void {
-    this.run(
-      logPage(this.http, before),
-      (page) => {
-        this.entries.update((shown) => (before ? [...shown, ...page.entries] : page.entries));
-        this.more.set(page.more);
-      },
-      // Signed out meanwhile, on another device or by a new password.
-      (error) => {
-        if (error instanceof HttpErrorResponse && error.status === 401) this.signedOut();
-      },
-    );
-  }
-
-  private signedOut(): void {
-    this.entries.set([]);
-    this.more.set(false);
-    this.problem.set(undefined);
-    this.session.set({ admin: false });
-    this.heading().nativeElement.focus();
-  }
-
-  /** One request at a time, so a double click sends one. */
-  private run<T>(
-    request: Observable<T>,
-    done: (answer: T) => void,
-    failed?: (error: unknown) => void,
-  ): void {
-    if (this.busy()) return;
-    this.busy.set(true);
-    this.problem.set(undefined);
-    request
-      .pipe(
-        takeUntilDestroyed(this.gone),
-        finalize(() => this.busy.set(false)),
-      )
-      .subscribe({
-        next: (answer) => {
-          this.busy.set(false);
-          done(answer);
-        },
-        error: (error: unknown) => {
-          this.problem.set(problemOf(error));
-          failed?.(error);
-        },
-      });
+    this.send.run(logPage(this.http, before), (page) => {
+      this.entries.update((shown) => (before ? [...shown, ...page.entries] : page.entries));
+      this.more.set(page.more);
+    });
   }
 }

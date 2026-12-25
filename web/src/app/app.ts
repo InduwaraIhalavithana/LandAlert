@@ -3,6 +3,7 @@ import { Title } from '@angular/platform-browser';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { Account } from './api/account';
 import { I18n, LANGUAGES } from './i18n/i18n';
 import type { Messages } from './i18n/en';
 import { Icon } from './shared/icon';
@@ -16,6 +17,7 @@ import { Theme } from './shared/theme';
 export class App {
   protected readonly i18n = inject(I18n);
   protected readonly theme = inject(Theme);
+  protected readonly account = inject(Account);
   protected readonly t = this.i18n.t;
   protected readonly languages = LANGUAGES.map((code) => ({
     code,

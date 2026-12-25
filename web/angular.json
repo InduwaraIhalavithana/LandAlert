@@ -26,15 +26,24 @@
               }
             ],
             "loader": { ".webp": "file" },
-            "styles": ["src/styles/fonts.css", "src/styles/tokens.css", "src/styles/site.css"]
+            "styles": [
+              "src/styles/fonts.css",
+              "src/styles/tokens.css",
+              "src/styles/site.css",
+              {
+                "input": "node_modules/leaflet/dist/leaflet.css",
+                "bundleName": "street-map",
+                "inject": false
+              }
+            ]
           },
           "configurations": {
             "production": {
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "350kB",
-                  "maximumError": "400kB"
+                  "maximumWarning": "340kB",
+                  "maximumError": "380kB"
                 }
               ],
               "outputHashing": "all",

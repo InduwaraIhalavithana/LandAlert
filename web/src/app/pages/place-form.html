@@ -1,0 +1,103 @@
+<form class="card form place-form" novalidate (submit)="save(); $event.preventDefault()">
+  <h2>{{ t().placeAdd }}</h2>
+  <div>
+    <app-field #nameField name="place" [most]="80" [label]="t().placeName" [(value)]="name" />
+    <ul class="choices">
+      @for (n of names(); track n) {
+        <li>
+          <button
+            type="button"
+            [attr.aria-pressed]="name() === n"
+            (click)="name.set(n); nameField.wrong.set(undefined)"
+          >
+            {{ n }}
+          </button>
+        </li>
+      }
+    </ul>
+  </div>
+
+  <fieldset class="pick">
+    <legend>{{ t().where }}</legend>
+    <div class="ways">
+      @for (w of ways(); track w.way) {
+        <label>
+          <input type="radio" name="way" [checked]="way() === w.way" (change)="choose(w.way)" />
+          <span><app-icon [name]="w.icon" />{{ w.name }}</span>
+        </label>
+      }
+    </div>
+    <p class="hint">{{ t().mapNotice }}</p>
+  </fieldset>
+
+  @switch (way()) {
+    @case ('map') {
+      <div class="where">
+        <app-area-pick
+          [label]="t().mapFind"
+          [divisions]="divisions()"
+          [picked]="area()"
+          (pick)="area.set(undefined); area.set($event)"
+        />
+        <p class="hint">{{ t().mapHow }}</p>
+        <app-street-map [goTo]="goTo()" (spot)="pinned.set($event)" />
+        <div class="map-state">
+          <p role="status" [class.ready]="pinned()">
+            <app-icon [name]="pinned() ? 'check' : 'search'" />
+            {{ pinned() ? t().mapReady : t().mapCloser }}
+          </p>
+          <button
+            type="button"
+            class="button second"
+            [attr.aria-disabled]="looking()"
+            (click)="find()"
+          >
+            <app-icon name="target" />{{ looking() ? t().hereFinding : t().hereFind }}
+          </button>
+        </div>
+      </div>
+    }
+    @case ('here') {
+      <div class="where">
+        <button type="button" class="button" [attr.aria-disabled]="looking()" (click)="find()">
+          <app-icon name="target" />{{ looking() ? t().hereFinding : t().hereFind }}
+        </button>
+        <p role="status" class="map-state" [class.ready]="here()">
+          @if (here()) {
+            <app-icon name="check" />{{ t().hereFound }}
+          }
+        </p>
+      </div>
+    }
+    @case ('list') {
+      <div class="where">
+        <app-area-pick
+          [label]="t().areasSearch"
+          [divisions]="divisions()"
+          [picked]="area()"
+          (pick)="area.set($event)"
+        />
+        <p role="status" class="map-state" [class.ready]="area()">
+          @if (areaName(); as chosen) {
+            <app-icon name="check" />{{ chosen }}
+          }
+        </p>
+        <p class="hint">{{ t().listMiddle }}</p>
+      </div>
+    }
+  }
+
+  @if (way() && way() !== 'list') {
+    <app-reach-pick name="reach" [(value)]="reach" />
+  }
+
+  <app-trouble [text]="send.problemText()" />
+  <div class="buttons">
+    <button type="submit" class="button" [attr.aria-disabled]="send.busy()">
+      {{ send.busy() ? t().wait : t().placeSave }}
+    </button>
+    @if (closable()) {
+      <button type="button" class="button second" (click)="closed.emit()">{{ t().cancel }}</button>
+    }
+  </div>
+</form>

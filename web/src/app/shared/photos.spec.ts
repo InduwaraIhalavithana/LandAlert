@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { I18n } from '../i18n/i18n';
 import { PHOTOS, type Photo } from './photo-list';
 import { Photos, SECONDS, another } from './photos';
 import { Theme } from './theme';
@@ -43,7 +44,10 @@ function show(photos: readonly Photo[] = LIST, reduced = false) {
 }
 
 describe('the photos behind the heading', () => {
-  beforeEach(() => vi.useFakeTimers());
+  beforeEach(async () => {
+    await TestBed.inject(I18n).start();
+    vi.useFakeTimers();
+  });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();

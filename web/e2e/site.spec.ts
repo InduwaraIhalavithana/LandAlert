@@ -1,45 +1,31 @@
 import AxeBuilder from '@axe-core/playwright';
-import { type Page, expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { LANGUAGES, THEMES, WCAG, WIDTHS, choose, expect, test, troubles, wide } from './base';
 
-const PAGES = ['/', '/areas', '/help', '/admin', '/no-such-page'];
-const LANGUAGES = ['en', 'si', 'ta'] as const;
-const THEMES = ['light', 'dark'] as const;
+const FORMS = ['/admin', '/account', '/places', '/sign-up', '/new-password'];
+const PAGES = ['/', '/areas', '/help', '/privacy', ...FORMS, '/no-such-page'];
 
 async function open(page: Page, path: string, language = 'en', theme = 'light') {
-  await page.addInitScript(
-    ([l, t]) => {
-      if (localStorage.getItem('lang')) return;
-      localStorage.setItem('lang', l);
-      localStorage.setItem('theme', t);
-    },
-    [language, theme],
-  );
+  await choose(page, language, theme);
   await page.goto(path);
   await expect(page.locator('h1')).toBeVisible();
-  if (path === '/admin') await expect(page.locator('.adm-form')).toBeVisible();
+  if (FORMS.includes(path)) await expect(page.locator('.form')).toBeVisible();
   if (path === '/areas') await expect(page.locator('.areas li')).toHaveCount(340);
 }
 
 for (const language of LANGUAGES) {
   for (const theme of THEMES) {
     test(`every page is accessible, ${language} ${theme}`, async ({ page }) => {
-      const problems: string[] = [];
-      page.on('console', (m) => {
-        // The missing page itself is served with 200, so any error here is ours.
-        // An antivirus can add its own code to local pages. CI has none, so there nothing is skipped.
-        if (m.text().includes('kaspersky-labs.com')) return;
-        if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text());
-      });
-      page.on('pageerror', (e) => problems.push(e.message));
+      test.slow();
+      // The missing page itself is served with 200, so any error here is ours.
+      const problems = troubles(page);
       for (const path of PAGES) {
         await open(page, path, language, theme);
         await expect(page.locator('html')).toHaveAttribute('lang', language);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await expect(page.locator('a[href="tel:117"]').first()).toBeVisible();
         await expect(page.locator('footer a[href="/help"]')).toBeVisible();
-        const result = await new AxeBuilder({ page })
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
-          .analyze();
+        const result = await new AxeBuilder({ page }).withTags(WCAG).analyze();
         expect(result.violations.map((v) => `${path} ${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
       }
       expect(problems).toEqual([]);
@@ -47,26 +33,12 @@ for (const language of LANGUAGES) {
   }
 
   test(`nothing is wider than the screen, ${language}`, async ({ page }) => {
+    test.slow();
     for (const path of PAGES) {
       await open(page, path, language);
-      for (const width of [320, 390, 768, 1024, 1280, 1536, 1745, 1920]) {
+      for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 900 });
-        const wide = await page.evaluate(() =>
-          [...document.querySelectorAll('body *:not(.skip):not(.ring)')]
-            .filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1)
-            .map((e) => `${e.tagName}.${e.className}`),
-        );
-        expect(wide, `${path} at ${width}`).toEqual([]);
-        const cut = await page.evaluate(() =>
-          [...document.querySelectorAll('.top a, .top button')]
-            .filter((e) => e.scrollWidth > e.clientWidth + 1)
-            .map((e) => e.textContent.trim()),
-        );
-        expect(cut, `words cut in the header, ${path} at ${width}`).toEqual([]);
-        expect(
-          await page.evaluate(() => document.documentElement.scrollWidth),
-          `${path} at ${width}`,
-        ).toBeLessThanOrEqual(width);
+        expect(await wide(page), `${path} at ${width}`).toEqual([]);
       }
     }
   });
@@ -310,19 +282,12 @@ for (const language of LANGUAGES) {
       await page.reload();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await expect(page.locator('.adm-log li')).toHaveCount(50);
-      const result = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
-        .analyze();
+      const result = await new AxeBuilder({ page }).withTags(WCAG).analyze();
       expect(result.violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
     }
-    for (const width of [320, 390, 768, 1024, 1280, 1536, 1745, 1920]) {
+    for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
-      const wide = await page.evaluate(() =>
-        [...document.querySelectorAll('main *')]
-          .filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1)
-          .map((e) => `${e.tagName}.${e.className}`),
-      );
-      expect(wide, `at ${width}`).toEqual([]);
+      expect(await wide(page), `at ${width}`).toEqual([]);
     }
   });
 }
@@ -358,29 +323,30 @@ test('someone who is not the admin sees no log and can sign out', async ({ page 
   await expect(page.getByText('This page is only for the admin')).toBeVisible();
   await expect(page.locator('.adm-log')).toHaveCount(0);
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.locator('.adm-form')).toBeVisible();
+  await expect(page.locator('.form')).toBeVisible();
   expect(state.requests).toEqual(['GET', 'DELETE']);
 });
 
 test('a refused sign-in says why, keeps the email and can be tried again', async ({ page }) => {
   await page.goto('/admin');
+  await expect(page.locator('.form')).toBeVisible();
   const email = page.getByLabel('Email');
-  const password = page.getByLabel('Password');
-  const send = page.getByRole('button', { name: 'Sign in' });
-  let answer: Parameters<import('@playwright/test').Route['fulfill']>[0] = { status: 401 };
+  const password = page.getByLabel('Password', { exact: true });
+  const send = page.getByRole('main').getByRole('button', { name: 'Sign in' });
+  let answer: Parameters<import('@playwright/test').Route['fulfill']>[0] = {};
   let sent = 0;
   await page.route('**/api/v1/session', async (route) => {
     sent++;
     await new Promise((done) => setTimeout(done, 300));
     await route.fulfill(answer);
   });
-  for (const [status, headers, text] of [
-    [401, {}, 'The email or password is wrong.'],
-    [429, { 'Retry-After': '840' }, 'Too many tries. Minutes to wait: 14'],
-    [403, {}, 'That did not work. Try again.'],
-    [503, {}, 'The server is not answering'],
+  for (const [status, reason, headers, text] of [
+    [401, 'WRONG_PASSWORD', {}, 'The email or password is wrong.'],
+    [429, 'TOO_MANY', { 'Retry-After': '840' }, 'Too many tries. Minutes to wait: 14'],
+    [403, 'NOT_KNOWN', {}, 'That did not work. Try again.'],
+    [503, '', {}, 'The server is not answering'],
   ] as const) {
-    answer = { status, headers };
+    answer = { status, headers, json: { reason } };
     sent = 0;
     await email.fill('someone@example.com');
     await password.fill('made up for this test');
@@ -390,7 +356,7 @@ test('a refused sign-in says why, keeps the email and can be tried again', async
       b.click();
     });
     await expect(page.getByRole('button', { name: 'Please wait' })).toBeVisible();
-    await expect(page.getByRole('alert')).toHaveText(text);
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(text);
     await expect(email).toHaveValue('someone@example.com');
     await expect(password).toHaveValue('');
     expect(sent, 'a double click must send one request').toBe(1);
@@ -406,7 +372,7 @@ test('the admin page says so when the server is down, and can try again', async 
   await expect(page.getByText('The server is not answering')).toBeVisible();
   down = false;
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.locator('.adm-form')).toBeVisible();
+  await expect(page.locator('.form')).toBeVisible();
 });
 
 test('the admin log says when it is loading and when it failed, and can try again', async ({
@@ -424,7 +390,7 @@ test('the admin log says when it is loading and when it failed, and can try agai
   const waiting = page.getByRole('status').getByText('Checking the server');
   await expect(waiting).toBeVisible();
   answer();
-  await expect(page.getByRole('alert')).toHaveText('The server is not answering');
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText('The server is not answering');
   await expect(waiting).toHaveCount(0);
   status = 200;
   await page.getByRole('button', { name: 'Try again' }).click();
@@ -440,8 +406,83 @@ test('when the session has ended, the admin page asks for the password again', a
   await expect(page.locator('.adm-log li')).toHaveCount(50);
   await page.route('**/api/v1/admin/log*', (route) => route.fulfill({ status: 401 }));
   await page.getByRole('button', { name: 'Show older ones' }).click();
-  await expect(page.locator('.adm-form')).toBeVisible();
+  await expect(page.locator('.form')).toBeVisible();
   await expect(page.locator('.adm-log')).toHaveCount(0);
+});
+
+test('only the chosen language is loaded', async ({ page }) => {
+  // A sentence that is nowhere else than in the texts of its language.
+  const texts = { en: 'Reading the site never', si: 'දෙවන කුකියක්', ta: 'இரண்டாவது குக்கீ' };
+  const loaded: string[] = [];
+  page.on('response', async (r) => {
+    if (!r.url().endsWith('.js')) return;
+    const script = await r.text().catch(() => '');
+    for (const [language, text] of Object.entries(texts))
+      if (script.includes(text)) loaded.push(language);
+  });
+  await open(page, '/help', 'si');
+  await page.waitForLoadState('networkidle');
+  expect(loaded).toEqual(['si']);
+  await page.getByRole('button', { name: 'தமிழ்' }).click();
+  await expect(page.locator('h1')).toHaveText('உதவி');
+  await expect.poll(() => loaded).toEqual(['si', 'ta']);
+});
+
+test('an English page loads two tiny fonts for the language buttons, not the whole fonts', async ({
+  page,
+}) => {
+  const fonts: string[] = [];
+  page.on('response', (r) => {
+    if (r.url().endsWith('.woff2')) fonts.push(/media\/(.+)-[A-Z0-9]{8}/.exec(r.url())?.[1] ?? '');
+  });
+  await open(page, '/help');
+  await page.waitForLoadState('networkidle');
+  expect(fonts.sort()).toEqual(['name-sinhala', 'name-tamil', 'noto-sans-latin-wght-normal']);
+});
+
+test('the footer does not jump while the page is loading', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 823 });
+  await page.addInitScript(() => {
+    const w = window as unknown as { moved: number };
+    w.moved = 0;
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) w.moved += (e as unknown as { value: number }).value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  // The page's own file comes late, as on a slow phone.
+  let late = false;
+  await page.route('**/chunk-*.js', async (route) => {
+    const answer = await route.fetch();
+    if ((await answer.text()).includes('app-help')) {
+      late = true;
+      await new Promise((done) => setTimeout(done, 700));
+    }
+    await route.fulfill({ response: answer });
+  });
+  await open(page, '/help');
+  await expect(page.locator('.foot')).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(late).toBe(true);
+  expect(await page.evaluate(() => (window as unknown as { moved: number }).moved)).toBeLessThan(
+    0.05,
+  );
+});
+
+test('a language that does not arrive is said, and the old one stays', async ({ page }) => {
+  await open(page, '/help');
+  await page.waitForLoadState('networkidle');
+  await page.route('**/*.js', (route) => route.abort());
+  await page.getByRole('button', { name: 'සිංහල' }).click();
+  await expect(page.getByText('Check your internet connection, then try again.')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  expect(await page.evaluate(() => localStorage.getItem('lang'))).toBe('en');
+});
+
+test('without any texts the page still says to call 117', async ({ page }) => {
+  await page.goto('/theme.js');
+  await page.route('**/chunk-*.js', (route) => route.abort());
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toContainText('In danger, call 117.');
 });
 
 test('Sinhala and Tamil use our own fonts', async ({ page }) => {
@@ -475,6 +516,7 @@ test('every answer carries the security headers', async ({ request }) => {
     '/',
     '/areas',
     '/admin',
+    '/places',
     '/api/v1/divisions',
     '/api/v1/admin/log',
     '/theme.js',

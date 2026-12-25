@@ -4,14 +4,19 @@
 
 - 34 Sinhala and Tamil area names corrected from the 2024 census report, each with its reason in `fixtures/divisions/name-corrections.csv`.
 - The server works out the area of an exact spot from the detailed map.
-- Accounts on the server, no pages yet: sign up with an email code, sign in and out, set a new password with a code, delete the
+- Accounts: sign up with an email code, sign in and out, set a new password with a code, delete the
   account and everything stored about it. Mails in Sinhala, Tamil and English.
 - Limits on passwords, codes and mails, per account and per visitor, counted in the database.
 - The list of areas is read from the database once and kept, so it is about twice as fast and still works when the database is down.
-- My places on the server, no pages yet: up to five named places, each with alerts for 3, 5 or 10 km or its whole area. The area comes
+- My places: up to five named places, each with alerts for 3, 5 or 10 km or its whole area. The area comes
   from the exact spot, and only the spot rounded to about 1 km is stored. Nobody can see or change another person's places.
 - One admin account, made at the start from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. A new password in `.env` replaces the old one and ends its sessions.
 - An admin page at `/admin`: sign in, see who did what and when, sign out. The log can be added to, never changed or emptied by the site.
+- Pages for accounts and places: sign up, sign in, new password, account and deletion, My places, and what the site keeps about people. A place is set
+  with a pin on a street map, from where the visitor is now, or from the list of areas. New answers on the help page.
+- The street map and the texts of the other languages load only when they are chosen.
+- An English page no longer loads the whole Sinhala and Tamil fonts, and the footer no longer jumps while a page loads.
+- The header was wider than the screen on phones 360 pixels wide or less, and slipped into a second row on laptops in Sinhala and Tamil. Fixed.
 - "Wait this long" after too many tries could say one second more than the limit. Fixed.
 - A test inbox on port 8303 that keeps every mail on this computer.
 

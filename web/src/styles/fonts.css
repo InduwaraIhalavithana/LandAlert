@@ -2,3 +2,19 @@
 @import '@fontsource-variable/noto-sans/wght.css';
 @import '@fontsource-variable/noto-sans-sinhala/wght.css';
 @import '@fontsource-variable/noto-sans-tamil/wght.css';
+
+/* Only the letters on the language buttons, so an English page does not load the whole Sinhala and Tamil fonts. From scripts/make_language_fonts.py. */
+@font-face {
+  font-family: 'Language Names';
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(./fonts/name-sinhala.woff2) format('woff2-variations');
+  unicode-range: U+0D80-0DFF;
+}
+@font-face {
+  font-family: 'Language Names';
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(./fonts/name-tamil.woff2) format('woff2-variations');
+  unicode-range: U+0B80-0BFF;
+}

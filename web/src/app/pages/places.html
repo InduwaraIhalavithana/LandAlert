@@ -1,0 +1,129 @@
+<div class="door">
+  <div>
+    <h1 tabindex="-1" #heading>{{ t().navPlaces }}</h1>
+    <p class="lead">{{ t().placesLead }}</p>
+
+    <app-waiting [on]="account.session" />
+    @if (account.who()) {
+      <div class="panel soon">
+        <app-icon name="alert" />
+        <p>
+          <strong>{{ t().placesSoon }}</strong>{{ t().placesSoonText }}
+        </p>
+      </div>
+      <app-waiting [on]="places" />
+      @if (places.hasValue()) {
+        <div role="status">
+          @if (said(); as text) {
+            <p class="card said"><app-icon name="check" />{{ t()[text] }}</p>
+          }
+        </div>
+        @if (list().length) {
+          <ul class="places">
+            @for (place of list(); track place.id) {
+              <li class="card place" [class.opened]="open()?.id === place.id">
+                <app-icon name="pin" />
+                <div>
+                  <h2>{{ place.name }}</h2>
+                  <p>{{ areas(place) }}</p>
+                  <p class="reach">{{ reachText(place) }}</p>
+                </div>
+                @if (open()?.id !== place.id) {
+                  <div class="buttons">
+                    <button
+                      type="button"
+                      class="button second"
+                      [attr.aria-label]="t().placeChange + ': ' + place.name"
+                      (click)="show(place, 'change')"
+                    >
+                      {{ t().placeChange }}
+                    </button>
+                    <button
+                      type="button"
+                      class="button second"
+                      [attr.aria-label]="t().placeDelete + ': ' + place.name"
+                      (click)="show(place, 'delete')"
+                    >
+                      {{ t().placeDelete }}
+                    </button>
+                  </div>
+                } @else if (open()?.what === 'change') {
+                  <form class="form" novalidate (submit)="change(place); $event.preventDefault()">
+                    <app-field
+                      #nameField
+                      name="rename"
+                      [most]="80"
+                      [label]="t().placeName"
+                      [(value)]="name"
+                    />
+                    <app-reach-pick name="new-reach" [(value)]="reach" />
+                    @if (maybeMiddle(place)) {
+                      <p class="hint">{{ t().maybeMiddle }}</p>
+                    }
+                    <p class="hint">{{ t().placeMove }}</p>
+                    <app-trouble [text]="send.problemText()" />
+                    <div class="buttons">
+                      <button type="submit" class="button" [attr.aria-disabled]="send.busy()">
+                        {{ send.busy() ? t().wait : t().save }}
+                      </button>
+                      <button type="button" class="button second" (click)="close()">
+                        {{ t().cancel }}
+                      </button>
+                    </div>
+                  </form>
+                } @else {
+                  <div class="form">
+                    <p id="sure" tabindex="-1">
+                      <strong>{{ t().placeSure }}</strong>
+                    </p>
+                    <app-trouble [text]="send.problemText()" />
+                    <div class="buttons">
+                      <button
+                        type="button"
+                        class="button"
+                        [attr.aria-disabled]="send.busy()"
+                        (click)="remove(place)"
+                      >
+                        {{ send.busy() ? t().wait : t().placeDelete }}
+                      </button>
+                      <button type="button" class="button second" (click)="close()">
+                        {{ t().cancel }}
+                      </button>
+                    </div>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        }
+        @if (adding() || !list().length) {
+          <app-waiting [on]="divisions" />
+          @if (divisions.hasValue()) {
+            <app-place-form
+              [divisions]="divisions.value()"
+              [(area)]="chosen"
+              [closable]="!!list().length"
+              (added)="added($event)"
+              (closed)="add(false)"
+            />
+          }
+        } @else if (left() > 0) {
+          <div class="buttons">
+            <button type="button" class="button" (click)="add(true)">
+              <app-icon name="plus" />{{ t().placeAdd }}
+            </button>
+            <span class="hint">{{ i18n.count(t().placesLeft, left()) }}</span>
+          </div>
+        } @else {
+          <p class="hint">{{ t().placesFull }}</p>
+        }
+      }
+    } @else if (account.session.hasValue()) {
+      <app-sign-in-form />
+      <p class="form-links">
+        <a routerLink="/privacy">{{ t().privacyLink }}</a>
+      </p>
+    }
+  </div>
+  <app-area-map [lit]="lit()" />
+</div>

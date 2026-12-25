@@ -1,0 +1,92 @@
+<div class="door">
+  <div>
+    <h1>{{ signUp ? t().signUp : t().resetTitle }}</h1>
+    <p class="lead">{{ signUp ? t().signUpLead : t().resetLead }}</p>
+
+    <app-waiting [on]="account.session" />
+    @if (account.session.hasValue()) {
+      <ol class="walk" aria-hidden="true">
+        <li [class.on]="step() === 1"><app-icon name="mail" />{{ t().email }}</li>
+        <li [class.on]="step() === 2">
+          <app-icon name="lock" />{{ signUp ? t().signInWord : t().newWord }}
+        </li>
+      </ol>
+      @if (step() === 1) {
+        <form class="card form" novalidate (submit)="ask(); $event.preventDefault()">
+          <app-field
+            #email
+            name="email"
+            type="email"
+            autocomplete="username"
+            [most]="254"
+            [label]="t().email"
+            [(value)]="address"
+          />
+          <app-trouble [text]="send.problemText()" />
+          <div class="buttons">
+            <button type="submit" class="button" [attr.aria-disabled]="send.busy()">
+              {{ send.busy() ? t().wait : t().sendCode }}
+            </button>
+            <button type="button" class="button second" (click)="haveCode()">
+              {{ t().haveCode }}
+            </button>
+          </div>
+        </form>
+      } @else {
+        <form class="card form" novalidate (submit)="finish(); $event.preventDefault()">
+          <div class="mailed" role="status">
+            <app-icon name="mail" />
+            <p>
+              <strong>{{ address().trim() }}</strong>
+              @if (sent() > 1) {
+                {{ t().newCodeSent }}
+              }
+              {{ how() }}
+            </p>
+          </div>
+          <!-- For the browser's password manager, which wants to know whose password this is. -->
+          <input
+            class="hidden"
+            type="email"
+            autocomplete="username"
+            readonly
+            tabindex="-1"
+            aria-hidden="true"
+            [value]="address().trim()"
+          />
+          <app-field
+            #code
+            name="code"
+            autocomplete="one-time-code"
+            [digits]="true"
+            [most]="12"
+            [label]="t().codeLabel"
+            [(value)]="digits"
+          />
+          <app-field
+            #word
+            name="word"
+            type="password"
+            autocomplete="new-password"
+            [label]="signUp ? t().signInWord : t().newWord"
+            [hint]="t().wordHint"
+            [(value)]="secret"
+          />
+          <app-trouble [text]="send.problemText()" />
+          <button type="submit" class="button" [attr.aria-disabled]="send.busy()">
+            {{ send.busy() ? t().wait : signUp ? t().signUp : t().saveWord }}
+          </button>
+          <p class="form-links">
+            <button type="button" class="link" (click)="ask()">{{ t().newCode }}</button>
+            <button type="button" class="link" (click)="go(1)">{{ t().otherEmail }}</button>
+          </p>
+        </form>
+      }
+      <p class="form-links">
+        <a routerLink="/account">{{ t().haveAccount }}</a>
+        <a routerLink="/privacy">{{ t().privacyLink }}</a>
+      </p>
+    }
+  </div>
+  <app-area-map />
+</div>

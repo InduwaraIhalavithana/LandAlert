@@ -24,6 +24,7 @@
     "@fontsource-variable/noto-sans": "5.3.1",
     "@fontsource-variable/noto-sans-sinhala": "5.3.1",
     "@fontsource-variable/noto-sans-tamil": "5.3.1",
+    "leaflet": "1.9.4",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
@@ -34,6 +35,7 @@
     "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.1",
+    "@types/leaflet": "1.9.23",
     "@types/node": "22.20.8",
     "angular-eslint": "22.9.0",
     "eslint": "10.17.0",
