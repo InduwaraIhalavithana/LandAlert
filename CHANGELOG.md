@@ -1,6 +1,6 @@
 # Changelog
 
-## Phase 2: accounts, places and admin (being built)
+## Phase 2: accounts, places and admin (2026-12-25)
 
 - 34 Sinhala and Tamil area names corrected from the 2024 census report, each with its reason in `fixtures/divisions/name-corrections.csv`.
 - The server works out the area of an exact spot from the detailed map.
@@ -19,6 +19,8 @@
 - The header was wider than the screen on phones 360 pixels wide or less, and slipped into a second row on laptops in Sinhala and Tamil. Fixed.
 - "Wait this long" after too many tries could say one second more than the limit. Fixed.
 - A test inbox on port 8303 that keeps every mail on this computer.
+- Checks on the real site: a second person is refused at another person's place, spots near a border and in the Kalmunai overlap get the right
+  areas, and the site says so and recovers when mail or the database stops. A test goes through every table after an account is deleted.
 
 ## Phase 1: foundations (2026-12-24)
 

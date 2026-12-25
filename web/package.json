@@ -10,7 +10,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "types": "openapi-typescript ../api/openapi.json -o src/app/api/schema.d.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:stop": "playwright test --config playwright.stop.config.ts"
   },
   "private": true,
   "packageManager": "npm@10.9.9",
