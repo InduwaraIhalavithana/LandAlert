@@ -1,6 +1,9 @@
 package lk.warnings.report;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataAccessResourceFailureException;
 
@@ -15,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /** What visitors get while the database is down. No database here: the repository is a fake that can fail or hang. */
+@ExtendWith(OutputCaptureExtension.class)
 class ReportBoardTest {
     private final ReportRepository repository = mock(ReportRepository.class);
     private final ReportBoard board = new ReportBoard(repository);
@@ -41,6 +45,20 @@ class ReportBoardTest {
         assertEquals(List.of(1L), later.reports().stream().map(Report::id).toList());
         assertTrue(Duration.between(now, later.asOf()).abs().toSeconds() < 10, "The time says how old the list is");
         verify(repository, times(2)).active();   // reading the list never waits for the database
+    }
+
+    /** The first reading that works can come from a change, before the regular one. */
+    @Test void each_time_the_database_goes_down_is_logged_once(CapturedOutput log) {
+        for (int time = 1; time <= 2; time++) {
+            databaseIsDown();
+            board.keepUp();
+            board.keepUp();
+            assertEquals(time, log.getAll().split("The reports cannot be read,", -1).length - 1);
+            reset(repository);
+            when(repository.active()).thenReturn(List.of());
+            board.changed();
+            assertEquals(time, log.getAll().split("The reports can be read again", -1).length - 1);
+        }
     }
 
     @Test void a_report_leaves_at_its_own_end_time_also_when_the_database_is_down() {

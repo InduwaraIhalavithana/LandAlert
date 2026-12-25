@@ -30,7 +30,7 @@ class ReportBoard {
     private final ReportRepository repository;
     private final ReentrantLock reading = new ReentrantLock();
     private volatile Known known;
-    private boolean down;   // only used by the one scheduled thread
+    private volatile boolean down;
 
     ReportBoard(ReportRepository repository) {
         this.repository = repository;
@@ -57,8 +57,6 @@ class ReportBoard {
     void keepUp() {
         try {
             read();
-            if (down) LOG.info("The reports can be read again");
-            down = false;
         } catch (DataAccessException e) {
             if (!down) LOG.error("The reports cannot be read, so visitors get the last known ones: {}", e.getClass().getSimpleName());
             down = true;
@@ -76,6 +74,9 @@ class ReportBoard {
         try {
             Instant start = Instant.now();
             known = new Known(start, List.copyOf(repository.active()));
+            // Here and not in keepUp: a change can be the first to get through, and the next failure must be logged again.
+            if (down) LOG.info("The reports can be read again");
+            down = false;
         } finally {
             reading.unlock();
         }
