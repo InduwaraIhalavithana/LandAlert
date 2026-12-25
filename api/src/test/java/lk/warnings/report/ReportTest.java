@@ -1,26 +1,17 @@
 package lk.warnings.report;
 
-import lk.warnings.OracleTest;
 import lk.warnings.Visitor;
-import lk.warnings.division.AreaFinder;
-import lk.warnings.limit.Limits;
 import lk.warnings.report.ReportService.Spot;
 import lk.warnings.web.Refused;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
-import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -34,7 +25,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 import static lk.warnings.Visitor.PASSWORD;
-import static lk.warnings.Visitor.newEmail;
 import static lk.warnings.Visitor.together;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
@@ -44,90 +34,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @ExtendWith(OutputCaptureExtension.class)
-class ReportTest extends OracleTest {
-    private static final String MINE = "/api/v1/me/reports", ALL = "/api/v1/reports";
-    /** One degree of latitude, in metres. */
-    private static final double DEGREE = 111_195;
-    private static final AtomicInteger NEXT = new AtomicInteger();
-
-    private record Person(Visitor browser, long id) {}
-
-    @Autowired MockMvc mvc;
-    @Autowired JdbcClient jdbc;
-    @Autowired AreaFinder areas;
-    @Autowired Limits limits;
-    @Autowired ReportService service;
-    @Autowired ReportRepository repository;
-    @Autowired TransactionTemplate transaction;
-
-    // ---- small steps ----
-
-    private Person person() throws Exception {
-        String email = newEmail();
-        Visitor v = Visitor.signedUp(mvc, MAIL, email);
-        return new Person(v, jdbc.sql("SELECT id FROM app_user WHERE email = ?").param(email).query(Long.class).single());
-    }
-
-    /** A place inland, more than 3 km from that of every other test, because all of them share one database. */
-    private static Spot fresh() {
-        int n = NEXT.getAndIncrement();
-        return new Spot(7.2 + n / 20 * 0.03, 80.3 + n % 20 * 0.03);
-    }
-
-    private static Spot north(Spot from, double metres) {
-        return new Spot(from.latitude() + metres / DEGREE, from.longitude());
-    }
-
-    private static ResultActions post(Visitor v, String type, Spot pin, Spot me, long... different) throws Exception {
-        return v.send(MockMvcRequestBuilders.post(MINE), "type", type, "latitude", pin.latitude(),
-            "longitude", pin.longitude(), "myLatitude", me.latitude(), "myLongitude", me.longitude(), "different", different);
-    }
-
-    private static ResultActions post(Visitor v, String type, Spot pin) throws Exception {
-        return post(v, type, pin, pin);
-    }
-
-    private static JsonNode json(ResultActions answer) throws Exception {
-        return Visitor.JSON.readTree(answer.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
-    }
-
-    private static long posted(ResultActions answer) throws Exception {
-        return json(answer.andExpect(status().isCreated())).get("id").asLong();
-    }
-
-    /** As if ten minutes had passed since the last post. */
-    private void pauseIsOver(Person p) {
-        limits.clear("report-pause", String.valueOf(p.id()));
-    }
-
-    /** What a guest sees of this report, or null. */
-    private JsonNode seen(long id) throws Exception {
-        for (JsonNode r : json(mvc.perform(get(ALL)).andExpect(status().isOk())).get("reports")) if (r.get("id").asLong() == id) return r;
-        return null;
-    }
-
-    private int rows(long id) {
-        return jdbc.sql("SELECT (SELECT COUNT(*) FROM report WHERE id = ?) + (SELECT COUNT(*) FROM report_area WHERE report_id = ?) FROM dual")
-            .params(id, id).query(Integer.class).single();
-    }
-
-    /** Votes come in the next step, so until then the owner of the tables writes what a vote would. */
-    private void confirmed(long id) {
-        assertEquals(1, owner().sql("UPDATE report SET confirmations = 1, last_confirmed_at = SYSTIMESTAMP WHERE id = ?").param(id).update());
-    }
-
-    private void ended(long id, int hoursAgo) {
-        assertEquals(1, owner().sql("""
-            UPDATE report SET posted_at = SYSTIMESTAMP - INTERVAL '3' DAY, ends_at = SYSTIMESTAMP - NUMTODSINTERVAL(?, 'HOUR') WHERE id = ?""")
-            .params(hoursAgo, id).update());
-    }
-
-    private Visitor copy(Visitor v) throws Exception {
-        Visitor same = new Visitor(mvc);
-        same.cookies.putAll(v.cookies);
-        return same;
-    }
-
+class ReportTest extends ReportSteps {
     // ---- posting and reading ----
 
     @Test void a_post_is_seen_by_everyone_at_once_and_never_says_who_made_it() throws Exception {
@@ -167,7 +74,7 @@ class ReportTest extends OracleTest {
     @Test void confirmed_ones_come_first_and_then_the_newest() throws Exception {
         List<Long> ids = new ArrayList<>();
         for (int i = 0; i < 3; i++) ids.add(posted(post(person().browser(), "TREE", fresh())));
-        owner().sql("UPDATE report SET confirmations = 3, confirmed_at = SYSTIMESTAMP, last_confirmed_at = SYSTIMESTAMP WHERE id = ?").param(ids.get(1)).update();
+        confirm(ids.get(1), 3);
         List<Long> order = repository.active().stream().map(Report::id).filter(ids::contains).toList();
         assertEquals(List.of(ids.get(1), ids.get(2), ids.get(0)), order);
     }
@@ -304,7 +211,7 @@ class ReportTest extends OracleTest {
 
         pauseIsOver(p);
         long kept = posted(post(p.browser(), "FLOOD", fresh()));
-        confirmed(kept);
+        confirm(kept, 1);
         p.browser().send(delete(MINE + "/" + kept)).andExpect(status().isConflict()).andExpect(jsonPath("$.reason").value("REPORT_STAYS"));
         assertEquals(2, rows(kept));
     }
@@ -369,7 +276,7 @@ class ReportTest extends OracleTest {
         long gone = posted(post(p.browser(), "FLOOD", fresh()));
         pauseIsOver(p);
         long kept = posted(post(p.browser(), "TREE", fresh()));
-        confirmed(kept);
+        confirm(kept, 1);
         assertNotNull(seen(gone));
         p.browser().send(MockMvcRequestBuilders.post("/api/v1/me/delete"), "password", PASSWORD).andExpect(status().isNoContent());
         assertNull(seen(gone), "Everyone still sees it");
@@ -419,7 +326,8 @@ class ReportTest extends OracleTest {
         String before = String.valueOf(jdbc.sql("SELECT * FROM report WHERE id = ?").param(id).query().singleRow());
         for (String sql : List.of("UPDATE report SET confirmations = 9", "DELETE FROM report", "INSERT INTO report (type_code, latitude, longitude, ends_at) "
             + "VALUES ('FLOOD', 7, 80, SYSTIMESTAMP + 1)", "UPDATE report_area SET division_code = 'LK-1103'", "DELETE FROM report_area",
-            "UPDATE report_type SET hours = 99", "DROP TABLE report", "DROP PACKAGE report_rules")) {
+            "UPDATE report_type SET hours = 99",
+            "INSERT INTO report_vote (report_id, vote, counts) VALUES (1, 'SEEN', 1)", "UPDATE report_vote SET counts = 1", "DELETE FROM report_vote", "DROP TABLE report", "DROP PACKAGE report_rules")) {
             var e = assertThrows(DataAccessException.class, () -> jdbc.sql(sql).update(), sql);
             String why = String.valueOf(e.getMostSpecificCause().getMessage());
             assertTrue(why.contains("ORA-01031") || why.contains("ORA-41900") || why.contains("ORA-00942") || why.contains("ORA-04043"), sql + ": " + why);

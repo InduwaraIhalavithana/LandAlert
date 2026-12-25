@@ -6,6 +6,11 @@
   There are no pages for it yet.
 - When the same type is already marked close by, the server asks "Is it this one?" before it makes a second one, also when two people post at the same moment.
 - One post every 10 minutes and three a day. A person can delete their own post until someone confirms it.
+- People within 2 km vote "I see it too", "Not true" or "It's cleared". One vote each, which can be changed. The poster can only say it is cleared.
+- Three confirmations make a warning confirmed, and it stays confirmed. Each person can move the end time once.
+- Three "not true", and more than the confirmations, make it disputed: it ends within an hour unless the confirmations catch up. Three "cleared" end it within
+  an hour for good, or the poster alone while nobody has confirmed it. The same thing can then be posted again there.
+- Votes from an account's first 24 hours are kept but never count. Votes of a deleted account still count, without the person.
 - When an account is deleted, its confirmed posts stay without the person and the others are deleted.
 - Everyone can read the warnings, and nobody sees who posted. They are kept in memory, so reading goes on when the database is down, for signed-in people too.
   The answer says how old the list is.

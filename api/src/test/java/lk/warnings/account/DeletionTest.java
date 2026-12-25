@@ -14,6 +14,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Goes through every table, so one that is added later cannot be forgotten when an account is deleted. */
@@ -26,6 +27,7 @@ class DeletionTest extends OracleTest {
         "PLACE_AREA", "place_id = :place",
         "REPORT", "user_id = :id",
         "REPORT_AREA", "report_id = :report",
+        "REPORT_VOTE", "user_id = :id",
         "SPRING_SESSION", "principal_name = TO_CHAR(:id)",
         "SPRING_SESSION_ATTRIBUTES", "session_primary_id IN (:sessions)");
     /** RATE_LIMIT holds only hashes, which are removed when their time is over. ADMIN_LOG is about the admin, who cannot be deleted. */
@@ -45,6 +47,10 @@ class DeletionTest extends OracleTest {
         v.send(post("/api/v1/me/places"), "name", "Home", "latitude", 6.9344, "longitude", 79.8428, "reach", "3").andExpect(status().isCreated());
         v.send(post("/api/v1/me/reports"), "type", "FLOOD", "latitude", 6.05, "longitude", 80.55, "myLatitude", 6.05, "myLongitude", 80.55)
             .andExpect(status().isCreated());
+        Visitor.signedUp(mvc, MAIL, Visitor.newEmail()).send(post("/api/v1/me/reports"), "type", "TREE", "latitude", 6.05, "longitude", 80.55,
+            "myLatitude", 6.05, "myLongitude", 80.55).andExpect(status().isCreated());
+        long other = jdbc.sql("SELECT MAX(id) FROM report").query(Long.class).single();
+        v.send(put("/api/v1/me/votes/" + other), "vote", "SEEN", "myLatitude", 6.05, "myLongitude", 80.55).andExpect(status().isOk());
         v.send(post("/api/v1/password/code"), "email", email, "language", "en").andExpect(status().isAccepted());
         Visitor.mail(MAIL, email, 1);
         // On a second device: signing out the one that asks would hide that the other stays signed in.

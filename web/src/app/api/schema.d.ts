@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/votes/{report}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["vote"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/places/{id}": {
         parameters: {
             query?: never;
@@ -164,6 +180,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/votes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myVotes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/divisions": {
         parameters: {
             query?: never;
@@ -220,6 +252,21 @@ export interface components {
             email: string;
             code: string;
             password: string;
+        };
+        NewVote: {
+            /** @enum {string} */
+            vote: "SEEN" | "NOT_TRUE" | "CLEARED";
+            /** Format: double */
+            myLatitude: number;
+            /** Format: double */
+            myLongitude: number;
+        };
+        MyVote: {
+            /** Format: int64 */
+            report?: number;
+            /** @enum {string} */
+            vote?: "SEEN" | "NOT_TRUE" | "CLEARED";
+            counts?: boolean;
         };
         PlaceChange: {
             name: string;
@@ -289,7 +336,7 @@ export interface components {
             longitude?: number;
             areas?: string[];
             /** @enum {string} */
-            state?: "NEW" | "CONFIRMED";
+            state?: "NEW" | "CONFIRMED" | "DISPUTED" | "CLEARED";
             /** Format: int32 */
             confirmations?: number;
             /** Format: date-time */
@@ -353,6 +400,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    vote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewVote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyVote"];
+                };
             };
         };
     };
@@ -658,6 +731,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportList"];
+                };
+            };
+        };
+    };
+    myVotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyVote"][];
                 };
             };
         };

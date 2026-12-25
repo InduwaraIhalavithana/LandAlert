@@ -234,6 +234,8 @@ export const en = {
   sameNearby: 'The same is already marked close by. Is it this one?',
   noReport: 'This warning has ended or was deleted.',
   reportStays: 'Someone has confirmed this warning, so it stays.',
+  ownReport: 'You cannot confirm or dispute your own warning.',
+  reportCleared: 'This warning is already marked as over.',
   missingTitle: 'Page not found',
   missingText: 'The address may be wrong, or the page has moved.',
   goHome: 'Go to the home page',

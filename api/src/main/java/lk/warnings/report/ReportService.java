@@ -4,7 +4,9 @@ import lk.warnings.account.AccountDeleted;
 import lk.warnings.division.AreaFinder;
 import lk.warnings.limit.Limits;
 import lk.warnings.report.ReportBoard.ReportList;
+import lk.warnings.report.ReportRepository.MyVote;
 import lk.warnings.report.ReportRepository.Posted;
+import lk.warnings.report.ReportRepository.Voted;
 import lk.warnings.web.Refused;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
@@ -22,14 +24,14 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
-/** Posting, deleting and reading community warnings. The user's id always comes from the session, never from the request. */
+/** Posting, voting on, deleting and reading community warnings. The user's id always comes from the session, never from the request. */
 @Service
 class ReportService {
     record Spot(double latitude, double longitude) {}
 
     /** How far a person may be from what they report. */
     static final int NEARBY_METRES = 2000;
-    static final int TRIES_AN_HOUR = 30, POSTS_A_DAY = 3;
+    static final int TRIES_AN_HOUR = 30, POSTS_A_DAY = 3, VOTES_AN_HOUR = 60;
     static final Duration BETWEEN_POSTS = Duration.ofMinutes(10);
 
     private final ReportRepository reports;
@@ -59,9 +61,7 @@ class ReportService {
         limits.take("report-try", String.valueOf(user), TRIES_AN_HOUR, Duration.ofHours(1));
         List<String> found = areas.at(pin.latitude(), pin.longitude());
         if (found.isEmpty()) throw new Refused(HttpStatus.BAD_REQUEST, Refused.Reason.OUTSIDE, "This spot is not in Sri Lanka.");
-        // Written so that a distance which is not a number is refused too.
-        if (!(metres(pin, me) <= NEARBY_METRES))
-            throw new Refused(HttpStatus.FORBIDDEN, Refused.Reason.TOO_FAR, "You can only do this for something near you.");
+        mustBeNear(pin, me);
         long id = Objects.requireNonNull(transaction.execute(t -> {
             Posted posted = reports.post(user, type, round(pin.latitude()), round(pin.longitude()), found, different);
             if (!posted.near().isEmpty()) throw sameNearby(posted.near());
@@ -75,11 +75,30 @@ class ReportService {
         return id;
     }
 
+    List<MyVote> votesOf(long user) {
+        return reports.votesOf(user);
+    }
+
+    /** Also the "yes" to "Is it this one?". {@code me} is only compared, as in post. */
+    MyVote vote(long user, long id, Report.Vote vote, Spot me) {
+        limits.take("vote-try", String.valueOf(user), VOTES_AN_HOUR, Duration.ofHours(1));
+        mustBeNear(reports.spot(id).orElseThrow(ReportService::ended), me);
+        Voted voted = Objects.requireNonNull(transaction.execute(t -> reports.vote(user, id, vote)));
+        switch (voted) {
+            case COUNTED, SAVED -> board.changed();
+            case OWN -> throw new Refused(HttpStatus.FORBIDDEN, Refused.Reason.OWN_REPORT, "You cannot confirm or dispute your own warning.");
+            case CLEARED -> throw new Refused(HttpStatus.CONFLICT, Refused.Reason.REPORT_CLEARED, "This warning is already marked as over.");
+            case NONE -> throw ended();
+            case GONE -> throw Refused.signedOut();
+        }
+        return new MyVote(id, vote, voted == Voted.COUNTED);
+    }
+
     void withdraw(long user, long id) {
         switch (Objects.requireNonNull(transaction.execute(t -> reports.withdraw(user, id)))) {
             case DELETED -> board.changed();
             case CONFIRMED -> throw new Refused(HttpStatus.CONFLICT, Refused.Reason.REPORT_STAYS, "Someone has confirmed this warning, so it stays.");
-            case NONE -> throw new Refused(HttpStatus.NOT_FOUND, Refused.Reason.NO_REPORT, "You have no such warning.");
+            case NONE -> throw ended();
         }
     }
 
@@ -99,6 +118,16 @@ class ReportService {
     @Scheduled(cron = "0 20 * * * *")
     void removeOld() {
         reports.removeOld();
+    }
+
+    /** Written so that a distance which is not a number is refused too. */
+    private static void mustBeNear(Spot pin, Spot me) {
+        if (!(metres(pin, me) <= NEARBY_METRES))
+            throw new Refused(HttpStatus.FORBIDDEN, Refused.Reason.TOO_FAR, "You can only do this for something near you.");
+    }
+
+    private static Refused ended() {
+        return new Refused(HttpStatus.NOT_FOUND, Refused.Reason.NO_REPORT, "There is no such warning.");
     }
 
     /** The same sum as metres() in report_rules. Done here, so that where a person is never reaches the database. */

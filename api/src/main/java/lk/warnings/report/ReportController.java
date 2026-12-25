@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lk.warnings.account.SignedIn;
 import lk.warnings.report.ReportBoard.ReportList;
+import lk.warnings.report.ReportRepository.MyVote;
 import lk.warnings.report.ReportService.Spot;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -33,6 +35,9 @@ class ReportController {
 
     /** A report of the signed-in person. */
     record MyReport(long id) {}
+
+    /** Where the person is goes in the body here too. */
+    record NewVote(@NotNull Report.Vote vote, @NotNull Double myLatitude, @NotNull Double myLongitude) {}
 
     private final ReportService reports;
 
@@ -56,6 +61,18 @@ class ReportController {
     MyReport postReport(@Valid @RequestBody NewReport body, HttpServletRequest request) {
         return new MyReport(reports.post(SignedIn.userId(request), body.type(), new Spot(body.latitude(), body.longitude()),
             new Spot(body.myLatitude(), body.myLongitude()), body.different() == null ? List.of() : body.different()));
+    }
+
+    /** My votes on active reports. {@code counts} is false when the account was new at the first vote. */
+    @GetMapping("/me/votes")
+    List<MyVote> myVotes(HttpServletRequest request) {
+        return reports.votesOf(SignedIn.userId(request));
+    }
+
+    /** One vote per person and report, so sending it again or changing it goes to the same address. */
+    @PutMapping("/me/votes/{report}")
+    MyVote vote(@PathVariable long report, @Valid @RequestBody NewVote body, HttpServletRequest request) {
+        return reports.vote(SignedIn.userId(request), report, body.vote(), new Spot(body.myLatitude(), body.myLongitude()));
     }
 
     @DeleteMapping("/me/reports/{id}")
