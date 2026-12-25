@@ -6,6 +6,6 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"]
   },
   "files": [],
-  "include": ["**/*.ts", "../playwright.config.ts"],
+  "include": ["**/*.ts", "../playwright*.config.ts"],
   "references": []
 }

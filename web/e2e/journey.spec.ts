@@ -1,24 +1,8 @@
-import type { Page } from '@playwright/test';
 import { expect, test } from './base';
+import { code } from './people';
 
 // Uses the real server and its test inbox. Nothing is recorded, because passwords are typed.
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
-
-const INBOX = process.env['MAIL_URL'] ?? 'http://127.0.0.1:8303';
-
-/** The newest code sent to this address, once there are this many mails. */
-async function code(page: Page, email: string, mails: number): Promise<string> {
-  let found = '';
-  await expect
-    .poll(async () => {
-      const answer = await page.request.get(`${INBOX}/api/v1/search?query=to:${email}`);
-      const { messages } = (await answer.json()) as { messages: { Snippet: string }[] };
-      found = /\d{6}/.exec(messages[0]?.Snippet ?? '')?.[0] ?? '';
-      return messages.length;
-    })
-    .toBe(mails);
-  return found;
-}
 
 test('a person signs up, saves places, changes the password and deletes the account, with the keyboard only', async ({
   page,
@@ -38,7 +22,7 @@ test('a person signs up, saves places, changes the password and deletes the acco
   await expect(page.getByRole('heading', { name: 'Make an account' })).toBeVisible();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Email').press('Enter');
-  const sent = await code(page, email, 1);
+  const sent = await code(page.context(), email, 1);
   // A reload in the middle forgets the first step, but the code still works.
   await page.reload();
   await page.getByLabel('Email').fill(email);
@@ -80,7 +64,7 @@ test('a person signs up, saves places, changes the password and deletes the acco
   await page.goto('/new-password');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Email').press('Enter');
-  const reset = await code(page, email, 2);
+  const reset = await code(page.context(), email, 2);
   await page.getByLabel('Code from the email').fill(reset);
   await page.getByLabel('New password', { exact: true }).fill(second);
   await page.getByLabel('New password', { exact: true }).press('Enter');

@@ -9,7 +9,7 @@ Disaster warnings from people in your area of Sri Lanka, in Sinhala, Tamil and E
 confirm, everyone near the place is alerted. A student project that runs on one computer. **The warnings are not official.
 In danger, call 117.**
 
-**State:** phase 1 (foundations) is built, phase 2 (accounts and places) is being built. The site opens in three languages with
+**State:** phases 1 (foundations) and 2 (accounts, places and admin) are built. The site opens in three languages with
 light and dark themes and shows the 340 Divisional Secretariat divisions from its database. A person can make an account, save up to
 five places, set a new password and delete everything again. **Nobody can post a warning yet**, so no alerts are sent.
 
@@ -83,6 +83,7 @@ Needs Java 17 and Node 22. The tests start their own throwaway Oracle, so **stop
 | Web checks | `web/` | `npm ci`, then `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` |
 | Live reload | `web/` | `docker compose stop web`, then `npm start` |
 | Whole-site tests (site running) | `web/` | `npm run e2e` |
+| Mail and database stopped and back (site running, about a minute) | `web/` | `npm run e2e:stop`, alone: it stops the site's own containers for a moment |
 | Before a commit | project folder | `bash scripts/check-repo.sh` |
 
 ## Sources and licences

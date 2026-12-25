@@ -89,6 +89,9 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           npm run e2e
+      - name: Mail and database really stopped, and back again
+        working-directory: web
+        run: npm run e2e:stop
       - name: Container logs
         if: failure()
         run: docker compose logs --tail 200
