@@ -41,7 +41,9 @@ class AccessTest extends OracleTest {
         assertTrue(seen.containsAll(OPEN), "On the list but gone: " + OPEN);
         assertEquals(Set.of("POST /api/v1/me/delete", "GET /api/v1/me/places", "POST /api/v1/me/places",
             "PUT /api/v1/me/places/{id}", "DELETE /api/v1/me/places/{id}", "GET /api/v1/me/reports", "POST /api/v1/me/reports",
-            "DELETE /api/v1/me/reports/{id}", "GET /api/v1/me/votes", "PUT /api/v1/me/votes/{report}", "GET /api/v1/admin/log"), minus(seen, OPEN), "Checked above; add new ones here");
+            "DELETE /api/v1/me/reports/{id}", "GET /api/v1/me/votes", "PUT /api/v1/me/votes/{report}", "GET /api/v1/me/flags",
+            "PUT /api/v1/me/flags/{report}", "GET /api/v1/me/strikes", "GET /api/v1/admin/log", "GET /api/v1/admin/reports",
+            "PUT /api/v1/admin/reports/{id}/hidden", "GET /api/v1/admin/blocked", "DELETE /api/v1/admin/blocked/{account}"), minus(seen, OPEN), "Checked above; add new ones here");
     }
 
     private static Set<String> minus(Set<String> all, Set<String> some) {

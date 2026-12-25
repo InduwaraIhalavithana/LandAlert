@@ -11,6 +11,11 @@
 - Three "not true", and more than the confirmations, make it disputed: it ends within an hour unless the confirmations catch up. Three "cleared" end it within
   an hour for good, or the poster alone while nobody has confirmed it. The same thing can then be posted again there.
 - Votes from an account's first 24 hours are kept but never count. Votes of a deleted account still count, without the person.
+- Anyone signed in can flag a bad warning, up to 20 times a day. Only the admin sees it. The admin gets a mail about flagged and disputed warnings, at most
+  every 10 minutes and once for each warning. It is tried again when mail was down.
+- The admin can hide any warning at once, as a fake or as a mistake. Each fake gives the poster a strike. Three strikes stop posting and voting until the admin
+  unblocks the person, who can see why. Each of these is in the admin log. The page for it comes later.
+- A flagged or disputed post that its poster deletes leaves the map, and the admin can still give the strike. Such posts are kept for 7 days, hidden ones for 30.
 - When an account is deleted, its confirmed posts stay without the person and the others are deleted.
 - Everyone can read the warnings, and nobody sees who posted. They are kept in memory, so reading goes on when the database is down, for signed-in people too.
   The answer says how old the list is.

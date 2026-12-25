@@ -179,6 +179,7 @@ class AccountTest extends OracleTest {
     @Test void every_address_gets_the_same_answer_and_only_the_mail_differs() throws Exception {
         String known = newEmail(), unknown = newEmail();
         signedUp(known);
+        int toAdmin = Visitor.mails(MAIL, ADMIN_EMAIL);   // other tests send the admin news about reports
         Visitor v = new Visitor(mvc);
         for (String path : List.of("/api/v1/account/code", "/api/v1/password/code"))
             for (String email : List.of(known, unknown, ADMIN_EMAIL, ADMIN_EMAIL.toUpperCase(Locale.ROOT)))
@@ -188,7 +189,7 @@ class AccountTest extends OracleTest {
         Visitor.mail(MAIL, unknown, 0);
         // The queue has been worked through: these were asked for before the mails above arrived.
         assertEquals(1, Visitor.mails(MAIL, unknown), "A reset for an unknown address must not send anything");
-        assertEquals(0, Visitor.mails(MAIL, ADMIN_EMAIL));
+        assertEquals(toAdmin, Visitor.mails(MAIL, ADMIN_EMAIL));
         assertEquals(0, count("email_code", "email", ADMIN_EMAIL));
 
         String a = signIn(v, known, "not the password").andExpect(status().isUnauthorized()).andReturn().getResponse().getContentAsString();

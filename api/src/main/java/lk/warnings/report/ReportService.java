@@ -4,6 +4,7 @@ import lk.warnings.account.AccountDeleted;
 import lk.warnings.division.AreaFinder;
 import lk.warnings.limit.Limits;
 import lk.warnings.report.ReportBoard.ReportList;
+import lk.warnings.report.ReportRepository.Flagged;
 import lk.warnings.report.ReportRepository.MyVote;
 import lk.warnings.report.ReportRepository.Posted;
 import lk.warnings.report.ReportRepository.Voted;
@@ -31,7 +32,7 @@ class ReportService {
 
     /** How far a person may be from what they report. */
     static final int NEARBY_METRES = 2000;
-    static final int TRIES_AN_HOUR = 30, POSTS_A_DAY = 3, VOTES_AN_HOUR = 60;
+    static final int TRIES_AN_HOUR = 30, POSTS_A_DAY = 3, VOTES_AN_HOUR = 60, FLAGS_A_DAY = 20;
     static final Duration BETWEEN_POSTS = Duration.ofMinutes(10);
 
     private final ReportRepository reports;
@@ -65,6 +66,7 @@ class ReportService {
         long id = Objects.requireNonNull(transaction.execute(t -> {
             Posted posted = reports.post(user, type, round(pin.latitude()), round(pin.longitude()), found, different);
             if (!posted.near().isEmpty()) throw sameNearby(posted.near());
+            if (posted.blocked()) throw blocked();
             if (posted.id() == null) throw Refused.signedOut();
             // Last, so that only a post that is really made counts.
             limits.takeWithCaller("report-pause", String.valueOf(user), 1, BETWEEN_POSTS);
@@ -86,12 +88,29 @@ class ReportService {
         Voted voted = Objects.requireNonNull(transaction.execute(t -> reports.vote(user, id, vote)));
         switch (voted) {
             case COUNTED, SAVED -> board.changed();
-            case OWN -> throw new Refused(HttpStatus.FORBIDDEN, Refused.Reason.OWN_REPORT, "You cannot confirm or dispute your own warning.");
+            case OWN -> throw own();
+            case BLOCKED -> throw blocked();
             case CLEARED -> throw new Refused(HttpStatus.CONFLICT, Refused.Reason.REPORT_CLEARED, "This warning is already marked as over.");
             case NONE -> throw ended();
             case GONE -> throw Refused.signedOut();
         }
         return new MyVote(id, vote, voted == Voted.COUNTED);
+    }
+
+    List<Long> flagsOf(long user) {
+        return reports.flagsOf(user);
+    }
+
+    /** From anywhere, because it only asks the admin to look. A person who is blocked may still do it. */
+    void flag(long user, long id) {
+        limits.take("flag", String.valueOf(user), FLAGS_A_DAY, Duration.ofDays(1));
+        Flagged flagged = Objects.requireNonNull(transaction.execute(t -> reports.flag(user, id)));
+        switch (flagged) {
+            case FLAGGED -> { }   // nobody sees it but the admin: AdminNews mails it
+            case OWN -> throw own();
+            case NONE -> throw ended();
+            case GONE -> throw Refused.signedOut();
+        }
     }
 
     void withdraw(long user, long id) {
@@ -126,7 +145,15 @@ class ReportService {
             throw new Refused(HttpStatus.FORBIDDEN, Refused.Reason.TOO_FAR, "You can only do this for something near you.");
     }
 
-    private static Refused ended() {
+    private static Refused own() {
+        return new Refused(HttpStatus.FORBIDDEN, Refused.Reason.OWN_REPORT, "You cannot confirm, dispute or flag your own warning.");
+    }
+
+    private static Refused blocked() {
+        return new Refused(HttpStatus.FORBIDDEN, Refused.Reason.BLOCKED, "You cannot post or vote, because three of your warnings were hidden as fake.");
+    }
+
+    static Refused ended() {
         return new Refused(HttpStatus.NOT_FOUND, Refused.Reason.NO_REPORT, "There is no such warning.");
     }
 

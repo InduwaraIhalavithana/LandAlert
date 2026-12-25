@@ -20,17 +20,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Goes through every table, so one that is added later cannot be forgotten when an account is deleted. */
 class DeletionTest extends OracleTest {
     /** How to find one person's rows. A new table that holds anything about people belongs here. */
-    private static final Map<String, String> PERSONAL = Map.of(
-        "APP_USER", "id = :id",
-        "EMAIL_CODE", "email = :email",
-        "PLACE", "user_id = :id",
-        "PLACE_AREA", "place_id = :place",
-        "REPORT", "user_id = :id",
-        "REPORT_AREA", "report_id = :report",
-        "REPORT_VOTE", "user_id = :id",
-        "SPRING_SESSION", "principal_name = TO_CHAR(:id)",
-        "SPRING_SESSION_ATTRIBUTES", "session_primary_id IN (:sessions)");
-    /** RATE_LIMIT holds only hashes, which are removed when their time is over. ADMIN_LOG is about the admin, who cannot be deleted. */
+    private static final Map<String, String> PERSONAL = Map.ofEntries(
+        Map.entry("APP_USER", "id = :id"),
+        Map.entry("EMAIL_CODE", "email = :email"),
+        Map.entry("PLACE", "user_id = :id"),
+        Map.entry("PLACE_AREA", "place_id = :place"),
+        Map.entry("REPORT", "user_id = :id"),
+        Map.entry("REPORT_AREA", "report_id = :report"),
+        Map.entry("REPORT_FLAG", "user_id = :id"),
+        Map.entry("REPORT_VOTE", "user_id = :id"),
+        Map.entry("SPRING_SESSION", "principal_name = TO_CHAR(:id)"),
+        Map.entry("SPRING_SESSION_ATTRIBUTES", "session_primary_id IN (:sessions)"),
+        Map.entry("STRIKE", "user_id = :id"));
+    /** RATE_LIMIT holds only hashes, which are removed when their time is over. ADMIN_LOG is about the admin, who cannot be deleted, and has
+     *  the bare number of an unblocked account, which leads nowhere once that is gone. */
     private static final Set<String> NOT_PERSONAL = Set.of("DIVISION", "DIVISION_ALIAS", "REPORT_TYPE", "RATE_LIMIT", "ADMIN_LOG");
 
     @Autowired MockMvc mvc;
@@ -51,11 +54,13 @@ class DeletionTest extends OracleTest {
             "myLatitude", 6.05, "myLongitude", 80.55).andExpect(status().isCreated());
         long other = jdbc.sql("SELECT MAX(id) FROM report").query(Long.class).single();
         v.send(put("/api/v1/me/votes/" + other), "vote", "SEEN", "myLatitude", 6.05, "myLongitude", 80.55).andExpect(status().isOk());
+        v.send(put("/api/v1/me/flags/" + other)).andExpect(status().isNoContent());
         v.send(post("/api/v1/password/code"), "email", email, "language", "en").andExpect(status().isAccepted());
         Visitor.mail(MAIL, email, 1);
         // On a second device: signing out the one that asks would hide that the other stays signed in.
         new Visitor(mvc).send(post("/api/v1/session"), "email", email, "password", Visitor.PASSWORD).andExpect(status().isOk());
         long id = jdbc.sql("SELECT id FROM app_user WHERE email = ?").param(email).query(Long.class).single();
+        owner().sql("INSERT INTO strike (user_id, type_code, posted_at) VALUES (?, 'FLOOD', SYSTIMESTAMP)").param(id).update();
         Map<String, Object> person = Map.of("id", id, "email", email,
             "place", jdbc.sql("SELECT id FROM place WHERE user_id = ?").param(id).query(Long.class).single(),
             "report", jdbc.sql("SELECT id FROM report WHERE user_id = ?").param(id).query(Long.class).single(),

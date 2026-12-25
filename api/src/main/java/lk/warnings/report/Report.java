@@ -12,4 +12,7 @@ record Report(long id, Type type, double latitude, double longitude, List<String
     enum State { NEW, CONFIRMED, DISPUTED, CLEARED }
 
     enum Vote { SEEN, NOT_TRUE, CLEARED }
+
+    /** Why the admin hid it. Only FAKE gives the poster a strike. */
+    enum HiddenReason { FAKE, MISTAKE }
 }

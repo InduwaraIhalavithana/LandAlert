@@ -56,16 +56,21 @@ public class Mailer {
         }
     }
 
-    /** Only call this inside {@link #later}: it waits and tries again when sending fails. */
-    public void send(String to, String subject, String text) {
+    /** One try, for a caller that comes back later by itself. Only call this inside {@link #later} too. */
+    public void sendOnce(String to, String subject, String text) {
         SimpleMailMessage mail = new SimpleMailMessage();
         mail.setFrom(from);
         mail.setTo(to);
         mail.setSubject(subject);
         mail.setText(text);
+        server.send(mail);
+    }
+
+    /** Only call this inside {@link #later}: it waits and tries again when sending fails. */
+    public void send(String to, String subject, String text) {
         for (int i = 0; ; i++) {
             try {
-                server.send(mail);
+                sendOnce(to, subject, text);
                 return;
             } catch (MailException e) {
                 if (i == WAIT_SECONDS.length) throw e;
