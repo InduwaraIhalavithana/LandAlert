@@ -27,6 +27,14 @@
   --hero: #f9fbfd;
   --hero-wash: rgb(120 190 235 / 14%);
 
+  /* Only for warnings. Red: other people confirmed it. Amber: not yet, or samples. */
+  --alarm: #b3261e;
+  --on-alarm: #ffffff;
+  --alarm-tint: #fbe4e0;
+  --watch: #f5b83d;
+  --on-watch: #2b1a00;
+  --watch-tint: #fdf0d2;
+
   --shadow: 0 1px 2px rgb(16 35 59 / 6%), 0 8px 24px -12px rgb(16 35 59 / 18%);
 
   --logo-lead: #0b3a78;
@@ -75,6 +83,12 @@
   --panel-line: #23707e;
   --hero: #071525;
   --hero-wash: rgb(8 45 95 / 42%);
+  --alarm: #ff7d6e;
+  --on-alarm: #2d0602;
+  --alarm-tint: #3a1613;
+  --watch: #f5c04f;
+  --on-watch: #2b1a00;
+  --watch-tint: #33270c;
   --shadow: none;
 
   --logo-lead: #8cc4ee;

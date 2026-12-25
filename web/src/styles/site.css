@@ -943,27 +943,7 @@ main > router-outlet + * > .status {
   margin-top: 1.5rem;
 }
 
-/* Areas */
-.areas-top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap);
-}
-.areas-top app-area-map {
-  display: none;
-  width: 9.5rem;
-  margin-bottom: 1rem;
-}
-@media (min-width: 48rem) {
-  .areas-top {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-  }
-  .areas-top app-area-map {
-    display: block;
-    margin-right: clamp(0rem, 6vw, 8rem);
-  }
-}
+/* Search for an area */
 .search {
   margin-block: 1.5rem 1rem;
 }
@@ -993,17 +973,451 @@ main > router-outlet + * > .status {
 .search p {
   color: var(--soft);
 }
-.areas {
+/* Warnings: the list on the left, the island with its marks on the right. */
+.warnings-page {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem var(--gap);
+}
+main .warnings-page > section {
+  margin-top: 0;
+}
+/* As high as the search box from the start, so the list below does not jump when the names arrive. */
+.pick-room {
+  display: flow-root;
+  min-height: 7rem;
+}
+.choose app-area-pick {
+  display: block;
+}
+.choose .search {
+  margin-block: 1.25rem 0.75rem;
+}
+.choose .hint {
+  margin-top: 0.625rem;
+}
+.choose .problem {
+  margin-top: 0.75rem;
+}
+/* Empty until something is typed, so it takes no room. */
+.choose .choices {
+  min-height: 0;
+}
+.found h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+.found h2:focus {
+  outline: none;
+}
+.found-count {
+  margin-bottom: 0.75rem;
+  color: var(--soft);
+}
+.found .said {
+  max-width: none;
+  margin-block: 0.75rem;
+}
+.found > .button {
+  margin-top: 1rem;
+}
+app-warning-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-self: start;
+}
+/* The areas are quieter than on the other pages, so the marks stand out. */
+.island,
+.one-map > app-area-map {
+  position: relative;
+  display: block;
+  padding: 1rem;
+  border-radius: 1.25rem;
+  background: linear-gradient(155deg, var(--step1), var(--step3));
+  --land-lit: #fff;
+}
+.island .map,
+.one-map .map {
+  width: auto;
+  max-width: 100%;
+  height: min(70vh, 30rem);
+  margin-inline: auto;
+}
+/* Closer, the map fills its whole panel. */
+.island:has(.near),
+.one-map > app-area-map {
+  overflow: hidden;
+  padding: 0;
+}
+.map.near {
+  overflow: hidden;
+  width: 100%;
+}
+/* The lines keep their thickness on the screen. */
+.near .coast,
+.near .area {
+  vector-effect: non-scaling-stroke;
+}
+.near .area {
+  stroke-width: 1.5;
+}
+.island .button {
+  position: absolute;
+  bottom: 1rem;
+  left: 1rem;
+}
+.island-sample {
+  position: absolute;
+  z-index: 1;
+  top: 1rem;
+  right: 1rem;
+  max-width: 45%;
+}
+.mark {
+  cursor: pointer;
+}
+.mark-shape {
+  fill: var(--watch);
+  stroke: var(--card);
+  stroke-width: 1.5;
+}
+.mark.confirmed .mark-shape {
+  fill: var(--alarm);
+}
+.mark:hover .mark-shape {
+  stroke-width: 3;
+}
+.mark-sample {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+.mark text {
+  fill: var(--on-watch);
+  font-size: 0.875rem;
+  font-weight: 750;
+  text-anchor: middle;
+}
+.mark.confirmed text {
+  fill: var(--on-alarm);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+.legend li {
+  display: flex;
+  align-items: center;
   gap: 0.5rem;
 }
-.areas li {
-  padding: 0.5rem 0.875rem;
-  border: 1px solid var(--line);
-  border-radius: 0.625rem;
-  background: var(--card);
+.key {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 0.25rem;
+  background: var(--watch);
+}
+.key.confirmed {
+  border-radius: 50%;
+  background: var(--alarm);
+}
+.key.made-up {
+  border: 2px dashed var(--soft);
+  border-radius: 50%;
+  background: none;
+}
+.sample {
+  align-self: start;
+  padding: 0.125rem 0.625rem;
+  border: 2px dashed var(--on-watch);
+  border-radius: 0.5rem;
+  background: var(--watch);
+  color: var(--on-watch);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.warnings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  gap: 0.75rem;
+}
+.warning {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: start;
+  gap: 0.375rem 0.875rem;
+  padding: 0.875rem 1rem;
   overflow-wrap: anywhere;
+  transition: border-color var(--quick);
+}
+.warning:hover {
+  border-color: var(--lead);
+}
+.warning h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.warning h3 a {
+  color: var(--text);
+  text-decoration: none;
+}
+/* The whole card opens the warning, and a screen reader hears one short link. */
+.warning h3 a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+.warning h3 a:focus-visible {
+  outline: none;
+}
+.warning:has(a:focus-visible) {
+  outline: 3px solid var(--lead);
+  outline-offset: 2px;
+}
+.warning p {
+  color: var(--soft);
+}
+.warning time {
+  white-space: nowrap;
+}
+.warning-type {
+  padding: 0.625rem;
+  border-radius: 0.75rem;
+  background: var(--watch-tint);
+  color: var(--text);
+}
+.warning-type .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.confirmed > .warning-type {
+  background: var(--alarm);
+  color: var(--on-alarm);
+}
+.warning .warning-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.875rem;
+  grid-column: 2 / -1;
+  font-size: 0.9375rem;
+}
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  padding: 0.125rem 0.625rem;
+  border-radius: 1rem;
+  background: var(--watch-tint);
+  color: var(--text);
+  font-weight: 650;
+}
+.state.confirmed {
+  background: var(--alarm-tint);
+}
+.state .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+@media (min-width: 60rem) {
+  .warnings-page {
+    grid-template: auto 1fr / minmax(0, 1fr) minmax(20rem, 28rem);
+  }
+  .warnings-page > app-warning-map {
+    position: sticky;
+    top: 1rem;
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+  .island .map {
+    height: min(100vh - 9rem, 42rem);
+  }
+}
+
+/* One warning */
+.back {
+  margin-bottom: 1rem;
+}
+.back a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  font-weight: 650;
+}
+.one {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem var(--gap);
+}
+.one > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 1rem;
+}
+/* Always there for screen readers, but it takes no room while empty. */
+.one app-old-note:not(:has(p)) {
+  margin-top: -1rem;
+}
+main .one section {
+  margin-top: 0;
+}
+.one-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+}
+.one-top .warning-type .icon {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.one-area {
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+.unofficial {
+  color: var(--soft);
+  font-weight: 650;
+}
+.one-sample {
+  padding: 0.625rem 1rem;
+  font-size: 1rem;
+  font-weight: 500;
+}
+.one-sample strong {
+  margin-right: 0.375rem;
+  font-weight: 800;
+}
+.one-state > p + p {
+  margin-top: 0.5rem;
+}
+.one-state .state {
+  padding: 0.25rem 0.875rem;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+/* "Not confirmed" is one very long word in Tamil. */
+@media (max-width: 39.99rem) {
+  .one-state .state {
+    padding-inline: 0.625rem;
+    font-size: 1rem;
+  }
+}
+@media (max-width: 21.99rem) {
+  .one-state .state {
+    font-size: 0.8125rem;
+  }
+}
+.one-state dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.one-state dl > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.one-state dt {
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+.one-state dd {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.one-state .big {
+  font-size: 1.75rem;
+  line-height: 1.3;
+}
+.one-state dd span {
+  display: block;
+  color: var(--soft);
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+.todo {
+  padding: 1.125rem 1.25rem;
+  border-radius: var(--round);
+  background: var(--tint);
+}
+.todo > p {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.todo > p + p {
+  font-size: 1rem;
+  font-weight: 400;
+}
+.todo ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-top: 1rem;
+}
+.todo li {
+  flex: 1 1 14rem;
+}
+.todo a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+  border-radius: var(--round);
+  background: var(--call);
+  color: #fff;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.todo a:hover {
+  background: var(--call-hover);
+}
+.todo strong {
+  font-size: 1.5rem;
+}
+.one-map > .button {
+  margin-top: 0.875rem;
+}
+.one-map .hint {
+  margin-top: 0.625rem;
+}
+.one-map .area {
+  cursor: default;
+}
+.street-marker {
+  color: var(--alarm);
+}
+.street-marker .icon {
+  width: 3.5rem;
+  height: 3.5rem;
+  fill: var(--card);
+}
+@media (min-width: 60rem) {
+  .one {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .one-state dl {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 /* Help */
@@ -1503,6 +1917,42 @@ app-sign-in-form + .form-links {
   grid-column: 1 / -1;
   margin: 0;
 }
+/* The warnings of the place, on a card of its own colour so the two kinds of card stay apart. */
+.place > app-place-warnings {
+  grid-column: 1 / -1;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.place .warning {
+  background: var(--tint);
+  box-shadow: none;
+}
+.place app-place-warnings > .button {
+  margin-top: 0.75rem;
+}
+.place .none strong {
+  display: inline;
+}
+/* On a phone the long Tamil words need the whole width of both cards. */
+@media (max-width: 40rem) {
+  .place {
+    padding: 0.875rem;
+  }
+  .place .warning {
+    padding: 0.75rem;
+  }
+  .warning .warning-facts {
+    grid-column: 1 / -1;
+  }
+}
+/* The list can be long: the island stays beside it instead of an empty panel. */
+@media (min-width: 60rem) {
+  .door:has(.places) > app-area-map {
+    position: sticky;
+    top: 1rem;
+    align-self: start;
+  }
+}
 .place .form p {
   color: var(--text);
 }
@@ -1703,11 +2153,17 @@ app-street-map {
     padding-inline: 0.625rem;
   }
 }
-/* Not enough room for one row in Tamil: the menu gets a row of its own, in four parts. */
+/* Tamil has the longest words, so its menu does without the icons on a laptop. */
+@media (min-width: 80rem) and (max-width: 89.99rem) {
+  :lang(ta) .menu app-icon {
+    display: none;
+  }
+}
+/* Not enough room for one row in Tamil: the menu gets a row of its own, in four parts that follow the length of the words. */
 @media (max-width: 79.99rem) {
   .menu {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(4, auto);
     order: 1;
     width: 100%;
   }
@@ -1716,9 +2172,7 @@ app-street-map {
   }
 }
 @media (max-width: 47.99rem) {
-  /* The parts follow the length of the words: "Areas" is long in Tamil. */
   .menu {
-    grid-template-columns: repeat(4, auto);
     gap: 0.375rem;
   }
   .tools,

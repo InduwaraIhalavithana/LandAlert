@@ -68,7 +68,9 @@ test('a spot near a border gets its own area and an overlap gets both, on a phon
     await expect(page.locator('.map-state.ready')).toBeVisible();
     await page.locator('.place-form > .buttons .button').first().click();
     await expect(page.locator('.place')).toHaveCount(i + 1);
-    await expect(page.locator('.place p').nth(i * 2)).toHaveText(areas.map(name).join(', '));
+    await expect(page.locator('.place').nth(i).locator('p').first()).toHaveText(
+      areas.map(name).join(', '),
+    );
     expect((await someone.places())[i]).toMatchObject({
       areas,
       latitude: Number(spot.latitude.toFixed(2)),

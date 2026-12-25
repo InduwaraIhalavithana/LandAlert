@@ -3,14 +3,14 @@ import type { Page } from '@playwright/test';
 import { LANGUAGES, THEMES, WCAG, WIDTHS, choose, expect, test, troubles, wide } from './base';
 
 const FORMS = ['/admin', '/account', '/places', '/sign-up', '/new-password'];
-const PAGES = ['/', '/areas', '/help', '/privacy', ...FORMS, '/no-such-page'];
+const PAGES = ['/', '/warnings', '/help', '/privacy', ...FORMS, '/no-such-page'];
 
 async function open(page: Page, path: string, language = 'en', theme = 'light') {
   await choose(page, language, theme);
   await page.goto(path);
   await expect(page.locator('h1')).toBeVisible();
   if (FORMS.includes(path)) await expect(page.locator('.form')).toBeVisible();
-  if (path === '/areas') await expect(page.locator('.areas li')).toHaveCount(340);
+  if (path === '/warnings') await expect(page.locator('.warnings-page .search')).toBeVisible();
 }
 
 for (const language of LANGUAGES) {
@@ -44,11 +44,11 @@ for (const language of LANGUAGES) {
   });
 }
 
-test('the home page says it has no warnings and shows the areas from the database', async ({
+test('the home page says that nobody can post yet and shows the areas from the database', async ({
   page,
 }) => {
   await open(page, '/');
-  await expect(page.getByText('No community warnings yet')).toBeVisible();
+  await expect(page.locator('.now')).toContainText('Nobody can post yet');
   await expect(page.getByText('Areas loaded: 340')).toBeVisible();
 });
 
@@ -82,7 +82,7 @@ test('an area can be chosen from the search and from the map', async ({ page }) 
   // The middle of a wide area, so the click lands inside it.
   await page.locator('.chart .area[data-code="LK-7112"]').click();
   await expect(page.locator('.names')).not.toContainText('Kaduwela');
-  await expect(page.locator('.now')).toContainText('No community warnings yet');
+  await expect(page.getByRole('link', { name: 'See the warnings here' })).toBeVisible();
 });
 
 const PHOTOS = {
@@ -186,36 +186,22 @@ test('the quick links on a phone go to their part of the page', async ({ page })
 test('changing language keeps the typed text, scroll position and theme, and is remembered', async ({
   page,
 }) => {
-  await open(page, '/areas', 'en', 'dark');
+  await open(page, '/warnings', 'en', 'dark');
   await page.getByLabel('Search for an area').fill('ka');
   await page.evaluate(() => window.scrollTo(0, 200));
   // Pressed from script: a real click would scroll up to the button first.
   await page.getByRole('button', { name: 'සිංහල' }).evaluate((b: HTMLElement) => b.click());
-  await expect(page.locator('h1')).toHaveText('ප්‍රදේශ');
-  await expect(page.locator('#search')).toHaveValue('ka');
+  await expect(page.locator('h1')).toHaveText('අනතුරු ඇඟවීම්');
+  await expect(page.locator('#area')).toHaveValue('ka');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   // The browser moves a few pixels itself, because the Sinhala header has another height.
   expect(Math.abs((await page.evaluate(() => window.scrollY)) - 200)).toBeLessThan(30);
   await page.reload();
-  await expect(page.locator('h1')).toHaveText('ප්‍රදේශ');
-  await expect(page).toHaveTitle('ප්‍රදේශ | ලෑන්ඩ් ඇලර්ට්');
+  await expect(page.locator('h1')).toHaveText('අනතුරු ඇඟවීම්');
+  await expect(page).toHaveTitle('අනතුරු ඇඟවීම් | ලෑන්ඩ් ඇලර්ට්');
 });
 
-test('a search finds an area in any language, and an unknown name can be cleared', async ({
-  page,
-}) => {
-  await open(page, '/areas');
-  const box = page.getByLabel('Search for an area');
-  await box.fill('කොළඹ');
-  await expect(page.locator('.areas li')).toHaveText(['Colombo']);
-  await box.fill('<b>Atlantis</b>');
-  await expect(page.getByText('No area has that name')).toBeVisible();
-  await page.getByRole('button', { name: 'Clear the search' }).click();
-  await expect(page.locator('.areas li')).toHaveCount(340);
-  await expect(box).toBeFocused();
-});
-
-for (const path of ['/', '/areas']) {
+for (const path of ['/', '/warnings']) {
   test(`${path} says so when the server is down, and can try again`, async ({ page }) => {
     let down = true;
     await page.route('**/api/v1/divisions', (route) =>
@@ -225,9 +211,8 @@ for (const path of ['/', '/areas']) {
     await expect(page.getByText('The server is not answering')).toBeVisible();
     down = false;
     await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(
-      page.getByText(path === '/' ? 'Areas loaded: 340' : 'Areas shown: 340'),
-    ).toBeVisible();
+    await page.getByLabel('Search for an area').fill('Kaduwela');
+    await expect(page.getByRole('button', { name: 'Kaduwela' })).toBeVisible();
   });
 }
 
@@ -523,7 +508,7 @@ test('the whole site works with the keyboard', async ({ page }) => {
 test('every answer carries the security headers', async ({ request }) => {
   for (const path of [
     '/',
-    '/areas',
+    '/warnings',
     '/admin',
     '/places',
     '/api/v1/divisions',

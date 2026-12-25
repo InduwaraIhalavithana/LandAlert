@@ -26,6 +26,7 @@ const ISLAND: [Spot, Spot] = [
 
 /**
  * The street map with a pin that stays in the middle: the map moves under it. So a finger, a mouse and the arrow keys all work the same way.
+ * With a `marker` it only shows that spot: the pin then moves with the map.
  * Only made when the visitor asks for it, because OpenStreetMap then sees their internet address.
  */
 @Component({
@@ -36,11 +37,13 @@ const ISLAND: [Spot, Spot] = [
       <div
         class="street-map"
         role="application"
-        [attr.aria-label]="t().mapLabel"
+        [attr.aria-label]="marker() ? t().mapSpotLabel : t().mapLabel"
         [attr.data-zoom]="zoom()"
         #box
       ></div>
-      <app-icon class="street-pin" name="pin" />
+      @if (!marker()) {
+        <app-icon class="street-pin" name="pin" />
+      }
       <div class="street-buttons">
         <button type="button" class="round" [attr.aria-label]="t().mapIn" (click)="closer(1)">
           <app-icon name="plus" />
@@ -55,7 +58,9 @@ const ISLAND: [Spot, Spot] = [
     </div>
     <div role="alert">
       @if (broken()) {
-        <p class="problem"><app-icon name="alert" />{{ t().mapDown }}</p>
+        <p class="problem">
+          <app-icon name="alert" />{{ marker() ? t().mapSpotDown : t().mapDown }}
+        </p>
       }
     </div>
   `,
@@ -63,6 +68,8 @@ const ISLAND: [Spot, Spot] = [
 export class StreetMap {
   /** Goes there and zooms in when it changes. */
   readonly goTo = input<{ spot: Spot; zoom: number }>();
+  /** Set once, when the map is made. */
+  readonly marker = input<Spot>();
   /** The spot under the pin, or nothing while the map is too far out to be exact. */
   readonly spot = output<Spot | undefined>();
 
@@ -122,6 +129,26 @@ export class StreetMap {
       .on('tileerror', () => this.broken.set(true))
       .on('tileload', () => this.broken.set(false))
       .addTo(map);
+    const marker = this.marker();
+    if (marker) {
+      leaflet
+        .marker(marker, {
+          interactive: false,
+          keyboard: false,
+          icon: leaflet.divIcon({
+            className: 'street-marker',
+            html: '<svg class="icon" aria-hidden="true"><use href="/icons.svg#pin"/></svg>',
+            iconSize: [56, 56],
+            iconAnchor: [28, 49],
+          }),
+        })
+        .addTo(map);
+      map.on('zoomend', () => this.zoom.set(map.getZoom()));
+      map.setView(marker, STREETS + 1);
+      this.zoom.set(map.getZoom());
+      this.map.set(map);
+      return;
+    }
     // A tap on the whole island cannot be exact, so it also goes closer.
     map.on('click', (e) => {
       const zoom = map.getZoom();

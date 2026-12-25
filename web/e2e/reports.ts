@@ -1,0 +1,82 @@
+import type { Page } from '@playwright/test';
+
+export const TYPES = [
+  'FLOOD',
+  'LANDSLIDE',
+  'ROAD',
+  'ACCIDENT',
+  'TREE',
+  'BUILDING',
+  'POWER',
+] as const;
+export const STATES = ['NEW', 'CONFIRMED', 'DISPUTED', 'CLEARED'] as const;
+
+const MINUTE = 60_000;
+const DEGREE = 111_195;
+/** In Kaduwela, where the places of the tests are too. */
+export const HOME = { latitude: 6.9, longitude: 79.98 };
+const iso = (at: number) => new Date(at).toISOString();
+
+export interface Report {
+  id: number;
+  type: (typeof TYPES)[number];
+  state: (typeof STATES)[number];
+  latitude: number;
+  longitude: number;
+  areas: string[];
+  confirmations: number;
+  postedAt: string;
+  lastConfirmedAt: string | null;
+  endsAt: string;
+  sample: boolean;
+}
+
+/** A warning so many metres north of HOME, posted 10 minutes ago, in the shape of the server's. */
+export function report(id: number, more: Partial<Report> = {}, metres = 500): Report {
+  const confirmed = more.state === 'CONFIRMED';
+  return {
+    id,
+    type: 'FLOOD',
+    state: 'NEW',
+    latitude: HOME.latitude + metres / DEGREE,
+    longitude: HOME.longitude,
+    areas: ['LK-1109'],
+    confirmations: confirmed ? 4 : 0,
+    postedAt: iso(Date.now() - 10.5 * MINUTE),
+    lastConfirmedAt: confirmed ? iso(Date.now() - 5 * MINUTE) : null,
+    endsAt: iso(Date.now() + 180 * MINUTE),
+    sample: false,
+    ...more,
+  };
+}
+
+/** Every type in every state, one after the other a sample and a real one. */
+export const everyKind = () =>
+  TYPES.flatMap((type, t) =>
+    STATES.map((state, s) =>
+      report(100 + t * STATES.length + s, { type, state, sample: (t + s) % 2 === 0 }),
+    ),
+  );
+
+/** The list of warnings as the server would give it. Change the state and the next reading gets that. */
+export async function fakeReports(page: Page, reports: Report[] = []) {
+  const state = {
+    reports,
+    live: true,
+    down: false,
+    asOf: undefined as string | undefined,
+    asked: 0,
+    /** How far the server's clock is from that of the device. */
+    ahead: 0,
+  };
+  await page.route('**/api/v1/reports', (route) => {
+    state.asked++;
+    if (state.down) return route.fulfill({ status: 503 });
+    const now = Date.now() + state.ahead;
+    return route.fulfill({
+      headers: { Date: new Date(now).toUTCString() },
+      json: { asOf: state.asOf ?? iso(now), live: state.live, reports: state.reports },
+    });
+  });
+  return state;
+}

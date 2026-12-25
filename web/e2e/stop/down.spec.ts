@@ -61,6 +61,7 @@ test('with the database stopped the page says so and keeps the text, and it reco
   page,
   context,
   request,
+  browser,
   person,
 }) => {
   const someone = await person(context, 'database');
@@ -86,7 +87,9 @@ test('with the database stopped the page says so and keeps the text, and it reco
   try {
     await save.click();
     await expect(page.getByRole('button', { name: 'Please wait' })).toBeVisible();
-    await expect(page.getByText('The server is not answering')).toBeVisible({ timeout: 12_000 });
+    await expect(page.locator('app-trouble').getByText('The server is not answering')).toBeVisible({
+      timeout: 12_000,
+    });
     await expect(page.getByLabel('Name of the place')).toHaveValue('Old home');
     expect((await page.request.get(HEALTH)).status()).toBe(503);
     // Voting is off, and says so without a long wait.
@@ -99,6 +102,15 @@ test('with the database stopped the page says so and keeps the text, and it reco
       await expect.poll(() => reports(who), { timeout: 40_000 }).toMatchObject({ live: false });
       expect((await reports(who)).reports.map((r) => r.id)).toContain(id);
     }
+    // The pages say it too, to someone signed in who had the page open and to a guest who comes now.
+    const old = 'The server is not answering. Last updated';
+    await expect(page.getByText(old)).toBeVisible({ timeout: 60_000 });
+    const guest = await browser.newContext();
+    const visitor = await guest.newPage();
+    await visitor.goto('/warnings');
+    await expect(visitor.getByText(old)).toBeVisible();
+    await expect(visitor.locator(`.warning a[href="/warnings/${id}"]`)).toBeVisible();
+    await guest.close();
   } finally {
     docker('start', 'oracle');
     await expect

@@ -5,6 +5,7 @@ import { I18n, LANGUAGES } from '../i18n/i18n';
 import { AreaMap } from '../shared/area-map';
 import { Icon } from '../shared/icon';
 import { Logo } from '../shared/logo';
+import { MyArea } from '../shared/my-area';
 import { PHOTOS } from '../shared/photo-list';
 import { Photos } from '../shared/photos';
 
@@ -21,6 +22,7 @@ export class Home {
   protected readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
   protected readonly divisions = divisionsResource();
+  protected readonly area = inject(MyArea);
   protected readonly text = signal('');
   protected readonly picked = signal<string | undefined>(undefined);
   protected readonly pointed = signal<string | undefined>(undefined);

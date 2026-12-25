@@ -3,7 +3,6 @@ import { HttpClient } from '@angular/common/http';
 import {
   Component,
   type ElementRef,
-  computed,
   effect,
   inject,
   signal,
@@ -16,6 +15,7 @@ import { I18n } from '../i18n/i18n';
 import { Icon } from '../shared/icon';
 import { sending } from '../shared/sending';
 import { SignInForm } from '../shared/sign-in-form';
+import { Times } from '../shared/times';
 import { Trouble } from '../shared/trouble';
 import { Waiting } from '../shared/waiting';
 
@@ -27,8 +27,8 @@ import { Waiting } from '../shared/waiting';
   templateUrl: './admin.html',
 })
 export class Admin {
-  protected readonly i18n = inject(I18n);
-  protected readonly t = this.i18n.t;
+  protected readonly t = inject(I18n).t;
+  protected readonly times = inject(Times);
   protected readonly actions = ACTIONS;
   protected readonly account = inject(Account);
   protected readonly who = this.account.who;
@@ -38,17 +38,6 @@ export class Admin {
 
   private readonly http = inject(HttpClient);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
-  private readonly clock = computed(() => {
-    const language = this.i18n.language();
-    // Chrome knows no Sinhala dates and would show English ones. Swedish writes 2026-12-24 14:45, without words.
-    const [locale, dateStyle] =
-      language === 'si' ? (['sv', 'short'] as const) : ([language, 'medium'] as const);
-    return new Intl.DateTimeFormat(locale, {
-      dateStyle,
-      timeStyle: 'short',
-      timeZone: 'Asia/Colombo',
-    });
-  });
 
   constructor() {
     effect(() => {
@@ -59,10 +48,6 @@ export class Admin {
         this.more.set(false);
       });
     });
-  }
-
-  protected time(at: string): string {
-    return this.clock().format(new Date(at));
   }
 
   /** The form or the button that was pressed is gone, so the keyboard goes on from the heading. */

@@ -19,6 +19,8 @@
           }
         </div>
         @if (list().length) {
+          <app-old-note />
+          <app-waiting [on]="reports" />
           <ul class="places">
             @for (place of list(); track place.id) {
               <li class="card place" [class.opened]="open()?.id === place.id">
@@ -92,6 +94,7 @@
                     </div>
                   </div>
                 }
+                <app-place-warnings [place]="place" [divisions]="areaList()" />
               </li>
             }
           </ul>

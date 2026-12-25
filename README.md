@@ -11,8 +11,8 @@ In danger, call 117.**
 
 **State:** phases 1 (foundations) and 2 (accounts, places and admin) are built. The site opens in three languages with
 light and dark themes and shows the 340 Divisional Secretariat divisions from its database. A person can make an account, save up to
-five places, set a new password and delete everything again. Phase 3 (warnings) is being built: the server can take them, count votes and show them, but there are
-no pages for it yet. So **nobody can post on the site yet**, and no alerts are sent.
+five places, set a new password and delete everything again. Phase 3 (warnings) is being built: everyone can see them on a map, as a
+list and for each saved place, but the pages for posting and voting come next. So **nobody can post on the site yet**, the only warnings are samples, and no alerts are sent.
 
 ## Run it (Windows)
 
@@ -31,7 +31,7 @@ a real address. The street map needs the internet, the rest does not.
 
 **Sample data:** double-click `load-sample-data.bat` while the site runs. It loads 300 made-up people and 565 warnings from all 25 districts, about 300 of them
 active, with times counted back from now. They end after 3 to 6 hours like real ones, so load again shortly before a demo. Loading replaces the older samples and
-is refused when the database has any account besides the admin and the samples. The same file removes them. Each is marked as a sample in the server's answers.
+is refused when the database has any account besides the admin and the samples. The same file removes them. Each is marked "Sample" on every page.
 Sign in with the `SAMPLE_PASSWORD` in your `.env` as `nimal@example.com` (three places, one own warning, and one nearby that needs one more confirmation),
 `newcomer@example.com` (votes do not count yet) or `blocked@example.com` (three strikes).
 
@@ -72,6 +72,8 @@ Rules worth knowing:
   (`R__report_rules.sql`, which Flyway runs again when it changes), because that is where two people acting at the same moment meet.
 - **Reading is for everyone and never waits for the database.** `ReportBoard` keeps the active reports in memory and reads them again every 5 seconds. When it cannot,
   the answer has `live: false` and the time of the last reading. `PublicReading` hides the session cookie on these addresses, so signed-in people are treated the same.
+- **The pages share one list** (`web/src/app/api/reports.ts`), read again every 30 seconds while someone looks. It stays when the server fails, and goes by the server's clock,
+  because the one of a phone can be wrong. The browser measures distances from the saved, rounded spot with the same sum as the server.
 - **The public list is written and zipped once** for each reading and sent to everyone as it is. Doing it for each visitor was the first thing to become slow.
 - **Sample data** is a program of its own in the API's image (`SampleData`), which signs in as the owner of the tables. The site has no address for it. It plays
   made-up posts and votes through `report_rules` and then moves their times back. What a sample person posts by hand is marked as a sample too.

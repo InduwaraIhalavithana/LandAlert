@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class AccessTest extends OracleTest {
     /** Adding an address here is a decision: it means anyone may use it without an account. */
-    private static final Set<String> OPEN = Set.of("GET /api/v1/divisions", "GET /api/v1/reports", "GET /api/v1/session", "POST /api/v1/session",
+    private static final Set<String> OPEN = Set.of("GET /api/v1/divisions", "POST /api/v1/divisions/here", "GET /api/v1/reports", "GET /api/v1/session", "POST /api/v1/session",
         "DELETE /api/v1/session", "POST /api/v1/account/code", "POST /api/v1/account", "POST /api/v1/password/code", "PUT /api/v1/password");
 
     @Autowired MockMvc mvc;

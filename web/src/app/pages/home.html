@@ -5,7 +5,10 @@
       <p>
         <strong>{{ t().notYetTitle }}</strong>
         {{ t().notYetText }}
-        <a class="button" routerLink="/places">{{ t().placesCta }}</a>
+        <span class="buttons">
+          <a class="button" routerLink="/warnings">{{ t().warningsAll }}</a>
+          <a class="button second" routerLink="/places">{{ t().placesCta }}</a>
+        </span>
       </p>
     </div>
     <ul class="quick">
@@ -82,7 +85,7 @@
                     : t().areasNone
                   : i18n.count(t().statusAreas, divisions.value()?.length ?? 0)
             }}</span>
-            <a routerLink="/areas">{{ t().seeAreas }}</a>
+            <a routerLink="/warnings">{{ t().warningsAll }}</a>
           </p>
         </div>
       }
@@ -103,7 +106,9 @@
                 <span [lang]="n.language">{{ n.name }}</span>
               }
             </p>
-            <p>{{ t().notYetTitle }}</p>
+            <a class="button" routerLink="/warnings" (click)="area.choose([picked() ?? ''])">{{
+              t().warningsHere
+            }}</a>
           </div>
         </div>
       } @else {
