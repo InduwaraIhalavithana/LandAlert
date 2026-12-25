@@ -7,3 +7,4 @@ public/*.svg
 playwright-report
 test-results
 public/map.json
+public/spots.json

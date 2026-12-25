@@ -1,0 +1,74 @@
+@let who = account.who();
+<div class="door">
+  <div>
+    <h1 tabindex="-1" #heading>
+      {{ who || !account.session.hasValue() ? t().accountTitle : t().signIn }}
+    </h1>
+    <app-waiting [on]="account.session" />
+    @if (who) {
+      <div class="card me">
+        <app-icon name="person" />
+        <p>
+          <strong>{{ t().signedInAs }}</strong>{{ who.email }}
+        </p>
+        <div class="buttons">
+          <a class="button" routerLink="/places">{{ t().navPlaces }}</a>
+          <button
+            type="button"
+            class="button second"
+            [attr.aria-disabled]="send.busy()"
+            (click)="leave()"
+          >
+            {{ send.busy() && !deleting() ? t().wait : t().signOut }}
+          </button>
+        </div>
+      </div>
+      @if (!deleting()) {
+        <app-trouble [text]="send.problemText()" />
+      }
+      <ul class="doors">
+        <li>
+          <a class="card" routerLink="/new-password"
+            ><app-icon name="lock" />{{ t().resetTitle }}</a
+          >
+        </li>
+        <li>
+          <a class="card" routerLink="/privacy"><app-icon name="eye" />{{ t().privacyLink }}</a>
+        </li>
+      </ul>
+      @if (who.admin) {
+        <p class="hint">{{ t().adminStays }}</p>
+      } @else if (deleting()) {
+        <form class="card form" novalidate (submit)="deleteAll(); $event.preventDefault()">
+          <h2>{{ t().deleteTitle }}</h2>
+          <p>{{ t().deleteText }}</p>
+          <app-field
+            #word
+            name="word"
+            type="password"
+            autocomplete="current-password"
+            [label]="t().signInWord"
+            [(value)]="secret"
+          />
+          <app-trouble [text]="send.problemText()" />
+          <div class="buttons">
+            <button type="submit" class="button" [attr.aria-disabled]="send.busy()">
+              {{ send.busy() ? t().wait : t().deleteNow }}
+            </button>
+            <button type="button" class="button second" (click)="openDelete(false)">
+              {{ t().cancel }}
+            </button>
+          </div>
+        </form>
+      } @else {
+        <button type="button" class="link" (click)="openDelete(true)">
+          {{ t().deleteTitle }}
+        </button>
+      }
+    } @else if (account.session.hasValue()) {
+      <p class="lead">{{ t().signInLead }}</p>
+      <app-sign-in-form (done)="toPlaces()" />
+    }
+  </div>
+  <app-area-map />
+</div>

@@ -10,8 +10,8 @@ confirm, everyone near the place is alerted. A student project that runs on one 
 In danger, call 117.**
 
 **State:** phase 1 (foundations) is built, phase 2 (accounts and places) is being built. The site opens in three languages with
-light and dark themes and shows the 340 Divisional Secretariat divisions from its database. The server can already make accounts
-and save places, but the only page for them so far is the admin's. **Nobody can post a warning yet.**
+light and dark themes and shows the 340 Divisional Secretariat divisions from its database. A person can make an account, save up to
+five places, set a new password and delete everything again. **Nobody can post a warning yet**, so no alerts are sent.
 
 ## Run it (Windows)
 
@@ -25,7 +25,8 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) with 
 the menu. To choose your own password (10 characters or more, letters and digits only), change it in `.env` and start again: that also signs the admin out everywhere.
 There is no reset by mail. To use another address, add `ADMIN_EMAIL=` with it to `.env`.
 
-Every mail the site sends stays on this computer, in the test inbox at <http://localhost:8303>. None reaches a real address.
+Every mail the site sends, such as the code for a new account, stays on this computer, in the test inbox at <http://localhost:8303>. None reaches
+a real address. The street map needs the internet, the rest does not.
 
 On Linux or macOS: copy `.env.example` to `.env`, fill in the four values (letters and digits, starting with a letter),
 then `docker compose up -d --build --wait`.
@@ -44,7 +45,7 @@ browser -> web (nginx, :8300) -> /api -> api (Spring Boot, :8301) -> oracle (:83
 | `database/` | Runs once on a new database: makes the API's own limited account |
 | `fixtures/` | The divisions: names, shapes, other spellings |
 | `docs/` | The logo for this page |
-| `scripts/` | Make the division migration, the map and the logo; checks used by the launchers and CI |
+| `scripts/` | Make the division migration, the map, the logo and the small fonts of the language buttons; checks used by the launchers and CI |
 
 Rules worth knowing:
 
@@ -60,8 +61,12 @@ Rules worth knowing:
 - **Places.** Every query about a place also asks whose it is, and another person's place gives the same 404 as none. The exact spot is
   used once, to find the area, and is never stored or logged. The API's database account cannot change a spot or an area afterwards,
   so moving a place means deleting it and adding it again.
+- **Three ways to set a place:** a pin on the street map, where the visitor is now, or an area from the list. For the list, `web/public/spots.json` holds one
+  spot in each area. After the shapes change, write it again in `api/` with `./mvnw test -Dtest=SpotsTest -Dspots.write=true`.
+- **The street map** ([Leaflet](https://leafletjs.com) with pictures from OpenStreetMap) loads only when it is chosen, because OpenStreetMap then sees the
+  visitor's address. It is the only other site the Content-Security-Policy allows. Its free server is not for heavy use or for robots, so the browser tests use a fake one.
 - **With HTTPS**, set `COOKIE_SECURE=true` in `.env`.
-- **Translations are typed.** A text missing in Sinhala or Tamil stops the build.
+- **Translations are typed.** A text missing in Sinhala or Tamil stops the build. A visitor loads only the chosen language.
 - **No component styles and no inline styles.** The Content-Security-Policy blocks them, and the linter refuses them.
 - **Yellow, amber and red are only for the warnings themselves.**
 - **No PDFs, `.env` files or passwords in git.** `scripts/check-repo.sh` fails if one gets in, under any name.
@@ -84,7 +89,9 @@ Needs Java 17 and Node 22. The tests start their own throwaway Oracle, so **stop
 
 The code is under the [MIT licence](LICENSE). The photos, fonts and area data are not: they keep their own licences, below.
 
-Area names and shapes: [lk_admin_regions](https://github.com/nuuuwan/lk_admin_regions) (MIT). Fonts: Noto Sans (SIL Open Font License).
+Area names and shapes: [lk_admin_regions](https://github.com/nuuuwan/lk_admin_regions) (MIT). Fonts: Noto Sans (SIL Open Font License);
+`web/src/styles/fonts/name-*.woff2` are cut-down copies of it, with only a few letters, under the same licence.
+Street map: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (data under ODbL), shown with [Leaflet](https://leafletjs.com) (BSD 2-Clause).
 
 Photos, cropped and with changed colours. They keep their own licence; the two CC BY-SA ones stay CC BY-SA 4.0 in our copies too.
 

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './base';
 import { readFileSync } from 'node:fs';
 
 // Nothing here is recorded, because it uses the password from .env.
@@ -16,8 +16,12 @@ test('the admin signs in with the keyboard, sees that in the log and signs out',
   await page.goto('/admin');
   await page.getByLabel('Email').fill(email);
   // Not fill(): its error message would repeat the text.
-  await page.getByLabel('Password').evaluate((e, v) => ((e as HTMLInputElement).value = v), secret);
-  await page.getByLabel('Password').press('Enter');
+  const box = page.getByLabel('Password', { exact: true });
+  await box.evaluate((e, v) => {
+    (e as HTMLInputElement).value = v;
+    e.dispatchEvent(new Event('input'));
+  }, secret);
+  await box.press('Enter');
   const first = page.locator('.adm-log li').first();
   await expect(first).toContainText('Signed in');
   await expect(first).toContainText(email);
@@ -25,8 +29,8 @@ test('the admin signs in with the keyboard, sees that in the log and signs out',
   await page.reload();
   await expect(first).toContainText('Signed in');
   await page.getByRole('button', { name: 'Sign out' }).press('Enter');
-  await expect(page.locator('.adm-form')).toBeVisible();
+  await expect(page.locator('.form')).toBeVisible();
   await page.reload();
-  await expect(page.locator('.adm-form')).toBeVisible();
+  await expect(page.locator('.form')).toBeVisible();
   expect((await page.request.get('/api/v1/admin/log')).status()).toBe(401);
 });

@@ -3,11 +3,12 @@ import { divisionsResource, nameOf, search } from '../api/divisions';
 import { I18n } from '../i18n/i18n';
 import { AreaMap } from '../shared/area-map';
 import { Icon } from '../shared/icon';
+import { Waiting } from '../shared/waiting';
 
 @Component({
   selector: 'app-areas',
   host: { class: 'wrap' },
-  imports: [AreaMap, Icon],
+  imports: [AreaMap, Icon, Waiting],
   templateUrl: './areas.html',
 })
 export class Areas {

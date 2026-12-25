@@ -8,3 +8,4 @@ mvnw text eol=lf
 *.csv text eol=lf
 *.tsv text eol=lf
 *.png binary
+*.woff2 binary

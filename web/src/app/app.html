@@ -21,6 +21,9 @@
       <a routerLink="/areas" routerLinkActive="on" ariaCurrentWhenActive="page"
         ><app-icon name="pin" />{{ t().navAreas }}</a
       >
+      <a routerLink="/places" routerLinkActive="on" ariaCurrentWhenActive="page"
+        ><app-icon name="bookmark" />{{ t().navPlaces }}</a
+      >
       <a routerLink="/help" routerLinkActive="on" ariaCurrentWhenActive="page"
         ><app-icon name="help" />{{ t().navHelp }}</a
       >
@@ -46,7 +49,21 @@
       >
         <app-icon [name]="theme.dark() ? 'sun' : 'moon'" />
       </button>
+      <a
+        class="round"
+        routerLink="/account"
+        routerLinkActive="on"
+        ariaCurrentWhenActive="page"
+        [class.in]="account.who()"
+        [attr.aria-label]="account.who() ? t().accountTitle : t().signIn"
+        ><app-icon name="person"
+      /></a>
     </div>
+  </div>
+  <div role="alert">
+    @if (i18n.failed()) {
+      <p class="wrap problem"><app-icon name="alert" />{{ t().statusDownText }}</p>
+    }
   </div>
   <div class="notice">
     <p class="wrap">
@@ -63,6 +80,9 @@
 <footer class="foot">
   <p class="wrap">
     <span>{{ t().mapCredit }}</span>
-    <a routerLink="/help">{{ t().navHelp }}</a>
+    <span class="foot-links">
+      <a routerLink="/privacy">{{ t().privacyTitle }}</a>
+      <a routerLink="/help">{{ t().navHelp }}</a>
+    </span>
   </p>
 </footer>
