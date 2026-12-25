@@ -10,7 +10,8 @@ public class Refused extends ErrorResponseException {
     private static final long serialVersionUID = 1;
 
     public enum Reason { WRONG_CODE, WRONG_PASSWORD, WEAK_PASSWORD, TOO_MANY, MAIL_DOWN, SIGNED_OUT, BAD_TOKEN, NOT_ADMIN, ADMIN_STAYS,
-        BAD_NAME, NAME_TAKEN, NO_PLACE, OUTSIDE, PLACES_FULL }
+        BAD_NAME, NAME_TAKEN, NO_PLACE, OUTSIDE, PLACES_FULL,
+        TOO_FAR, SAME_NEARBY, NO_REPORT, REPORT_STAYS }
 
     private final HttpHeaders headers = new HttpHeaders();
 

@@ -10,6 +10,7 @@ import lk.warnings.web.Refused;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -37,11 +38,12 @@ class AccountService {
     private final AdminLog adminLog;
     private final PasswordEncoder encoder;
     private final TransactionTemplate transaction;
+    private final ApplicationEventPublisher events;
     private final String adminEmail;
     private final String nobody;
 
     AccountService(Users users, Codes codes, Limits limits, Mailer mailer, AdminLog adminLog, PasswordEncoder encoder,
-                   TransactionTemplate transaction, @Value("${app.admin-email}") String adminEmail) {
+                   TransactionTemplate transaction, ApplicationEventPublisher events, @Value("${app.admin-email}") String adminEmail) {
         this.users = users;
         this.codes = codes;
         this.limits = limits;
@@ -49,6 +51,7 @@ class AccountService {
         this.adminLog = adminLog;
         this.encoder = encoder;
         this.transaction = transaction;
+        this.events = events;
         this.adminEmail = clean(adminEmail);
         this.nobody = encoder.encode("nobody");
     }
@@ -155,6 +158,7 @@ class AccountService {
         transaction.executeWithoutResult(t -> {
             codes.deleteAll(user.email());
             users.endSessions(id);
+            events.publishEvent(new AccountDeleted(id));
             users.delete(id);
         });
         limits.clear("password", user.email());

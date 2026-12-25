@@ -11,7 +11,8 @@ In danger, call 117.**
 
 **State:** phases 1 (foundations) and 2 (accounts, places and admin) are built. The site opens in three languages with
 light and dark themes and shows the 340 Divisional Secretariat divisions from its database. A person can make an account, save up to
-five places, set a new password and delete everything again. **Nobody can post a warning yet**, so no alerts are sent.
+five places, set a new password and delete everything again. Phase 3 (warnings) is being built: the server can take and show them, but there are
+no pages for it yet. So **nobody can post on the site yet**, and no alerts are sent.
 
 ## Run it (Windows)
 
@@ -61,6 +62,10 @@ Rules worth knowing:
 - **Places.** Every query about a place also asks whose it is, and another person's place gives the same 404 as none. The exact spot is
   used once, to find the area, and is never stored or logged. The API's database account cannot change a spot or an area afterwards,
   so moving a place means deleting it and adding it again.
+- **Warnings are called reports in the code.** The API's database account can only read them. Every change goes through the PL/SQL package `report_rules`
+  (`R__report_rules.sql`, which Flyway runs again when it changes), because that is where two people acting at the same moment meet.
+- **Reading is for everyone and never waits for the database.** `ReportBoard` keeps the active reports in memory and reads them again every 5 seconds. When it cannot,
+  the answer has `live: false` and the time of the last reading. `PublicReading` hides the session cookie on these addresses, so signed-in people are treated the same.
 - **Three ways to set a place:** a pin on the street map, where the visitor is now, or an area from the list. For the list, `web/public/spots.json` holds one
   spot in each area. After the shapes change, write it again in `api/` with `./mvnw test -Dtest=SpotsTest -Dspots.write=true`.
 - **The street map** ([Leaflet](https://leafletjs.com) with pictures from OpenStreetMap) loads only when it is chosen, because OpenStreetMap then sees the

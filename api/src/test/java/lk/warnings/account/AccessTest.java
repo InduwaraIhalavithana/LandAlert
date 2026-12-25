@@ -19,8 +19,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class AccessTest extends OracleTest {
     /** Adding an address here is a decision: it means anyone may use it without an account. */
-    private static final Set<String> OPEN = Set.of("GET /api/v1/divisions", "GET /api/v1/session", "POST /api/v1/session", "DELETE /api/v1/session",
-        "POST /api/v1/account/code", "POST /api/v1/account", "POST /api/v1/password/code", "PUT /api/v1/password");
+    private static final Set<String> OPEN = Set.of("GET /api/v1/divisions", "GET /api/v1/reports", "GET /api/v1/session", "POST /api/v1/session",
+        "DELETE /api/v1/session", "POST /api/v1/account/code", "POST /api/v1/account", "POST /api/v1/password/code", "PUT /api/v1/password");
 
     @Autowired MockMvc mvc;
     @Autowired RequestMappingHandlerMapping requestMappingHandlerMapping;
@@ -40,7 +40,8 @@ class AccessTest extends OracleTest {
         }
         assertTrue(seen.containsAll(OPEN), "On the list but gone: " + OPEN);
         assertEquals(Set.of("POST /api/v1/me/delete", "GET /api/v1/me/places", "POST /api/v1/me/places",
-            "PUT /api/v1/me/places/{id}", "DELETE /api/v1/me/places/{id}", "GET /api/v1/admin/log"), minus(seen, OPEN), "Checked above; add new ones here");
+            "PUT /api/v1/me/places/{id}", "DELETE /api/v1/me/places/{id}", "GET /api/v1/me/reports", "POST /api/v1/me/reports",
+            "DELETE /api/v1/me/reports/{id}", "GET /api/v1/admin/log"), minus(seen, OPEN), "Checked above; add new ones here");
     }
 
     private static Set<String> minus(Set<String> all, Set<String> some) {

@@ -4,11 +4,19 @@ import com.zaxxer.hikari.HikariDataSource;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.List;
+
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -17,14 +25,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DatabaseDownTest extends OracleTest {
     @Autowired MockMvc mvc;
     @Autowired HikariDataSource pool;
+    @LocalServerPort int port;
 
     @Test void a_dead_database_gives_a_clear_503_and_a_red_health_check() throws Exception {
         mvc.perform(get("/api/v1/divisions")).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/reports")).andExpect(status().isOk());
         pool.close();
-        // The areas were read before and are kept, so the map still works.
-        mvc.perform(get("/api/v1/divisions")).andExpect(status().isOk());
-        // Someone who was signed in: the session is read in a filter, before any controller.
-        mvc.perform(get("/api/v1/session").cookie(new Cookie("SESSION", "MDAwMDAwMDAtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMDAw")))
+        // The areas and the reports were read before and are kept, so the map still works: for a guest and for someone who is signed in.
+        Cookie session = new Cookie("SESSION", "MDAwMDAwMDAtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMDAw");
+        for (String open : List.of("/api/v1/divisions", "/api/v1/reports")) {
+            assertEquals(200, onTheRealServer(open, null), open);
+            assertEquals(200, onTheRealServer(open, session), open);
+        }
+        // Everything else reads the session first, in a filter before any controller.
+        mvc.perform(get("/api/v1/session").cookie(session))
             .andExpect(status().isServiceUnavailable())
             .andExpect(jsonPath("$.detail").value("The database is not answering. Try again soon."))
             .andExpect(content().string(not(containsString("Hikari"))));
@@ -32,5 +46,12 @@ class DatabaseDownTest extends OracleTest {
         new Visitor(mvc).send(post("/api/v1/session"), "email", "a@example.com", "password", "x")
             .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.status").value(503));
         mvc.perform(get("/actuator/health")).andExpect(status().isServiceUnavailable());
+    }
+
+    /** Spring reads the session in more places there than in MockMvc. */
+    private int onTheRealServer(String path, Cookie session) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path));
+        if (session != null) request.header("Cookie", session.getName() + "=" + session.getValue());
+        return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.discarding()).statusCode();
     }
 }

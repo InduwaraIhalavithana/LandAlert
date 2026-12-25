@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myReports"];
+        put?: never;
+        post: operations["postReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/places": {
         parameters: {
             query?: never;
@@ -132,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/divisions": {
         parameters: {
             query?: never;
@@ -159,6 +191,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteReport"];
         options?: never;
         head?: never;
         patch?: never;
@@ -202,6 +250,23 @@ export interface components {
             email: string;
             language: string;
         };
+        NewReport: {
+            /** @enum {string} */
+            type: "FLOOD" | "LANDSLIDE" | "ROAD" | "ACCIDENT" | "TREE" | "BUILDING" | "POWER";
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            /** Format: double */
+            myLatitude: number;
+            /** Format: double */
+            myLongitude: number;
+            different?: number[];
+        };
+        MyReport: {
+            /** Format: int64 */
+            id?: number;
+        };
         NewPlace: {
             name: string;
             /** Format: double */
@@ -212,6 +277,33 @@ export interface components {
         };
         Deletion: {
             password: string;
+        };
+        Report: {
+            /** Format: int64 */
+            id?: number;
+            /** @enum {string} */
+            type?: "FLOOD" | "LANDSLIDE" | "ROAD" | "ACCIDENT" | "TREE" | "BUILDING" | "POWER";
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+            areas?: string[];
+            /** @enum {string} */
+            state?: "NEW" | "CONFIRMED";
+            /** Format: int32 */
+            confirmations?: number;
+            /** Format: date-time */
+            postedAt?: string;
+            /** Format: date-time */
+            lastConfirmedAt?: string;
+            /** Format: date-time */
+            endsAt?: string;
+        };
+        ReportList: {
+            /** Format: date-time */
+            asOf?: string;
+            live?: boolean;
+            reports?: components["schemas"]["Report"][];
         };
         Division: {
             code?: string;
@@ -394,6 +486,50 @@ export interface operations {
             };
         };
     };
+    myReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyReport"][];
+                };
+            };
+        };
+    };
+    postReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewReport"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyReport"];
+                };
+            };
+        };
+    };
     places: {
         parameters: {
             query?: never;
@@ -506,6 +642,26 @@ export interface operations {
             };
         };
     };
+    reports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportList"];
+                };
+            };
+        };
+    };
     all: {
         parameters: {
             query?: never;
@@ -545,6 +701,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LogPage"];
                 };
+            };
+        };
+    };
+    deleteReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
