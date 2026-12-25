@@ -26,7 +26,7 @@ class ReviewRepository {
      */
     record Review(long id, Report.Type type, double latitude, double longitude, List<String> areas, int confirmations, int notTrue, int flags,
                   Instant postedAt, Instant endsAt, Instant flaggedAt, Instant disputedAt, Instant hiddenAt, Report.HiddenReason hiddenReason,
-                  Long account, int strikes) {}
+                  Long account, int strikes, boolean sample) {}
 
     /** A report the admin has not been told about. */
     record News(long id, boolean flagged, boolean disputed) {}
@@ -40,10 +40,14 @@ class ReviewRepository {
           (SELECT COUNT(*) FROM report_vote v WHERE v.report_id = r.id AND v.vote = 'NOT_TRUE' AND v.counts = 1) AS not_true,
           (SELECT COUNT(*) FROM report_flag f WHERE f.report_id = r.id) AS flags,
           (SELECT COUNT(*) FROM strike s WHERE s.user_id = r.user_id) AS strikes
-        FROM report r WHERE r.id < ?""";
-    private static final String LAST = " ORDER BY r.id DESC FETCH FIRST 51 ROWS ONLY";
-    private static final String OPEN = COLUMNS + " AND r.hidden_at IS NULL AND (r.flagged_at IS NOT NULL OR r.disputed_at IS NOT NULL)" + LAST;
-    private static final String HIDDEN = COLUMNS + " AND r.hidden_at IS NOT NULL" + LAST;
+        FROM report r JOIN""";
+    /** The words of the two indexes in V10. Empty for the reports that do not belong in the list. */
+    private static final String OPEN_ID = "CASE WHEN hidden_at IS NULL AND (flagged_at IS NOT NULL OR disputed_at IS NOT NULL) THEN id END",
+        HIDDEN_ID = "CASE WHEN hidden_at IS NOT NULL THEN id END";
+    private static final String OPEN = COLUMNS + " (SELECT " + OPEN_ID + " AS n FROM report WHERE " + OPEN_ID + " < ? ORDER BY " + OPEN_ID
+        + " DESC FETCH FIRST 51 ROWS ONLY) page ON page.n = r.id ORDER BY r.id DESC";
+    private static final String HIDDEN = COLUMNS + " (SELECT " + HIDDEN_ID + " AS n FROM report WHERE " + HIDDEN_ID + " < ? ORDER BY " + HIDDEN_ID
+        + " DESC FETCH FIRST 51 ROWS ONLY) page ON page.n = r.id ORDER BY r.id DESC";
 
     private final JdbcClient jdbc;
     private final SimpleJdbcCall hide, unblock, told;
@@ -74,10 +78,8 @@ class ReviewRepository {
     }
 
     List<News> news() {
-        return jdbc.sql("""
-            SELECT id, NVL2(flagged_at, 1, 0) AS flagged, NVL2(disputed_at, 1, 0) AS disputed FROM report
-            WHERE admin_told_at IS NULL AND hidden_at IS NULL AND (flagged_at IS NOT NULL OR disputed_at IS NOT NULL)
-            ORDER BY id FETCH FIRST 200 ROWS ONLY""")
+        return jdbc.sql("SELECT id, NVL2(flagged_at, 1, 0) AS flagged, NVL2(disputed_at, 1, 0) AS disputed FROM report WHERE admin_told_at IS NULL AND "
+                + OPEN_ID + " > 0 ORDER BY " + OPEN_ID + " FETCH FIRST 200 ROWS ONLY")
             .query((row, n) -> new News(row.getLong("id"), row.getBoolean("flagged"), row.getBoolean("disputed"))).list();
     }
 
@@ -90,6 +92,7 @@ class ReviewRepository {
         return new Review(row.getLong("id"), Report.Type.valueOf(row.getString("type_code")), row.getDouble("latitude"), row.getDouble("longitude"),
             List.of(row.getString("areas").split(",")), row.getInt("confirmations"), row.getInt("not_true"), row.getInt("flags"),
             time(row, "posted_at"), time(row, "ends_at"), time(row, "flagged_at"), time(row, "disputed_at"), time(row, "hidden_at"),
-            reason == null ? null : Report.HiddenReason.valueOf(reason), row.getObject("user_id", Long.class), row.getInt("strikes"));
+            reason == null ? null : Report.HiddenReason.valueOf(reason), row.getObject("user_id", Long.class), row.getInt("strikes"),
+            row.getBoolean("sample"));
     }
 }

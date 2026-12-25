@@ -39,6 +39,24 @@ services:
     healthcheck: { test: ["CMD", "curl", "-fsS", "http://localhost:8301/actuator/health"], interval: 10s, timeout: 10s, retries: 12, start_period: 30s }
     restart: unless-stopped
 
+  # Made-up people and warnings. Never starts with the site: load-sample-data.bat runs it once and it ends by itself.
+  sample-data:
+    build: api
+    profiles: [sample]
+    environment:
+      DB_URL: jdbc:oracle:thin:@//oracle:1521/FREEPDB1
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD:?}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@landalert.example}
+      SAMPLE_PASSWORD: ${SAMPLE_PASSWORD:-}
+    entrypoint: ["java", "-XX:MaxRAMPercentage=50", "-cp", "BOOT-INF/classes:BOOT-INF/lib/*", "lk.warnings.report.SampleData"]
+    command: ["load"]
+    mem_limit: 384m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: { oracle: { condition: service_healthy } }
+
   # The test inbox: every mail stays here, none reaches a real address. Only the API can send to it.
   mail:
     image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e

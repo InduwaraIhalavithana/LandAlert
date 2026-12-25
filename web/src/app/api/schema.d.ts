@@ -461,6 +461,7 @@ export interface components {
             lastConfirmedAt?: string;
             /** Format: date-time */
             endsAt?: string;
+            sample?: boolean;
         };
         ReportList: {
             /** Format: date-time */
@@ -519,6 +520,7 @@ export interface components {
             account?: number;
             /** Format: int32 */
             strikes?: number;
+            sample?: boolean;
         };
         ReviewPage: {
             reports?: components["schemas"]["Review"][];

@@ -3,7 +3,6 @@ package lk.warnings.report;
 import lk.warnings.account.AccountDeleted;
 import lk.warnings.division.AreaFinder;
 import lk.warnings.limit.Limits;
-import lk.warnings.report.ReportBoard.ReportList;
 import lk.warnings.report.ReportRepository.Flagged;
 import lk.warnings.report.ReportRepository.MyVote;
 import lk.warnings.report.ReportRepository.Posted;
@@ -49,8 +48,8 @@ class ReportService {
         this.transaction = transaction;
     }
 
-    ReportList all() {
-        return board.at(Instant.now());
+    ReportBoard.Answer all() {
+        return board.answer(Instant.now());
     }
 
     List<Long> of(long user) {

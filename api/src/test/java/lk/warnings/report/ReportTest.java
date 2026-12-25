@@ -42,7 +42,7 @@ class ReportTest extends ReportSteps {
         Spot pin = fresh();
         long id = posted(post(p.browser(), "FLOOD", pin, north(pin, 1500)));
         JsonNode r = seen(id);
-        assertEquals(List.of("id", "type", "latitude", "longitude", "areas", "state", "confirmations", "postedAt", "lastConfirmedAt", "endsAt"),
+        assertEquals(List.of("id", "type", "latitude", "longitude", "areas", "state", "confirmations", "postedAt", "lastConfirmedAt", "endsAt", "sample"),
             List.copyOf(r.propertyNames()), "A new field here is seen by everyone");
         assertEquals("FLOOD", r.get("type").asString());
         assertEquals("NEW", r.get("state").asString());

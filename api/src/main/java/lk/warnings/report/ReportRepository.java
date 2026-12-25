@@ -37,7 +37,7 @@ class ReportRepository {
 
     /** Confirmed ones first, then the newest. The state is the first that fits. */
     private static final String ACTIVE = """
-        SELECT r.id, r.type_code, r.latitude, r.longitude, r.confirmations, r.posted_at, r.last_confirmed_at, r.ends_at,
+        SELECT r.id, r.type_code, r.latitude, r.longitude, r.confirmations, r.posted_at, r.last_confirmed_at, r.ends_at, r.sample,
           CASE WHEN r.cleared_at IS NOT NULL THEN 'CLEARED' WHEN r.disputed_at IS NOT NULL THEN 'DISPUTED'
             WHEN r.confirmed_at IS NOT NULL THEN 'CONFIRMED' ELSE 'NEW' END AS state,
           (SELECT LISTAGG(a.division_code, ',') WITHIN GROUP (ORDER BY a.division_code) FROM report_area a WHERE a.report_id = r.id) AS areas
@@ -61,7 +61,7 @@ class ReportRepository {
     }
 
     List<Report> active() {
-        return jdbc.sql(ACTIVE).query(ReportRepository::report).list();
+        return jdbc.sql(ACTIVE).withFetchSize(500).query(ReportRepository::report).list();
     }
 
     /** The active reports this person posted. */
@@ -69,9 +69,10 @@ class ReportRepository {
         return jdbc.sql("SELECT id FROM report WHERE user_id = ? AND ends_at > SYSTIMESTAMP ORDER BY id DESC").param(user).query(Long.class).list();
     }
 
+    /** The hint: start from this person's few votes. Oracle would rather go through all active reports first. */
     List<MyVote> votesOf(long user) {
         return jdbc.sql("""
-            SELECT v.report_id AS report, v.vote, v.counts FROM report_vote v JOIN report r ON r.id = v.report_id
+            SELECT /*+ LEADING(v) USE_NL(r) INDEX(r report_pk) */ v.report_id AS report, v.vote, v.counts FROM report_vote v JOIN report r ON r.id = v.report_id
             WHERE v.user_id = ? AND r.ends_at > SYSTIMESTAMP ORDER BY v.report_id DESC""").param(user)
             .query((row, n) -> new MyVote(row.getLong("report"), Report.Vote.valueOf(row.getString("vote")), row.getBoolean("counts"))).list();
     }
@@ -103,7 +104,7 @@ class ReportRepository {
 
     /** The active reports this person flagged. */
     List<Long> flagsOf(long user) {
-        return jdbc.sql("SELECT f.report_id FROM report_flag f JOIN report r ON r.id = f.report_id WHERE f.user_id = ? AND r.ends_at > SYSTIMESTAMP ORDER BY f.report_id DESC")
+        return jdbc.sql("SELECT /*+ LEADING(f) USE_NL(r) INDEX(r report_pk) */ f.report_id FROM report_flag f JOIN report r ON r.id = f.report_id WHERE f.user_id = ? AND r.ends_at > SYSTIMESTAMP ORDER BY f.report_id DESC")
             .param(user).query(Long.class).list();
     }
 
@@ -131,7 +132,8 @@ class ReportRepository {
     private static Report report(ResultSet row, int number) throws SQLException {
         return new Report(row.getLong("id"), Report.Type.valueOf(row.getString("type_code")), row.getDouble("latitude"), row.getDouble("longitude"),
             List.of(row.getString("areas").split(",")), Report.State.valueOf(row.getString("state")),
-            row.getInt("confirmations"), time(row, "posted_at"), time(row, "last_confirmed_at"), time(row, "ends_at"));
+            row.getInt("confirmations"), time(row, "posted_at"), time(row, "last_confirmed_at"), time(row, "ends_at"),
+            row.getBoolean("sample"));
     }
 
     static Instant time(ResultSet row, String column) throws SQLException {

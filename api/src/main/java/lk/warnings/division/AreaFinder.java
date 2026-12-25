@@ -32,7 +32,7 @@ public class AreaFinder {
     private final GeometryFactory factory = new GeometryFactory();
     private final Map<String, PreparedGeometry> shapes = new TreeMap<>();
 
-    AreaFinder() throws IOException {
+    public AreaFinder() throws IOException {
         try (InputStream file = AreaFinder.class.getResourceAsStream("/divisions.bin.gz");
              DataInputStream in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(file)))) {
             int divisions = in.readInt();
@@ -57,6 +57,12 @@ public class AreaFinder {
             .map(s -> Map.entry(s.getKey(), s.getValue().getGeometry().distance(spot)))
             .filter(s -> s.getValue() <= NEAR).min(Comparator.comparingDouble(Map.Entry::getValue))
             .map(s -> List.of(s.getKey())).orElse(List.of());
+    }
+
+    /** On land, not only near it. */
+    public boolean covers(double latitude, double longitude) {
+        Point spot = factory.createPoint(new Coordinate(longitude, latitude));
+        return shapes.values().stream().anyMatch(s -> s.covers(spot));
     }
 
     Map<String, PreparedGeometry> shapes() {
