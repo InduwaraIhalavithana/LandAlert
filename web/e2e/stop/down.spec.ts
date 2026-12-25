@@ -89,6 +89,9 @@ test('with the database stopped the page says so and keeps the text, and it reco
     await expect(page.getByText('The server is not answering')).toBeVisible({ timeout: 12_000 });
     await expect(page.getByLabel('Name of the place')).toHaveValue('Old home');
     expect((await page.request.get(HEALTH)).status()).toBe(503);
+    // Voting is off, and says so without a long wait.
+    const vote = { vote: 'CLEARED', myLatitude: spot.latitude, myLongitude: spot.longitude };
+    expect((await someone.send('PUT', `/me/votes/${id}`, vote)).status()).toBe(503);
     // The areas and the warnings are kept in memory, for a guest and for someone who is signed in.
     // After a while the answer says that it is old.
     for (const who of [request, page.request]) {

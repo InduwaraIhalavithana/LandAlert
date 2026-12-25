@@ -28,6 +28,8 @@ export const REASONS: Record<string, Problem> = {
   SAME_NEARBY: { text: 'sameNearby' },
   NO_REPORT: { text: 'noReport' },
   REPORT_STAYS: { text: 'reportStays' },
+  OWN_REPORT: { text: 'ownReport' },
+  REPORT_CLEARED: { text: 'reportCleared' },
 };
 
 export function reasonOf(error: unknown): string | undefined {

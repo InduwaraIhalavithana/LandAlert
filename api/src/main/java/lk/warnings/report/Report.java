@@ -9,5 +9,7 @@ record Report(long id, Type type, double latitude, double longitude, List<String
     /** The same codes as the table report_type, which holds the numbers of each. */
     enum Type { FLOOD, LANDSLIDE, ROAD, ACCIDENT, TREE, BUILDING, POWER }
 
-    enum State { NEW, CONFIRMED }
+    enum State { NEW, CONFIRMED, DISPUTED, CLEARED }
+
+    enum Vote { SEEN, NOT_TRUE, CLEARED }
 }

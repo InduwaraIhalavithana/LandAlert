@@ -11,7 +11,7 @@ In danger, call 117.**
 
 **State:** phases 1 (foundations) and 2 (accounts, places and admin) are built. The site opens in three languages with
 light and dark themes and shows the 340 Divisional Secretariat divisions from its database. A person can make an account, save up to
-five places, set a new password and delete everything again. Phase 3 (warnings) is being built: the server can take and show them, but there are
+five places, set a new password and delete everything again. Phase 3 (warnings) is being built: the server can take them, count votes and show them, but there are
 no pages for it yet. So **nobody can post on the site yet**, and no alerts are sent.
 
 ## Run it (Windows)
