@@ -16,7 +16,7 @@
           @for (entry of entries(); track entry.id) {
             <li class="card">
               <app-icon [name]="actions[entry.action].icon" />
-              <strong>{{ t()[actions[entry.action].text] }}</strong>
+              <strong>{{ t()[actions[entry.action].text] }} {{ entry.about }}</strong>
               <span>{{ entry.who }}</span>
               <time [attr.datetime]="entry.doneAt">{{ time(entry.doneAt) }}</time>
             </li>

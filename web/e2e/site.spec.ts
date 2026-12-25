@@ -234,7 +234,14 @@ for (const path of ['/', '/areas']) {
 // ---- the admin page ----
 
 const ADMIN = 'admin@landalert.example';
-const ACTIONS = ['SIGNED_IN', 'SIGNED_OUT', 'PASSWORD_SET', 'ACCOUNT_MADE'];
+const ACTIONS = [
+  'SIGNED_IN',
+  'SIGNED_OUT',
+  'PASSWORD_SET',
+  'HIDDEN_FAKE',
+  'HIDDEN_MISTAKE',
+  'UNBLOCKED',
+];
 
 /** Fake answers in the shape of the real ones: 120 lines, newest first, 50 to a page. */
 async function fakeAdmin(page: Page, email: string | undefined = ADMIN) {
@@ -257,7 +264,8 @@ async function fakeAdmin(page: Page, email: string | undefined = ADMIN) {
         entries: ids.map((id) => ({
           id,
           who: ADMIN,
-          action: id === 1 ? 'ACCOUNT_MADE' : ACTIONS[id % 4],
+          action: id === 1 ? 'ACCOUNT_MADE' : ACTIONS[id % 6],
+          about: id > 1 && id % 6 > 2 ? id : null,
           doneAt: new Date(Date.UTC(2026, 11, 24, 20, 0) - (120 - id) * 3_600_000).toISOString(),
         })),
         more: before - 1 > 50,
@@ -301,6 +309,7 @@ test('the admin log shows who, what and when, in Sri Lanka time, page by page', 
   const first = page.locator('.adm-log li').first();
   await expect(first).toContainText('Signed in');
   await expect(first).toContainText(ADMIN);
+  await expect(page.locator('.adm-log li').nth(1)).toContainText('Unblocked: account 119');
   // 20:00 in London is 01:30 the next day in Colombo.
   await expect(first.locator('time')).toHaveText(/Dec 25, 2026, 1:30\sAM/);
   const older = page.getByRole('button', { name: 'Show older ones' });

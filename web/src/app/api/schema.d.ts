@@ -52,6 +52,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/flags/{report}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["flag"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports/{id}/hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["hide"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/session": {
         parameters: {
             query?: never;
@@ -196,6 +228,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/strikes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myStrikes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myFlags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/divisions": {
         parameters: {
             query?: never;
@@ -204,6 +268,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["all"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reviews"];
         put?: never;
         post?: never;
         delete?: never;
@@ -228,6 +308,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/blocked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["blocked"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/reports/{id}": {
         parameters: {
             query?: never;
@@ -239,6 +335,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["deleteReport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/blocked/{account}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["unblock"];
         options?: never;
         head?: never;
         patch?: never;
@@ -282,6 +394,10 @@ export interface components {
             longitude?: number;
             reach?: string;
             areas?: string[];
+        };
+        Hiding: {
+            /** @enum {string} */
+            reason: "FAKE" | "MISTAKE";
         };
         SignIn: {
             email: string;
@@ -352,6 +468,18 @@ export interface components {
             live?: boolean;
             reports?: components["schemas"]["Report"][];
         };
+        Standing: {
+            blocked?: boolean;
+            strikes?: components["schemas"]["Strike"][];
+        };
+        Strike: {
+            /** @enum {string} */
+            type?: "FLOOD" | "LANDSLIDE" | "ROAD" | "ACCIDENT" | "TREE" | "BUILDING" | "POWER";
+            /** Format: date-time */
+            postedAt?: string;
+            /** Format: date-time */
+            givenAt?: string;
+        };
         Division: {
             code?: string;
             districtCode?: string;
@@ -359,18 +487,65 @@ export interface components {
             nameSi?: string;
             nameTa?: string;
         };
+        Review: {
+            /** Format: int64 */
+            id?: number;
+            /** @enum {string} */
+            type?: "FLOOD" | "LANDSLIDE" | "ROAD" | "ACCIDENT" | "TREE" | "BUILDING" | "POWER";
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+            areas?: string[];
+            /** Format: int32 */
+            confirmations?: number;
+            /** Format: int32 */
+            notTrue?: number;
+            /** Format: int32 */
+            flags?: number;
+            /** Format: date-time */
+            postedAt?: string;
+            /** Format: date-time */
+            endsAt?: string;
+            /** Format: date-time */
+            flaggedAt?: string;
+            /** Format: date-time */
+            disputedAt?: string;
+            /** Format: date-time */
+            hiddenAt?: string;
+            /** @enum {string} */
+            hiddenReason?: "FAKE" | "MISTAKE";
+            /** Format: int64 */
+            account?: number;
+            /** Format: int32 */
+            strikes?: number;
+        };
+        ReviewPage: {
+            reports?: components["schemas"]["Review"][];
+            more?: boolean;
+        };
         LogEntry: {
             /** Format: int64 */
             id?: number;
             who?: string;
             /** @enum {string} */
-            action?: "ACCOUNT_MADE" | "PASSWORD_SET" | "SIGNED_IN" | "SIGNED_OUT";
+            action?: "ACCOUNT_MADE" | "PASSWORD_SET" | "SIGNED_IN" | "SIGNED_OUT" | "HIDDEN_FAKE" | "HIDDEN_MISTAKE" | "UNBLOCKED";
+            /** Format: int64 */
+            about?: number;
             /** Format: date-time */
             doneAt?: string;
         };
         LogPage: {
             entries?: components["schemas"]["LogEntry"][];
             more?: boolean;
+        };
+        Blocked: {
+            /** Format: int64 */
+            account?: number;
+            /** Format: int32 */
+            strikes?: number;
+            /** Format: date-time */
+            since?: string;
         };
     };
     responses: never;
@@ -465,6 +640,50 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    flag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    hide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Hiding"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {
@@ -755,6 +974,46 @@ export interface operations {
             };
         };
     };
+    myStrikes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Standing"];
+                };
+            };
+        };
+    };
+    myFlags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number[];
+                };
+            };
+        };
+    };
     all: {
         parameters: {
             query?: never;
@@ -771,6 +1030,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Division"][];
+                };
+            };
+        };
+    };
+    reviews: {
+        parameters: {
+            query?: {
+                hidden?: boolean;
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewPage"];
                 };
             };
         };
@@ -797,12 +1079,52 @@ export interface operations {
             };
         };
     };
+    blocked: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Blocked"][];
+                };
+            };
+        };
+    };
     deleteReport: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unblock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: number;
             };
             cookie?: never;
         };

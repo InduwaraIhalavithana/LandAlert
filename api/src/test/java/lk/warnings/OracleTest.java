@@ -44,11 +44,16 @@ public abstract class OracleTest {
 
     /** The owner of the tables, for what the API's own account cannot do, such as moving a time into the past. */
     protected static JdbcClient owner() {
-        return JdbcClient.create(new DriverManagerDataSource(ORACLE.getJdbcUrl(), "warnings", OWNER_PASSWORD));
+        return JdbcClient.create(ownerDatabase());
+    }
+
+    protected static DriverManagerDataSource ownerDatabase() {
+        return new DriverManagerDataSource(ORACLE.getJdbcUrl(), "warnings", OWNER_PASSWORD);
     }
 
     @DynamicPropertySource
     static void settings(DynamicPropertyRegistry r) {
+        r.add("app.admin-news-every", () -> "PT10H");   // the tests send these mails themselves
         r.add("DB_URL", ORACLE::getJdbcUrl);
         r.add("APP_USER_PASSWORD", () -> OWNER_PASSWORD);
         r.add("API_DB_PASSWORD", () -> API_PASSWORD);

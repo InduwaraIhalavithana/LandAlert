@@ -59,6 +59,7 @@ spring:
 app:
   admin-email: ${ADMIN_EMAIL} # nobody can sign up with it, reset its password or delete it
   admin-password: ${ADMIN_PASSWORD} # the account gets it at each start, see AdminAccount
+  admin-news-every: PT1M # how often to look for flagged and disputed warnings to mail the admin about; a mail goes every 10 minutes at most
   mail-from: LandAlert <no-reply@landalert.example>
 management:
   health:

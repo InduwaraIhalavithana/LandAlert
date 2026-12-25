@@ -23,13 +23,15 @@ import java.util.stream.Collectors;
 /** Reads the reports. Every change is made by the database package report_rules (R__report_rules.sql). */
 @Repository
 class ReportRepository {
-    /** One of the three: the new report, the ones it could be, or neither when the account is gone. */
-    record Posted(Long id, List<Long> near) {}
+    /** The new report, or the ones it could be, or blocked, or none of these when the account is gone. */
+    record Posted(Long id, List<Long> near, boolean blocked) {}
 
     enum Withdrawn { DELETED, CONFIRMED, NONE }
 
     /** SAVED: kept, but it does not count, because the account was new. GONE: the account, not the report. */
-    enum Voted { COUNTED, SAVED, OWN, CLEARED, NONE, GONE }
+    enum Voted { COUNTED, SAVED, OWN, CLEARED, BLOCKED, NONE, GONE }
+
+    enum Flagged { FLAGGED, OWN, NONE, GONE }
 
     record MyVote(long report, Report.Vote vote, boolean counts) {}
 
@@ -43,15 +45,17 @@ class ReportRepository {
         ORDER BY CASE state WHEN 'CONFIRMED' THEN 0 ELSE 1 END, r.posted_at DESC, r.id DESC""";
 
     private final JdbcClient jdbc;
-    private final SimpleJdbcCall post, vote, withdraw, forget, removeOld;
+    private final SimpleJdbcCall post, vote, withdraw, flag, forget, removeOld;
 
     ReportRepository(JdbcClient jdbc, DataSource database) {
         this.jdbc = jdbc;
         post = rule(database, "post", in("p_user", Types.NUMERIC), in("p_type", Types.VARCHAR), in("p_latitude", Types.NUMERIC),
             in("p_longitude", Types.NUMERIC), in("p_areas", Types.VARCHAR), in("p_different", Types.VARCHAR),
-            new SqlOutParameter("p_id", Types.NUMERIC), new SqlOutParameter("p_near", Types.VARCHAR));
+            new SqlOutParameter("p_id", Types.NUMERIC), new SqlOutParameter("p_near", Types.VARCHAR),
+            new SqlOutParameter("p_blocked", Types.NUMERIC));
         vote = rule(database, "vote", in("p_user", Types.NUMERIC), in("p_id", Types.NUMERIC), in("p_vote", Types.VARCHAR), new SqlOutParameter("p_result", Types.VARCHAR));
         withdraw = rule(database, "withdraw", in("p_user", Types.NUMERIC), in("p_id", Types.NUMERIC), new SqlOutParameter("p_result", Types.VARCHAR));
+        flag = rule(database, "flag", in("p_user", Types.NUMERIC), in("p_id", Types.NUMERIC), new SqlOutParameter("p_result", Types.VARCHAR));
         forget = rule(database, "forget", in("p_user", Types.NUMERIC));
         removeOld = rule(database, "remove_old");
     }
@@ -88,7 +92,19 @@ class ReportRepository {
             different.stream().map(String::valueOf).collect(Collectors.joining(",")));
         String near = (String) out.get("p_near");
         return new Posted(out.get("p_id") instanceof Number id ? id.longValue() : null,
-            near == null ? List.of() : Arrays.stream(near.split(",")).map(Long::valueOf).toList());
+            near == null ? List.of() : Arrays.stream(near.split(",")).map(Long::valueOf).toList(),
+            out.get("p_blocked") instanceof Number blocked && blocked.intValue() == 1);
+    }
+
+    Flagged flag(long user, long id) {
+        String result = (String) flag.execute(user, id).get("p_result");
+        return result == null ? Flagged.GONE : Flagged.valueOf(result);
+    }
+
+    /** The active reports this person flagged. */
+    List<Long> flagsOf(long user) {
+        return jdbc.sql("SELECT f.report_id FROM report_flag f JOIN report r ON r.id = f.report_id WHERE f.user_id = ? AND r.ends_at > SYSTIMESTAMP ORDER BY f.report_id DESC")
+            .param(user).query(Long.class).list();
     }
 
     Withdrawn withdraw(long user, long id) {
@@ -103,12 +119,12 @@ class ReportRepository {
         removeOld.execute();
     }
 
-    private static SimpleJdbcCall rule(DataSource database, String name, SqlParameter... parameters) {
+    static SimpleJdbcCall rule(DataSource database, String name, SqlParameter... parameters) {
         return new SimpleJdbcCall(database).withCatalogName("report_rules").withProcedureName(name)
             .withoutProcedureColumnMetaDataAccess().declareParameters(parameters);
     }
 
-    private static SqlParameter in(String name, int type) {
+    static SqlParameter in(String name, int type) {
         return new SqlParameter(name, type);
     }
 
@@ -118,7 +134,7 @@ class ReportRepository {
             row.getInt("confirmations"), time(row, "posted_at"), time(row, "last_confirmed_at"), time(row, "ends_at"));
     }
 
-    private static Instant time(ResultSet row, String column) throws SQLException {
+    static Instant time(ResultSet row, String column) throws SQLException {
         OffsetDateTime time = row.getObject(column, OffsetDateTime.class);
         return time == null ? null : time.toInstant();
     }

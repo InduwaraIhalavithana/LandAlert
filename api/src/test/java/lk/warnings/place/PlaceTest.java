@@ -167,7 +167,7 @@ class PlaceTest extends OracleTest {
         for (var mapping : requestMappingHandlerMapping.getHandlerMethods().entrySet())
             for (String path : mapping.getKey().getPatternValues()) for (var method : mapping.getKey().getMethodsCondition().getMethods()) {
                 if (!path.startsWith("/api/v1/me/") || !path.contains("{")) continue;
-                if (path.equals("/api/v1/me/votes/{report}")) continue;   // the one thing people do to something of another person; see VoteTest
+                if (List.of("/api/v1/me/votes/{report}", "/api/v1/me/flags/{report}").contains(path)) continue;   // meant for what other people posted; see VoteTest and ReviewTest
                 List<String> answers = new ArrayList<>();
                 for (long asked : List.of(id, none)) {
                     var answer = other.send(request(HttpMethod.valueOf(method.name()), path.replaceAll("\\{[^}]+}", String.valueOf(asked))),

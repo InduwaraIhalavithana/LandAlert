@@ -8,6 +8,7 @@ import lk.warnings.account.SignedIn;
 import lk.warnings.report.ReportBoard.ReportList;
 import lk.warnings.report.ReportRepository.MyVote;
 import lk.warnings.report.ReportService.Spot;
+import lk.warnings.report.Strikes.Standing;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -40,9 +41,11 @@ class ReportController {
     record NewVote(@NotNull Report.Vote vote, @NotNull Double myLatitude, @NotNull Double myLongitude) {}
 
     private final ReportService reports;
+    private final Strikes strikes;
 
-    ReportController(ReportService reports) {
+    ReportController(ReportService reports, Strikes strikes) {
         this.reports = reports;
+        this.strikes = strikes;
     }
 
     /** All active ones at once: the map of the whole country needs them all. */
@@ -73,6 +76,24 @@ class ReportController {
     @PutMapping("/me/votes/{report}")
     MyVote vote(@PathVariable long report, @Valid @RequestBody NewVote body, HttpServletRequest request) {
         return reports.vote(SignedIn.userId(request), report, body.vote(), new Spot(body.myLatitude(), body.myLongitude()));
+    }
+
+    @GetMapping("/me/flags")
+    List<Long> myFlags(HttpServletRequest request) {
+        return reports.flagsOf(SignedIn.userId(request));
+    }
+
+    /** Asks the admin to look at a bad post. Sending it again changes nothing. */
+    @PutMapping("/me/flags/{report}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void flag(@PathVariable long report, HttpServletRequest request) {
+        reports.flag(SignedIn.userId(request), report);
+    }
+
+    /** Why I am blocked, or how close I am. */
+    @GetMapping("/me/strikes")
+    Standing myStrikes(HttpServletRequest request) {
+        return strikes.of(SignedIn.userId(request));
     }
 
     @DeleteMapping("/me/reports/{id}")

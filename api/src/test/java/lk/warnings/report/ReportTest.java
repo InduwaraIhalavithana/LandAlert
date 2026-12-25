@@ -327,13 +327,16 @@ class ReportTest extends ReportSteps {
         for (String sql : List.of("UPDATE report SET confirmations = 9", "DELETE FROM report", "INSERT INTO report (type_code, latitude, longitude, ends_at) "
             + "VALUES ('FLOOD', 7, 80, SYSTIMESTAMP + 1)", "UPDATE report_area SET division_code = 'LK-1103'", "DELETE FROM report_area",
             "UPDATE report_type SET hours = 99",
-            "INSERT INTO report_vote (report_id, vote, counts) VALUES (1, 'SEEN', 1)", "UPDATE report_vote SET counts = 1", "DELETE FROM report_vote", "DROP TABLE report", "DROP PACKAGE report_rules")) {
+            "INSERT INTO report_vote (report_id, vote, counts) VALUES (1, 'SEEN', 1)", "UPDATE report_vote SET counts = 1", "DELETE FROM report_vote",
+            "UPDATE report SET hidden_at = NULL", "INSERT INTO report_flag (report_id, user_id) VALUES (1, 1)", "DELETE FROM report_flag",
+            "INSERT INTO strike (user_id, type_code, posted_at) VALUES (1, 'FLOOD', SYSTIMESTAMP)", "UPDATE strike SET user_id = 1", "DELETE FROM strike", "DROP TABLE report", "DROP PACKAGE report_rules")) {
             var e = assertThrows(DataAccessException.class, () -> jdbc.sql(sql).update(), sql);
             String why = String.valueOf(e.getMostSpecificCause().getMessage());
             assertTrue(why.contains("ORA-01031") || why.contains("ORA-41900") || why.contains("ORA-00942") || why.contains("ORA-04043"), sql + ": " + why);
         }
         assertEquals(before, String.valueOf(jdbc.sql("SELECT * FROM report WHERE id = ?").param(id).query().singleRow()));
         for (String sql : List.of("UPDATE report SET ends_at = posted_at", "UPDATE report SET confirmations = -1", "UPDATE report SET type_code = 'OTHER'",
+            "UPDATE report SET hidden_at = SYSTIMESTAMP", "UPDATE report SET hidden_reason = 'FAKE'", "UPDATE report SET hidden_at = SYSTIMESTAMP, hidden_reason = 'OTHER'",
             "INSERT INTO report_area (report_id, division_code) VALUES (-1, 'LK-1103')"))
             assertThrows(DataAccessException.class, () -> owner().sql(sql).update(), sql);
     }
