@@ -5,7 +5,7 @@ CREATE OR REPLACE PACKAGE report_rules AS
   /* Metres between two spots. Right to about 1 m within a few kilometres. */
   FUNCTION metres(p_lat1 NUMBER, p_lng1 NUMBER, p_lat2 NUMBER, p_lng2 NUMBER) RETURN NUMBER DETERMINISTIC;
 
-  /* Makes a report. When the same type is already marked close by, it makes none and p_near lists those reports,
+  /* Makes a report, marked as a sample when the person is one. When the same type is already marked close by, it makes none and p_near lists those reports,
      leaving out the ones the person already said are something else (p_different). p_blocked is 1 when the person may not post.
      No answer at all: the account is gone. */
   PROCEDURE post(p_user NUMBER, p_type VARCHAR2, p_latitude NUMBER, p_longitude NUMBER, p_areas VARCHAR2, p_different VARCHAR2,
@@ -41,7 +41,8 @@ CREATE OR REPLACE PACKAGE report_rules AS
      the person's votes on others, both without the person. */
   PROCEDURE forget(p_user NUMBER);
 
-  /* Deletes reports that ended more than a day ago, flagged or disputed ones after 7 days and hidden ones after 30. Strikes stay. */
+  /* Deletes reports that ended more than a day ago, flagged or disputed ones after 7 days and hidden ones after 30. Strikes stay.
+     At most 5,000 each time: the API gives up after 8 seconds, and after a long pause there can be very many. */
   PROCEDURE remove_old;
 END report_rules;
 /
@@ -102,8 +103,8 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
           ORDER BY away, r.id FETCH FIRST 20 ROWS ONLY);
     IF p_near IS NOT NULL THEN RETURN; END IF;
 
-    INSERT INTO report (type_code, user_id, latitude, longitude, ends_at)
-    VALUES (p_type, p_user, p_latitude, p_longitude, SYSTIMESTAMP + NUMTODSINTERVAL(v_hours, 'HOUR'))
+    INSERT INTO report (type_code, user_id, latitude, longitude, ends_at, sample)
+    VALUES (p_type, p_user, p_latitude, p_longitude, SYSTIMESTAMP + NUMTODSINTERVAL(v_hours, 'HOUR'), (SELECT sample FROM app_user WHERE id = p_user))
     RETURNING id INTO p_id;
     FOR i IN 1 .. REGEXP_COUNT(p_areas, '[^,]+') LOOP
       INSERT INTO report_area (report_id, division_code) VALUES (p_id, REGEXP_SUBSTR(p_areas, '[^,]+', 1, i));
@@ -273,9 +274,9 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
 
   PROCEDURE remove_old IS
   BEGIN
-    DELETE FROM report WHERE hidden_at < SYSTIMESTAMP - INTERVAL '30' DAY
+    DELETE FROM report WHERE ROWNUM <= 5000 AND (hidden_at < SYSTIMESTAMP - INTERVAL '30' DAY
       OR hidden_at IS NULL AND ends_at < SYSTIMESTAMP - INTERVAL '1' DAY
-        AND (flagged_at IS NULL AND disputed_at IS NULL OR ends_at < SYSTIMESTAMP - INTERVAL '7' DAY);
+        AND (flagged_at IS NULL AND disputed_at IS NULL OR ends_at < SYSTIMESTAMP - INTERVAL '7' DAY));
   END remove_old;
 END report_rules;
 /

@@ -28,6 +28,9 @@ Tested with `gvenzl/oracle-free:23.26.4-slim-faststart`.
 - Ready in 22 seconds the first time. Uses about 1.8 GB of a 2 GB limit. Sinhala and Tamil text came back correctly, and the data
   survived a stop and start. This was one light test, not a load test.
 - Docker on the test computer has 3.8 GB in total: two Oracles do not fit, so stop the site before the API tests.
+- `DBMS_RANDOM` in an inner query is drawn again for every use of the column, unless `ROWNUM` keeps that query a step of its own.
+- `FETCH FIRST` alone does not make Oracle use an index. Pick the page's ids from the index first, then join the table to them.
+- The plan that counts is the one Oracle used (`v$sql_plan`, as `system`), also for queries inside a package. `FullTablesTest` reads it with 30,000 warnings.
 - The image takes 6.5 GB of disk. It has no RMAN (Oracle's backup tool), so plan backups with Data Pump and test a restore.
 
 ## Tools

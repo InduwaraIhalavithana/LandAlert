@@ -17,6 +17,11 @@
   unblocks the person, who can see why. Each of these is in the admin log. The page for it comes later.
 - A flagged or disputed post that its poster deletes leaves the map, and the admin can still give the strike. Such posts are kept for 7 days, hidden ones for 30.
 - When an account is deleted, its confirmed posts stay without the person and the others are deleted.
+- Sample data for a demo, with `load-sample-data.bat`: 300 made-up people, their places, and 565 warnings of every type and state, always with fresh times. Each is
+  marked as a sample. It is refused on a database with real accounts, and can be removed again.
+- With 30,000 warnings in the database: the public list is written and zipped once for all visitors instead of for each, and the admin's lists, the check for
+  the admin's mail, and a person's own votes and flags no longer read a whole table or all active warnings.
+  Old warnings are deleted at most 5,000 at a time, so a long pause cannot make that fail.
 - Everyone can read the warnings, and nobody sees who posted. They are kept in memory, so reading goes on when the database is down, for signed-in people too.
   The answer says how old the list is.
 

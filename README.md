@@ -29,8 +29,14 @@ There is no reset by mail. To use another address, add `ADMIN_EMAIL=` with it to
 Every mail the site sends, such as the code for a new account, stays on this computer, in the test inbox at <http://localhost:8303>. None reaches
 a real address. The street map needs the internet, the rest does not.
 
-On Linux or macOS: copy `.env.example` to `.env`, fill in the four values (letters and digits, starting with a letter),
-then `docker compose up -d --build --wait`.
+**Sample data:** double-click `load-sample-data.bat` while the site runs. It loads 300 made-up people and 565 warnings from all 25 districts, about 300 of them
+active, with times counted back from now. They end after 3 to 6 hours like real ones, so load again shortly before a demo. Loading replaces the older samples and
+is refused when the database has any account besides the admin and the samples. The same file removes them. Each is marked as a sample in the server's answers.
+Sign in with the `SAMPLE_PASSWORD` in your `.env` as `nimal@example.com` (three places, one own warning, and one nearby that needs one more confirmation),
+`newcomer@example.com` (votes do not count yet) or `blocked@example.com` (three strikes).
+
+On Linux or macOS: copy `.env.example` to `.env`, fill in the five values (letters and digits, starting with a letter),
+then `docker compose up -d --build --wait`. For the samples: `docker compose run --rm --build sample-data load` (or `remove`).
 
 ## How it fits together
 
@@ -66,6 +72,9 @@ Rules worth knowing:
   (`R__report_rules.sql`, which Flyway runs again when it changes), because that is where two people acting at the same moment meet.
 - **Reading is for everyone and never waits for the database.** `ReportBoard` keeps the active reports in memory and reads them again every 5 seconds. When it cannot,
   the answer has `live: false` and the time of the last reading. `PublicReading` hides the session cookie on these addresses, so signed-in people are treated the same.
+- **The public list is written and zipped once** for each reading and sent to everyone as it is. Doing it for each visitor was the first thing to become slow.
+- **Sample data** is a program of its own in the API's image (`SampleData`), which signs in as the owner of the tables. The site has no address for it. It plays
+  made-up posts and votes through `report_rules` and then moves their times back. What a sample person posts by hand is marked as a sample too.
 - **Three ways to set a place:** a pin on the street map, where the visitor is now, or an area from the list. For the list, `web/public/spots.json` holds one
   spot in each area. After the shapes change, write it again in `api/` with `./mvnw test -Dtest=SpotsTest -Dspots.write=true`.
 - **The street map** ([Leaflet](https://leafletjs.com) with pictures from OpenStreetMap) loads only when it is chosen, because OpenStreetMap then sees the
