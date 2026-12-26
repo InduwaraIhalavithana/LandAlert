@@ -1690,7 +1690,8 @@ app-root:has(app-post) .kept-bar {
 }
 @media (min-width: 60rem) {
   .posting {
-    grid-template: auto 1fr / minmax(0, 1fr) minmax(18rem, 26rem);
+    /* Narrow beside the form at first: the names of the types are long words in Sinhala and Tamil. */
+    grid-template: auto 1fr / minmax(0, 1fr) clamp(18rem, 30vw, 26rem);
   }
   .posting > .safety {
     grid-row: 1 / span 2;

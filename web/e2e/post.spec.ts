@@ -133,7 +133,8 @@ for (const language of LANGUAGES)
     const checker = (page: Page) => async (what: string) => {
       const result = await new AxeBuilder({ page }).withTags(WCAG).analyze();
       expect(result.violations.map((v) => `${what} ${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
-      for (const width of theme === 'light' ? WIDTHS : [390]) {
+      // 960 is where the panel comes beside the form, so the form is at its narrowest.
+      for (const width of theme === 'light' ? [...WIDTHS, 960] : [390]) {
         await page.setViewportSize({ width, height: 900 });
         const over = (await wide(page)).filter(
           (e) => !/^wide: (path|g|circle|rect|text)\./.test(e),
