@@ -116,4 +116,23 @@ describe('the list of warnings', () => {
     vi.advanceTimersByTime(120_000);
     server.expectNone('/api/v1/reports');
   });
+
+  it('after a change waits for a reading that began later, and also ends when that one fails', async () => {
+    const { reports, answer, fail, ids } = open();
+    let done = 0;
+    // The first reading is still on its way, and may not know of the change yet.
+    void reports.refresh().then(() => done++);
+    void reports.refresh().then(() => done++);
+    answer([]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toBe(0);
+    answer([ending(5, NOON + HOUR)]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toBe(2);
+    expect(ids()).toEqual([5]);
+    void reports.refresh().then(() => done++);
+    fail();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toBe(3);
+  });
 });

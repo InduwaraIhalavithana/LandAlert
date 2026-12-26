@@ -25,7 +25,7 @@
                 "input": "public"
               }
             ],
-            "loader": { ".webp": "file" },
+            "loader": { ".webp": "file", ".svg": "file" },
             "styles": [
               "src/styles/fonts.css",
               "src/styles/tokens.css",
@@ -42,7 +42,7 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "350kB",
+                  "maximumWarning": "370kB",
                   "maximumError": "380kB"
                 }
               ],

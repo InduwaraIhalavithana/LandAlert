@@ -12,7 +12,7 @@ In danger, call 117.**
 **State:** phases 1 (foundations) and 2 (accounts, places and admin) are built. The site opens in three languages with
 light and dark themes and shows the 340 Divisional Secretariat divisions from its database. A person can make an account, save up to
 five places, set a new password and delete everything again. Phase 3 (warnings) is being built: everyone can see them on a map, as a
-list and for each saved place, but the pages for posting and voting come next. So **nobody can post on the site yet**, the only warnings are samples, and no alerts are sent.
+list and for each saved place, and people with an account can post what is within 2 km of them and vote on it. The admin's page for bad warnings comes next. **No alerts are sent yet.**
 
 ## Run it (Windows)
 

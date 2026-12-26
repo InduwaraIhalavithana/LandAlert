@@ -10,6 +10,9 @@ const HEALTH = 'http://127.0.0.1:8301/actuator/health';
 const docker = (...what: string[]) =>
   execFileSync('docker', ['compose', ...what], { cwd: '..', stdio: 'pipe' });
 
+/** In the dry zone, away from every town of the sample data, and somewhere else each time. */
+const lonely = () => ({ latitude: 8.2 + Math.random() / 5, longitude: 80.9 });
+
 const reports = async (who: APIRequestContext) => {
   const answer = await who.get('/api/v1/reports');
   expect(answer.status()).toBe(200);
@@ -71,13 +74,14 @@ test('with the database stopped the page says so and keeps the text, and it reco
     longitude: 79.8428,
     reach: '3',
   });
-  const spot = { latitude: 6.9344, longitude: 79.8428 };
+  const spot = lonely();
   const posted = await someone.send('POST', '/me/reports', {
     type: 'FLOOD',
     ...spot,
     myLatitude: spot.latitude,
     myLongitude: spot.longitude,
   });
+  expect(posted.status()).toBe(201);
   const { id } = (await posted.json()) as { id: number };
   await page.goto('/places');
   await page.getByRole('button', { name: 'Change: Home' }).click();
@@ -109,7 +113,11 @@ test('with the database stopped the page says so and keeps the text, and it reco
     const visitor = await guest.newPage();
     await visitor.goto('/warnings');
     await expect(visitor.getByText(old)).toBeVisible();
-    await expect(visitor.locator(`.warning a[href="/warnings/${id}"]`)).toBeVisible();
+    await expect(visitor.locator('.warning').first()).toBeVisible();
+    // Its own page, because sample data can push it out of the first cards of the list.
+    await visitor.goto(`/warnings/${id}`);
+    await expect(visitor.getByText(old)).toBeVisible();
+    await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('Flood');
     await guest.close();
   } finally {
     docker('start', 'oracle');
@@ -120,6 +128,50 @@ test('with the database stopped the page says so and keeps the text, and it reco
   // Still signed in, with the text still there: pressing the button again is enough.
   await save.click();
   await expect(page.getByRole('heading', { name: 'Old home' })).toBeVisible();
+});
+
+test('a post while the database is stopped is kept, also after a reload, and is on the map once', async ({
+  page,
+  context,
+  request,
+  person,
+}) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation(lonely());
+  const poster = await person(context, 'poster');
+  const mine = async () =>
+    (await (await poster.send('GET', '/me/reports')).json()) as { id: number }[];
+  await page.goto('/warnings/new');
+  await page.getByRole('radio', { name: 'Flood' }).check({ force: true });
+  await page.getByRole('button', { name: 'Find where I am' }).click();
+  await expect(page.locator('#found')).toBeFocused();
+  const send = page.getByRole('button', { name: 'Yes, send it now' });
+  const lost = page.getByText('It did not reach the server');
+  const stored = () => page.evaluate(() => localStorage.getItem('not-sent'));
+  docker('stop', '-t', '60', 'oracle');
+  try {
+    await page.getByRole('button', { name: 'Post the warning' }).click();
+    await expect(page.getByRole('button', { name: 'Please wait' })).toBeVisible();
+    await expect(lost).toBeVisible({ timeout: 25_000 });
+    // Nobody can say who is signed in now. That must not throw it away.
+    const session = page.waitForResponse('**/api/v1/session', { timeout: 30_000 });
+    await page.reload();
+    expect((await session).status()).toBeGreaterThanOrEqual(500);
+    await expect(page.locator('#kept')).toContainText('Not sent: Flood');
+    expect(await stored()).not.toBeNull();
+  } finally {
+    docker('start', 'oracle');
+    await expect
+      .poll(async () => (await request.get(HEALTH)).status(), { timeout: 150_000 })
+      .toBe(200);
+  }
+  expect(await mine()).toEqual([]);
+  await page.reload();
+  await send.click();
+  await page.waitForURL(/warnings\/\d+$/);
+  await expect(page.locator('#said')).toContainText('Your warning is on the map');
+  expect(await mine()).toHaveLength(1);
+  expect(await stored()).toBeNull();
 });
 
 test('with the database stuck a reading gives up, and the warnings are live again by themselves', async ({

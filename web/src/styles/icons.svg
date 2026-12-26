@@ -33,4 +33,6 @@
   <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="check" viewBox="0 0 24 24"><path d="m5 13 4.500 4.500L19 7"/></symbol>
   <symbol id="bin" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/></symbol>
+  <symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h13l-3 4.500 3 4.500H5"/></symbol>
+  <symbol id="no-signal" viewBox="0 0 24 24"><path d="M2 9c5.500-5 14.500-5 20 0M5.500 12.500c3.700-3.300 9.300-3.300 13 0M9 16c1.700-1.500 4.300-1.500 6 0M12 19.500h.01M4 4l16 16"/></symbol>
 </svg>

@@ -61,7 +61,7 @@
     </div>
   </div>
   <div role="alert">
-    @if (i18n.failed()) {
+    @if (i18n.failed() || early.stuck()) {
       <p class="wrap problem"><app-icon name="alert" />{{ t().statusDownText }}</p>
     }
   </div>
@@ -71,6 +71,7 @@
       <a href="tel:117"><app-icon name="phone" />{{ t().inDanger }}</a>
     </p>
   </div>
+  <app-kept-bar />
 </header>
 
 <main id="content" tabindex="-1" #content>

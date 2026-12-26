@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { TimeoutError } from 'rxjs';
 import type { Messages } from '../i18n/en';
 
 export interface Problem {
@@ -40,8 +41,14 @@ export function reasonOf(error: unknown): string | undefined {
   return body && typeof body === 'object' && 'reason' in body ? String(body.reason) : undefined;
 }
 
+/** The server may never have got it, or its answer was lost on the way back. */
+export const isLost = (error: unknown): boolean =>
+  error instanceof TimeoutError ||
+  (error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500));
+
 /** What to tell the visitor, from the server's reason word and the status, never from its English text. */
 export function problemOf(error: unknown): Problem {
+  if (error instanceof TimeoutError) return { text: 'statusDown' };
   if (!(error instanceof HttpErrorResponse)) return { text: 'failed' };
   if (error.status === 429)
     return {
@@ -53,7 +60,7 @@ export function problemOf(error: unknown): Problem {
   if (reason === 'WRONG_PASSWORD' && error.status === 400) return { text: 'wrongWord' };
   const known = reason && REASONS[reason];
   if (known) return known;
-  if (error.status === 0 || error.status >= 500) return { text: 'statusDown' };
+  if (isLost(error)) return { text: 'statusDown' };
   if (error.status === 401) return { text: 'signedOut' };
   if (error.status === 400) return { text: 'checkForm' };
   return { text: 'failed' };

@@ -44,11 +44,12 @@ for (const language of LANGUAGES) {
   });
 }
 
-test('the home page says that nobody can post yet and shows the areas from the database', async ({
-  page,
-}) => {
+test('the home page leads to posting and shows the areas from the database', async ({ page }) => {
   await open(page, '/');
-  await expect(page.locator('.now')).toContainText('Nobody can post yet');
+  await expect(page.locator('.now').getByRole('link', { name: 'Post a warning' })).toHaveAttribute(
+    'href',
+    '/warnings/new',
+  );
   await expect(page.getByText('Areas loaded: 340')).toBeVisible();
 });
 

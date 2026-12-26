@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { readFileSync } from 'node:fs';
-import { problemOf, REASONS } from './problem';
+import { TimeoutError } from 'rxjs';
+import { isLost, problemOf, REASONS } from './problem';
 
 const answer = (status: number, reason?: string, headers = {}) =>
   problemOf(
@@ -25,6 +26,14 @@ describe('what the visitor is told', () => {
     expect(answer(0).text).toBe('statusDown');
     expect(answer(400, 'WEAK_PASSWORD').text).toBe('weakWord');
     expect(answer(400).text).toBe('checkForm');
+  });
+
+  it('knows a lost request from a refused one', () => {
+    const lost = (status: number) => isLost(new HttpErrorResponse({ status }));
+    expect([0, 500, 502, 504].map(lost)).toEqual([true, true, true, true]);
+    expect([400, 401, 403, 409, 429].map(lost)).toEqual([false, false, false, false, false]);
+    expect(isLost(new TimeoutError())).toBe(true);
+    expect(isLost(new Error('a fault of our own'))).toBe(false);
   });
 
   it('tells a wrong sign-in from a wrong password of someone signed in', () => {

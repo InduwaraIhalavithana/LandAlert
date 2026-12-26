@@ -3,10 +3,12 @@
     <div class="now panel">
       <app-icon name="alert" />
       <p>
-        <strong>{{ t().notYetTitle }}</strong>
-        {{ t().notYetText }}
+        <strong>{{ t().homePost }}</strong>
+        {{ t().homePostText }}
         <span class="buttons">
-          <a class="button" routerLink="/warnings">{{ t().warningsAll }}</a>
+          <a class="button" routerLink="/warnings/new"
+            ><app-icon name="plus" />{{ t().postTitle }}</a
+          >
           <a class="button second" routerLink="/places">{{ t().placesCta }}</a>
         </span>
       </p>

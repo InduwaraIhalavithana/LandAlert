@@ -13,6 +13,12 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/warnings').then((m) => m.Warnings),
   },
   {
+    // Before the next one, or "new" would be a number of a warning. Loaded early: without internet it could not be.
+    path: 'warnings/new',
+    data: { ...title('postTitle'), early: true },
+    loadComponent: () => import('./pages/post').then((m) => m.Post),
+  },
+  {
     path: 'warnings/:id',
     data: title('warningTitle'),
     loadComponent: () => import('./pages/warning').then((m) => m.Warning),

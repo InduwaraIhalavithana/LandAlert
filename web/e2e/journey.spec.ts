@@ -48,9 +48,9 @@ test('a person signs up, saves places, changes the password and deletes the acco
   await enter('Change: <b>අම්මාගේ</b> 🏡');
   await page.getByLabel('Name of the place').fill('Home');
   await page.getByLabel('Name of the place').press('Enter');
-  await expect(place.getByRole('heading')).toHaveText('Home');
+  await expect(place.getByRole('heading', { level: 2 })).toHaveText('Home');
   await page.reload();
-  await expect(place.getByRole('heading')).toHaveText('Home');
+  await expect(place.getByRole('heading', { level: 2 })).toHaveText('Home');
 
   // The same person on a second device.
   const other = await (await browser.newContext()).newPage();

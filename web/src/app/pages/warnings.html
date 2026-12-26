@@ -2,6 +2,10 @@
   <div class="choose">
     <h1>{{ t().warningsTitle }}</h1>
     <p class="lead">{{ t().warningsLead }}</p>
+    <app-said />
+    <a class="button post-button" routerLink="/warnings/new"
+      ><app-icon name="plus" />{{ t().postTitle }}</a
+    >
     <div class="pick-room">
       <app-waiting [on]="divisions" />
       @if (divisions.hasValue()) {

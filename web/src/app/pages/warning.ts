@@ -6,18 +6,21 @@ import { divisionsResource, nameOf } from '../api/divisions';
 import { type Report, Reports } from '../api/reports';
 import { I18n } from '../i18n/i18n';
 import { AreaMap } from '../shared/area-map';
+import { Calls } from '../shared/calls';
 import { Icon } from '../shared/icon';
 import { KINDS, stateOf } from '../shared/kinds';
 import { OldNote } from '../shared/old-note';
+import { Said } from '../shared/said';
 import { type Spot, StreetMap } from '../shared/street-map';
 import { Times } from '../shared/times';
 import { Waiting } from '../shared/waiting';
+import { WarningVote } from './warning-vote';
 
 /** One warning, from the same list as the other pages, so it changes and ends here at the same moment. */
 @Component({
   selector: 'app-warning',
   host: { class: 'wrap' },
-  imports: [AreaMap, Icon, OldNote, RouterLink, StreetMap, Waiting],
+  imports: [AreaMap, Calls, Icon, OldNote, RouterLink, Said, StreetMap, Waiting, WarningVote],
   templateUrl: './warning.html',
 })
 export class Warning {
@@ -56,11 +59,5 @@ export class Warning {
       .filter((d) => r.areas.includes(d.code))
       .map((d) => nameOf(d, language))
       .join(', ');
-  }
-
-  protected calls(r: Report) {
-    const t = this.t();
-    const names = { 117: t.number117, 119: t.number119, 1990: t.number1990, 110: t.number110 };
-    return KINDS[r.type].calls.map((number) => ({ number, name: names[number] }));
   }
 }
