@@ -62,5 +62,9 @@ export class Help {
     { question: this.t().q7, answer: this.t().a7 },
     { question: this.t().q8, answer: this.i18n.count(this.t().a8, CODE_MINUTES) },
     { question: this.t().q9, answer: this.t().a9 },
+    { question: this.t().q10, answer: this.t().a10 },
+    { question: this.t().q11, answer: this.t().a11 },
+    { question: this.t().q12, answer: this.t().a12 },
+    { question: this.t().q13, answer: this.t().a13 },
   ]);
 }

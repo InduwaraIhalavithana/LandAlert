@@ -2,6 +2,12 @@
 
 ## Phase 3: community warnings (being built)
 
+- People can post: what, where they are or a spot nearby on the street map, and "Is it this one?" when the same is already marked. For a vehicle accident, 1990 and
+  119 come first. The page says that it is not a rescue service and that everyone sees the spot.
+- On the page of a warning, people nearby vote and can change their vote, take back their own warning, or report a bad one. Someone who is blocked is told why.
+- A post that does not reach the server is kept on the device, without where the person stood, and is only sent after they say that it is still there. One whose
+  answer was lost is not posted twice. The page must have been open before the internet went.
+- On small phones, long Tamil words are no longer cut in the middle on the page of a warning and in Help.
 - The page "Warnings" replaces "Areas": all active warnings on a map and as a list, for the whole country or one area, which the device remembers. "Where I am now"
   sends the spot once to find the area. It is not stored.
 - Each warning has its own page: how sure it is, when it was posted and ends, what to do, who to call, and where it is. The street map there loads only when asked for.
@@ -10,7 +16,6 @@
 - The list is read again every 30 seconds. When the server stops, it stays and says how old it is. Without a first list the page says the server is not answering.
 - Home, Help and Privacy say what the site does now. On a tablet, the long Tamil word for "Warnings" is no longer cut in the menu.
 - The server can take a warning: one of seven types and a pin within 2 km of the person, no text and no photo. Where the person stands is compared once and never stored.
-  There is no page for posting yet.
 - When the same type is already marked close by, the server asks "Is it this one?" before it makes a second one, also when two people post at the same moment.
 - One post every 10 minutes and three a day. A person can delete their own post until someone confirms it.
 - People within 2 km vote "I see it too", "Not true" or "It's cleared". One vote each, which can be changed. The poster can only say it is cleared.

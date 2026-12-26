@@ -1,0 +1,95 @@
+@let r = report();
+@let who = account.who();
+<section class="card vote" aria-labelledby="vote">
+  <h2 id="vote" tabindex="-1">{{ own() ? t().mineTitle : t().voteTitle }}</h2>
+  @if (r.state === 'CLEARED') {
+    <p>{{ t().reportCleared }}</p>
+  } @else if (reports.oldSince()) {
+    <p>{{ t().voteOff }}</p>
+  } @else if (!who) {
+    <app-waiting [on]="account.session" />
+    @if (account.session.hasValue()) {
+      @if (open() === 'signIn') {
+        <app-sign-in-form (done)="show(undefined)" />
+      } @else {
+        <p>{{ t().voteGuest }}</p>
+        <button type="button" class="button" (click)="show('signIn')">
+          <app-icon name="person" />{{ t().signIn }}
+        </button>
+      }
+    }
+  } @else if (blocked(); as standing) {
+    <app-blocked-note [standing]="standing" />
+  } @else {
+    <app-waiting [on]="mine.error() ? mine : votes" />
+    @if (known()) {
+      <p class="hint">{{ own() ? t().mineText : t().voteHint }}</p>
+      <div class="votes" [class.one-only]="own()">
+        @for (c of choices(); track c.vote) {
+          <button
+            type="button"
+            [attr.aria-pressed]="vote()?.vote === c.vote"
+            [attr.aria-disabled]="busy()"
+            (click)="say(c.vote)"
+          >
+            <app-icon [name]="c.icon" />{{ t()[c.name] }}
+          </button>
+        }
+      </div>
+      <p class="vote-said" role="status">
+        @if (looking()) {
+          {{ t().hereFinding }}
+        } @else if (send.busy()) {
+          {{ t().wait }}
+        } @else if (vote(); as v) {
+          <app-icon name="check" />{{ v.counts ? t().voteSaved : t().voteNew }}
+        }
+      </p>
+    }
+  }
+  <app-trouble [text]="send.problemText()" />
+
+  @if (who && !reports.oldSince()) {
+    @if (own()) {
+      @if (r.lastConfirmedAt) {
+        <p class="hint">{{ t().reportStays }}</p>
+      } @else if (open() === 'delete') {
+        <div class="sure">
+          <p id="sure" tabindex="-1">
+            <strong>{{ t().mineSure }}</strong>
+          </p>
+          <div class="buttons">
+            <button type="button" class="button" [attr.aria-disabled]="busy()" (click)="remove()">
+              {{ t().placeDelete }}
+            </button>
+            <button type="button" class="button second" (click)="show(undefined)">
+              {{ t().cancel }}
+            </button>
+          </div>
+        </div>
+      } @else {
+        <button type="button" class="link" id="ask" (click)="show('delete')">
+          {{ t().mineDelete }}
+        </button>
+      }
+    } @else if (flagged()) {
+      <p class="hint" id="flagged" tabindex="-1">{{ t().flagDone }}</p>
+    } @else if (open() === 'flag') {
+      <div class="sure">
+        <p id="sure" tabindex="-1">
+          <strong>{{ t().flagSure }}</strong>
+        </p>
+        <div class="buttons">
+          <button type="button" class="button" [attr.aria-disabled]="busy()" (click)="flag()">
+            <app-icon name="flag" />{{ t().flagSend }}
+          </button>
+          <button type="button" class="button second" (click)="show(undefined)">
+            {{ t().cancel }}
+          </button>
+        </div>
+      </div>
+    } @else if (known()) {
+      <button type="button" class="link" id="ask" (click)="show('flag')">{{ t().flagOpen }}</button>
+    }
+  }
+</section>

@@ -12,6 +12,10 @@ async function fakePlaces(page: Page, reaches: string[]) {
   await page.route('**/api/v1/session', (route) =>
     route.fulfill({ json: { email: 'person@example.com', admin: false } }),
   );
+  await page.route('**/api/v1/me/{reports,votes,flags}', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/v1/me/strikes', (route) =>
+    route.fulfill({ json: { blocked: false, strikes: [] } }),
+  );
   await page.route('**/api/v1/me/places', (route) =>
     route.fulfill({
       json: reaches.map((reach, i) => ({

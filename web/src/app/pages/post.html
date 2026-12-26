@@ -1,0 +1,152 @@
+<p class="back">
+  <a routerLink="/warnings"><app-icon name="list" />{{ t().warningsAll }}</a>
+</p>
+<div class="posting">
+  <div class="posting-top">
+    <h1 id="title" tabindex="-1">{{ t().postTitle }}</h1>
+    <p class="lead">{{ t().postLead }}</p>
+  </div>
+  <section class="todo safety" aria-labelledby="safety">
+    <h2 id="safety">{{ t().rule3 }}</h2>
+    <p>{{ t().rule3Text }} {{ t().rule1Text }}</p>
+    <app-calls [numbers]="['117']" />
+  </section>
+
+  <div class="posting-form">
+    @if (kept.post(); as post) {
+      <section class="card kept" aria-labelledby="kept">
+        <app-icon name="no-signal" />
+        <div>
+          <h2 id="kept" tabindex="-1">{{ t().keptTitle }}: {{ t()[kindOf(post).name] }}</h2>
+          <p>{{ t().keptAt.replace('{time}', keptAt(post)) }}</p>
+          <p>{{ t().keptUntil.replace('{time}', endOf(post)) }}</p>
+        </div>
+      </section>
+    } @else {
+      <fieldset class="pick">
+        <legend>
+          <h2>{{ t().postWhat }}</h2>
+        </legend>
+        <div class="ways kinds">
+          @for (k of kinds; track k.type) {
+            <label>
+              <input
+                type="radio"
+                name="type"
+                [checked]="type() === k.type"
+                (change)="choose(k.type)"
+              />
+              <span><app-icon [name]="k.icon" />{{ t()[k.name] }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+    }
+
+    @if (helpFirst()) {
+      <section class="todo help-first" aria-labelledby="help-first">
+        <h2 id="help-first">{{ t().helpFirst }}</h2>
+        <app-calls [numbers]="['1990', '119']" />
+        <button type="button" class="button second" (click)="goOn()">{{ t().helpDone }}</button>
+      </section>
+    } @else if (shownType()) {
+      <div class="next" id="next" tabindex="-1">
+        <app-waiting [on]="account.session" />
+        @if (blocked(); as standing) {
+          <app-blocked-note [standing]="standing" />
+        } @else if (account.who()) {
+          @if (near().length && me() && pin()) {
+            <section class="near-list" aria-labelledby="near">
+              <app-near-list
+                [reports]="near()"
+                [own]="own()"
+                [pin]="pin()!"
+                [me]="me()!"
+                [now]="reports.now()"
+                [busy]="busy()"
+                (yes)="yes($event)"
+                (no)="no()"
+                (back)="back()"
+              />
+            </section>
+            <app-trouble [text]="send.problemText()" />
+          } @else if (kept.post()) {
+            <h2>{{ kept.online() ? t().keptAsk : t().keptOffline }}</h2>
+            <app-trouble [text]="send.problemText()" />
+            <div class="buttons">
+              <button type="button" class="button" [attr.aria-disabled]="busy()" (click)="late()">
+                <app-icon name="check" />{{
+                  looking() ? t().hereFinding : busy() ? t().wait : t().keptYes
+                }}
+              </button>
+              <button
+                type="button"
+                class="button second"
+                [attr.aria-disabled]="busy()"
+                (click)="busy() || throwAway()"
+              >
+                <app-icon name="bin" />{{ t().keptNo }}
+              </button>
+            </div>
+            <p class="hint">{{ t().postNear }}</p>
+          } @else {
+            <h2>{{ t().where }}</h2>
+            @if (!me()) {
+              <p class="hint">{{ t().postNear }}</p>
+              <button
+                type="button"
+                class="button"
+                [attr.aria-disabled]="looking()"
+                (click)="find()"
+              >
+                <app-icon name="target" />{{ looking() ? t().hereFinding : t().hereFind }}
+              </button>
+              <app-trouble [text]="send.problemText()" />
+            } @else {
+              <p class="found-me ready" id="found" tabindex="-1">
+                <app-icon name="check" />{{ t().postFound }}
+              </p>
+              <fieldset class="pick">
+                <legend class="hidden">{{ t().where }}</legend>
+                <div class="ways two">
+                  <label>
+                    <input type="radio" name="spot" [checked]="!byMap()" (change)="place(false)" />
+                    <span><app-icon name="target" />{{ t().whereHere }}</span>
+                  </label>
+                  <label>
+                    <input type="radio" name="spot" [checked]="byMap()" (change)="place(true)" />
+                    <span><app-icon name="map" />{{ t().pinOther }}</span>
+                  </label>
+                </div>
+              </fieldset>
+              @if (byMap()) {
+                <p class="hint">{{ t().mapHow }}</p>
+                <app-street-map [goTo]="goTo()" down="mapDownPost" (spot)="moved($event)" />
+                <p class="found-me" role="status" [class.ready]="pin() && !tooFar()">
+                  <app-icon [name]="!pin() ? 'search' : tooFar() ? 'alert' : 'check'" />
+                  {{ !pin() ? t().mapCloser : tooFar() ? t().pinFar : awayText() }}
+                </p>
+              }
+              <p class="public"><app-icon name="eye" />{{ t().pinPublic }}</p>
+              <app-trouble [text]="send.problemText()" />
+              <button
+                type="button"
+                class="button big-button"
+                [attr.aria-disabled]="busy()"
+                (click)="post()"
+              >
+                {{ looking() ? t().hereFinding : busy() ? t().wait : t().postSend }}
+              </button>
+              @if (!byMap()) {
+                <p class="hint">{{ t().streetsNotice }}</p>
+              }
+            }
+          }
+        } @else if (account.session.hasValue()) {
+          <h2>{{ t().postSignIn }}</h2>
+          <app-sign-in-form (done)="focus('next')" />
+        }
+      </div>
+    }
+  </div>
+</div>

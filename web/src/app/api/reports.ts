@@ -35,6 +35,7 @@ export class Reports {
   private timer: ReturnType<typeof setInterval> | undefined;
   private asked = 0;
   private busy = false;
+  private waiting: (() => void)[] = [];
 
   /** The three that app-waiting needs. */
   readonly isLoading = computed(() => !this.known() && !this.failed());
@@ -85,22 +86,37 @@ export class Reports {
       .subscribe({
         next: (answer) => this.arrived(answer),
         error: () => {
-          this.busy = false;
           this.failed.set(true);
+          this.finished();
         },
       });
     return true;
   }
 
-  private arrived(answer: HttpResponse<ReportList>): void {
+  /** After a change of one's own. Done when a reading that began after it is over, also when that one failed. */
+  async refresh(): Promise<void> {
+    if (this.busy) await new Promise<void>((over) => this.waiting.push(over));
+    // Several can wait for the same old reading: the first one asks again, the others wait for that answer.
+    const over = new Promise<void>((done) => this.waiting.push(done));
+    this.reload();
+    await over;
+  }
+
+  private finished(): void {
     this.busy = false;
+    for (const go of this.waiting.splice(0)) go();
+  }
+
+  private arrived(answer: HttpResponse<ReportList>): void {
     const at = Date.now();
     const list = answer.body;
-    if (!list) return this.failed.set(true);
-    const served = Date.parse(answer.headers.get('Date') ?? '') || at;
-    this.known.set({ list, at, served });
-    this.clock.set(at);
-    this.failed.set(false);
+    if (list) {
+      const served = Date.parse(answer.headers.get('Date') ?? '') || at;
+      this.known.set({ list, at, served });
+      this.clock.set(at);
+    }
+    this.failed.set(!list);
+    this.finished();
   }
 
   private readonly look = (): void => {

@@ -12,8 +12,9 @@ import {
   viewChild,
 } from '@angular/core';
 import type { Map as LeafletMap } from 'leaflet';
+import type { Messages } from '../i18n/en';
 import { I18n } from '../i18n/i18n';
-import { Icon } from './icon';
+import { ICONS, Icon } from './icon';
 
 export type Spot = [latitude: number, longitude: number];
 
@@ -58,9 +59,7 @@ const ISLAND: [Spot, Spot] = [
     </div>
     <div role="alert">
       @if (broken()) {
-        <p class="problem">
-          <app-icon name="alert" />{{ marker() ? t().mapSpotDown : t().mapDown }}
-        </p>
+        <p class="problem"><app-icon name="alert" />{{ t()[marker() ? 'mapSpotDown' : down()] }}</p>
       }
     </div>
   `,
@@ -70,6 +69,8 @@ export class StreetMap {
   readonly goTo = input<{ spot: Spot; zoom: number }>();
   /** Set once, when the map is made. */
   readonly marker = input<Spot>();
+  /** What to do instead when the pictures do not load. */
+  readonly down = input<keyof Messages>('mapDown');
   /** The spot under the pin, or nothing while the map is too far out to be exact. */
   readonly spot = output<Spot | undefined>();
 
@@ -137,7 +138,7 @@ export class StreetMap {
           keyboard: false,
           icon: leaflet.divIcon({
             className: 'street-marker',
-            html: '<svg class="icon" aria-hidden="true"><use href="/icons.svg#pin"/></svg>',
+            html: `<svg class="icon" aria-hidden="true"><use href="${ICONS}#pin"/></svg>`,
             iconSize: [56, 56],
             iconAnchor: [28, 49],
           }),
@@ -155,6 +156,8 @@ export class StreetMap {
       map.setView(e.latlng, zoom < STREETS + 2 ? Math.max(zoom + 2, 10) : zoom);
     });
     map.on('moveend zoomend', () => {
+      // Leaflet says this 0.2 s after a change of size, even when the map was removed meanwhile.
+      if (this.gone) return;
       const zoom = map.getZoom();
       const { lat, lng } = map.getCenter();
       this.zoom.set(zoom);

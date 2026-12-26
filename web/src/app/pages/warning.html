@@ -1,6 +1,7 @@
 <p class="back">
   <a routerLink="/warnings"><app-icon name="list" />{{ t().warningsAll }}</a>
 </p>
+<app-said />
 @if (report(); as r) {
   <div class="one">
     <div>
@@ -61,17 +62,9 @@
         <h2 id="todo">{{ t().todoTitle }}</h2>
         <p>{{ t()[kind(r).advice] }}</p>
         <p>{{ t().rule1Text }}</p>
-        <ul>
-          @for (call of calls(r); track call.number) {
-            <li>
-              <a [href]="'tel:' + call.number"
-                ><app-icon name="phone" /><strong>{{ call.number }}</strong
-                ><span>{{ call.name }}</span></a
-              >
-            </li>
-          }
-        </ul>
+        <app-calls [numbers]="kind(r).calls" />
       </section>
+      <app-warning-vote [report]="r" />
     </div>
     <section class="one-map" aria-labelledby="where">
       <h2 id="where">{{ t().whereTitle }}</h2>

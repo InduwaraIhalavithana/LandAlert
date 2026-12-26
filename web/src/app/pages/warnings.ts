@@ -4,11 +4,13 @@ import { areasAt, divisionsResource, nameOf } from '../api/divisions';
 import type { Problem } from '../api/problem';
 import { Reports } from '../api/reports';
 import { I18n } from '../i18n/i18n';
+import { RouterLink } from '@angular/router';
 import { AreaPick } from '../shared/area-pick';
 import { Icon } from '../shared/icon';
 import { locate } from '../shared/locate';
 import { MyArea, STEP } from '../shared/my-area';
 import { OldNote } from '../shared/old-note';
+import { Said } from '../shared/said';
 import { sending } from '../shared/sending';
 import { Trouble } from '../shared/trouble';
 import { Waiting } from '../shared/waiting';
@@ -26,7 +28,7 @@ const INSTEAD: Partial<Record<Problem['text'], Problem['text']>> = {
 @Component({
   selector: 'app-warnings',
   host: { class: 'wrap' },
-  imports: [AreaPick, Icon, OldNote, Trouble, Waiting, WarningList, WarningMap],
+  imports: [AreaPick, Icon, OldNote, RouterLink, Said, Trouble, Waiting, WarningList, WarningMap],
   templateUrl: './warnings.html',
 })
 export class Warnings {
