@@ -109,6 +109,18 @@ describe('the list of warnings', () => {
     expect(reports.now()).toBe(clock);
   });
 
+  it('in a tab opened in the background takes the first list at once, and a new one when somebody looks', () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const { server, answer } = open();
+    answer([]);
+    vi.advanceTimersByTime(120_000);
+    server.expectNone('/api/v1/reports');
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    answer([]);
+    hidden.mockRestore();
+  });
+
   it('stops asking when nobody looks', () => {
     const { page, server, answer } = open();
     answer([]);

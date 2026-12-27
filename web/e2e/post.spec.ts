@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { BrowserContext, Page, Route } from '@playwright/test';
 import { LANGUAGES, THEMES, WCAG, WIDTHS, choose, expect, test, troubles, wide } from './base';
-import { HOME, type Report, fakeReports, report } from './reports';
+import { HOME, type Report, fakeReports, loadedForOffline, report } from './reports';
 
 type Answer = Parameters<Route['fulfill']>[0];
 type Body = Record<string, unknown>;
@@ -736,6 +736,7 @@ test('a page that cannot be loaded without internet is said, and works again lat
   await fake(page, [report(1)]);
   await page.goto('/warnings/1');
   await expect(page.locator('.votes')).toBeVisible();
+  await loadedForOffline(page);
   let down = true;
   await page.route('**/*.js', (route) => (down ? route.abort() : route.fallback()));
   const said = page.locator('header').getByText('Check your internet connection');

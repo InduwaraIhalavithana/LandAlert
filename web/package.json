@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "scripts": {
     "start": "ng serve",
-    "build": "ng build",
+    "build": "ng build --stats-json && node early-files.mjs",
     "test": "ng test --watch=false",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.spec.json && tsc -p e2e",

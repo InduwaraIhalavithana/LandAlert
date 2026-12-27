@@ -1,5 +1,15 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed, input, output } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import type { Report } from '../api/reports';
 import { type Mark, gather } from './marks';
 
@@ -66,6 +76,7 @@ export interface Around {
     }
   `,
   host: {
+    '[class.near]': '!!around()',
     '(click)': 'send($event, pick)',
     '(pointerover)': 'send($event, point)',
     '(pointerleave)': 'point.emit(undefined)',
@@ -84,8 +95,10 @@ export class AreaMap {
   /** A mark of several areas was pressed: closer there. */
   readonly closer = output<Around>();
 
-  protected readonly map = httpResource<Record<string, [number, number, string]>>(
-    () => '/map.json',
+  /** On a phone the map is often far down, so its file waits until the reader comes close. */
+  private readonly seen = signal(false);
+  protected readonly map = httpResource<Record<string, [number, number, string]>>(() =>
+    this.seen() ? '/map.json' : undefined,
   );
   protected readonly areas = computed(() =>
     Object.entries(this.map.hasValue() ? this.map.value() : {}).map(([code, [x, y, path]]) => ({
@@ -118,6 +131,23 @@ export class AreaMap {
   protected readonly marks = computed(() =>
     this.reports().length ? gather(this.reports(), this.areas(), 27 * this.scale()) : [],
   );
+
+  constructor() {
+    const box = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const over = inject(DestroyRef);
+    afterNextRender(() => {
+      const eye = new IntersectionObserver(
+        (looks) => {
+          if (!looks.some((l) => l.isIntersecting)) return;
+          eye.disconnect();
+          this.seen.set(true);
+        },
+        { rootMargin: '300px' },
+      );
+      eye.observe(box);
+      over.onDestroy(() => eye.disconnect());
+    });
+  }
 
   protected send(event: Event, to: { emit(code: string | undefined): void }): void {
     const target = event.target as Element;

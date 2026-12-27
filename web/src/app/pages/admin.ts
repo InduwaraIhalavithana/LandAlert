@@ -1,3 +1,4 @@
+import '../shared/together';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, type ElementRef, inject, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';

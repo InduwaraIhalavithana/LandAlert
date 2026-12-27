@@ -60,6 +60,7 @@ export class Photos {
   readonly photos = input(PHOTOS);
 
   protected readonly t = inject(I18n).t;
+  private readonly root = inject(DOCUMENT).documentElement;
   private readonly theme = inject(Theme);
   private readonly still = inject(DOCUMENT).defaultView?.matchMedia?.(
     '(prefers-reduced-motion: reduce)',
@@ -79,7 +80,12 @@ export class Photos {
   protected readonly now = signal<Photo | undefined>(undefined);
   /** Loaded in advance, so the fade never starts on an empty picture. */
   private readonly next = signal<Photo | undefined>(undefined);
-  private readonly ready = new Set<Photo>();
+  private readonly ready = signal<ReadonlySet<Photo>>(new Set());
+  /** The next photo waits for this one, so they do not share a slow connection. */
+  private readonly here = computed(() => {
+    const now = this.now();
+    return !!now && this.ready().has(now);
+  });
   protected readonly layers = computed(() => [
     ...new Set([this.old(), this.now(), this.next()].filter((p) => p !== undefined)),
   ]);
@@ -93,18 +99,18 @@ export class Photos {
         const now = this.now();
         if (!now || !usable.includes(now)) {
           this.old.set(undefined);
-          this.now.set(another(usable));
+          this.now.set(this.begun(usable) ?? another(usable));
         }
         this.next.set(undefined);
       });
     });
     effect((stop) => {
       const now = this.now();
-      if (!this.moves() || this.paused()) return;
+      if (!this.moves() || this.paused() || !this.here()) return;
       this.next.set(another(this.usable(), now));
       const timer = setInterval(() => {
         const next = this.next();
-        if (!next || !this.ready.has(next)) return;
+        if (!next || !this.ready().has(next)) return;
         this.old.set(now);
         this.now.set(next);
       }, SECONDS * 1000);
@@ -113,7 +119,14 @@ export class Photos {
   }
 
   protected loaded(photo: Photo): void {
-    this.ready.add(photo);
+    this.ready.update((r) => new Set(r).add(photo));
+  }
+
+  /** The photo that theme.js already asked for, only once. */
+  private begun(usable: readonly Photo[]): Photo | undefined {
+    const file = this.root.dataset['photo'];
+    delete this.root.dataset['photo'];
+    return usable.find((p) => file && (p.wide.endsWith(file) || p.phone.endsWith(file)));
   }
 
   protected failed(photo: Photo): void {

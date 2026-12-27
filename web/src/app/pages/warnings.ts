@@ -1,3 +1,4 @@
+import '../shared/together';
 import { HttpClient } from '@angular/common/http';
 import { Component, type ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { areasAt, divisionsResource, nameOf } from '../api/divisions';

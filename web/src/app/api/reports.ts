@@ -120,7 +120,8 @@ export class Reports {
   }
 
   private readonly look = (): void => {
-    if (this.page.hidden) return;
+    // The first time also in a tab nobody looks at: theme.js already asked for that list, and later it would be an old one.
+    if (this.page.hidden && this.asked) return;
     const now = Date.now();
     this.clock.set(now);
     // Also when the clock of the device was set back.

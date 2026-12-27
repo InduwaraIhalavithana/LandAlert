@@ -2,6 +2,9 @@
 
 ## Phase 3: community warnings (2026-12-27)
 
+- Home, Warnings and the page of one warning open faster on a slow phone: the page asks for its files at once and no longer one after the other, the files are
+  smaller, and a map loads when the reader comes near it.
+- Nothing jumps any more while Warnings and the page of one warning load. The map's room is there from the start.
 - On a slow connection, saving a place from the list of areas waits for the area's spot. Before, it said that no area was chosen, and "try again" did not help
   when the spot had not arrived.
 - One test on the real site takes everyone through the same warnings: posted, confirmed by three people, reported, hidden, corrected, cleared and disputed.

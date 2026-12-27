@@ -58,8 +58,30 @@ describe('the photos behind the heading', () => {
     expect(another([LIST[0]], LIST[0])).toBeUndefined();
   });
 
+  it('asks for the second photo only when the first one is there', () => {
+    const page = show();
+    page.wait(SECONDS * 2);
+    expect(page.names()).toHaveLength(1);
+    page.load();
+    page.settle();
+    expect(page.names()).toHaveLength(2);
+  });
+
+  it('begins with the photo that theme.js asked for, once', () => {
+    const { dataset } = document.documentElement;
+    for (const name of ['a', 'b', 'c']) {
+      dataset['photo'] = `${name}-phone.webp`;
+      expect(show().now()).toBe(`${name}.webp`);
+      expect(dataset['photo']).toBeUndefined();
+    }
+    dataset['photo'] = 'x-phone.webp';
+    expect(show().now()).toMatch(/^[abc]\.webp$/);
+  });
+
   it('changes every ten seconds and holds only the photo on show and the next one', () => {
     const page = show();
+    page.load();
+    page.settle();
     for (let i = 0; i < 20; i++) {
       const before = page.now();
       expect(page.names()).toHaveLength(2);
@@ -73,6 +95,8 @@ describe('the photos behind the heading', () => {
 
   it('waits when the next photo has not loaded yet', () => {
     const page = show();
+    page.load();
+    page.settle();
     const before = page.now();
     page.wait();
     expect(page.now()).toBe(before);
@@ -109,8 +133,12 @@ describe('the photos behind the heading', () => {
 
   it('uses only the photos of the theme, also after the theme changes', () => {
     const page = show();
+    page.load();
+    page.settle();
     expect(page.names().join()).toMatch(/^[abc]\.webp,[abc]\.webp$/);
     TestBed.inject(Theme).dark.set(true);
+    page.settle();
+    page.load();
     page.settle();
     expect(page.names().join()).toMatch(/^[xyz]\.webp,[xyz]\.webp$/);
     TestBed.inject(Theme).dark.set(false);
