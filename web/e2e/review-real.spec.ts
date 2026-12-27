@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { expect } from './base';
-import { test } from './people';
+import { signInAsAdmin, test } from './people';
 
 // Nothing here is recorded, because it uses the password from .env.
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
@@ -39,21 +38,10 @@ test('a real warning is reported, hidden as fake, and changed to a mistake', asy
   ] as const)
     expect((await flagger.send(method, path, body)).status(), path).toBe(403);
 
-  const settings = readFileSync('../.env', 'utf8');
-  const setting = (key: string) => new RegExp(`^${key}=(.+?)\\r?$`, 'm').exec(settings)?.[1];
-  const secret = setting('ADMIN_PASSWORD');
-  if (!secret) throw new Error('No ADMIN_PASSWORD in .env: run start-services.bat');
   const office = await browser.newContext();
   const admin = await office.newPage();
   await admin.goto('/admin');
-  await admin.getByLabel('Email').fill(setting('ADMIN_EMAIL') ?? 'admin@landalert.example');
-  // Not fill(): its error message would repeat the text.
-  const box = admin.getByLabel('Password', { exact: true });
-  await box.evaluate((e, v) => {
-    (e as HTMLInputElement).value = v;
-    e.dispatchEvent(new Event('input'));
-  }, secret);
-  await box.press('Enter');
+  await signInAsAdmin(admin);
 
   // Always by its number: other warnings can be in the list too.
   const card = admin.locator('.adm-card').filter({ has: admin.locator(`#card-${id}`) });

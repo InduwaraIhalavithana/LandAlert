@@ -3,7 +3,8 @@ import { defineConfig } from '@playwright/test';
 /** Runs against the real containers (docker compose up), not the development server. */
 export default defineConfig({
   testDir: 'e2e',
-  testIgnore: 'stop/**', // playwright.stop.config.ts runs those alone
+  // Those have a command of their own: stop/ must run alone, samples/ needs the sample data.
+  testIgnore: ['stop/**', 'samples/**'],
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
   retries: 0,

@@ -8,6 +8,7 @@ import {
   model,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { type Division, nameOf } from '../api/divisions';
@@ -76,6 +77,9 @@ export class PlaceForm {
     return area && nameOf(area, this.i18n.language());
   });
 
+  /** Save was pressed before the spot of the chosen area had arrived. */
+  protected readonly waits = signal(false);
+
   private readonly http = inject(HttpClient);
   private readonly nameField = viewChild.required<Field>('nameField');
 
@@ -84,10 +88,16 @@ export class PlaceForm {
       const spot = this.areaSpot();
       if (spot && this.way() === 'map') this.goTo.set({ spot, zoom: STREETS - 1 });
     });
+    effect(() => {
+      if (!this.waits() || this.spots.isLoading()) return;
+      this.waits.set(false);
+      untracked(() => this.save(false));
+    });
   }
 
   protected choose(way: Way): void {
     this.way.set(way);
+    this.waits.set(false);
     this.area.set(undefined);
     this.pinned.set(undefined);
     this.here.set(undefined);
@@ -112,9 +122,16 @@ export class PlaceForm {
       .finally(() => this.looking.set(false));
   }
 
-  protected save(): void {
+  /** `ask`: when the spots of the areas did not arrive, ask for them again. */
+  protected save(ask = true): void {
     if (!allRight([this.nameField(), badName(this.name())])) return;
     const way = this.way();
+    if (way === 'list' && this.area() && ask && this.spots.error()) this.spots.reload();
+    if (way === 'list' && this.area() && this.spots.isLoading()) {
+      this.send.problem.set(undefined);
+      this.waits.set(true);
+      return;
+    }
     const spot = { map: this.pinned(), here: this.here(), list: this.areaSpot() }[way ?? 'list'];
     if (!way || !spot) {
       const text = this.spots.error() ? 'statusDown' : way === 'map' ? 'mapCloser' : 'noWhere';

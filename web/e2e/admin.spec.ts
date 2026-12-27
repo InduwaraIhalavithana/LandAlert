@@ -1,5 +1,5 @@
 import { expect, test } from './base';
-import { readFileSync } from 'node:fs';
+import { signInAsAdmin } from './people';
 
 // Nothing here is recorded, because it uses the password from .env.
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
@@ -8,20 +8,8 @@ test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 test('the admin signs in with the keyboard, sees that in the log and signs out', async ({
   page,
 }) => {
-  const settings = readFileSync('../.env', 'utf8');
-  const setting = (key: string) => new RegExp(`^${key}=(.+?)\\r?$`, 'm').exec(settings)?.[1];
-  const secret = setting('ADMIN_PASSWORD');
-  if (!secret) throw new Error('No ADMIN_PASSWORD in .env: run start-services.bat');
-  const email = setting('ADMIN_EMAIL') ?? 'admin@landalert.example';
   await page.goto('/admin?view=log');
-  await page.getByLabel('Email').fill(email);
-  // Not fill(): its error message would repeat the text.
-  const box = page.getByLabel('Password', { exact: true });
-  await box.evaluate((e, v) => {
-    (e as HTMLInputElement).value = v;
-    e.dispatchEvent(new Event('input'));
-  }, secret);
-  await box.press('Enter');
+  const email = await signInAsAdmin(page);
   const first = page.locator('.adm-log li').first();
   await expect(first).toContainText('Signed in');
   await expect(first).toContainText(email);

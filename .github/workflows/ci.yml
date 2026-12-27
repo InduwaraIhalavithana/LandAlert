@@ -92,10 +92,14 @@ jobs:
       - name: Mail and database really stopped, and back again
         working-directory: web
         run: npm run e2e:stop
-      - name: Sample data goes in twice and out again
+      - name: Sample data goes in twice, everyone meets in one journey, and it goes out again
         run: |
           docker compose --profile sample build --quiet sample-data
-          for what in load load remove; do docker compose run --rm --no-deps -T sample-data $what; done
+          sample() { docker compose run --rm --no-deps -T sample-data "$1"; }
+          sample load
+          sample load
+          (cd web && npm run e2e:samples)
+          sample remove
       - name: Container logs
         if: failure()
         run: docker compose logs --tail 200

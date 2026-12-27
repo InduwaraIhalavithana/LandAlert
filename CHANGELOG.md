@@ -1,7 +1,11 @@
 # Changelog
 
-## Phase 3: community warnings (being built)
+## Phase 3: community warnings (2026-12-27)
 
+- On a slow connection, saving a place from the list of areas waits for the area's spot. Before, it said that no area was chosen, and "try again" did not help
+  when the spot had not arrived.
+- One test on the real site takes everyone through the same warnings: posted, confirmed by three people, reported, hidden, corrected, cleared and disputed.
+  It runs in CI with the sample data.
 - The admin's page has four views. "To check" lists what people reported or disputed, with its votes, reports and the strikes of the person, who is only a number.
   "Hidden" lists what the admin hid, "Blocked" the people who may not post, and "Log" everything the admin did. Each step is asked about first, with what it does.
 - A warning hidden as fake can be changed to a mistake: it stays hidden, and its strike is taken away. This is in the admin log too. The other way is not possible.
