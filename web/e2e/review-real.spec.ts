@@ -60,7 +60,8 @@ test('a real warning is reported, hidden as fake, and changed to a mistake', asy
   await expect(card).toContainText('Reported');
   await expect(card).toContainText('Strikes: 0');
   await expect(card.getByRole('link', { name: 'See the warning' })).toBeVisible();
-  for (let i = 0; i < 2; i++) await card.getByRole('button', { name: 'Hide as fake' }).click();
+  await card.getByRole('button', { name: 'Hide as fake' }).click();
+  await card.locator('.sure .button').first().click();
   await expect(card).toHaveCount(0);
   await page.goto(`/warnings/${id}`);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('ended or was deleted');
@@ -69,7 +70,8 @@ test('a real warning is reported, hidden as fake, and changed to a mistake', asy
 
   await admin.getByRole('link', { name: 'Hidden' }).click();
   await expect(card).toContainText('Strikes: 1');
-  for (let i = 0; i < 2; i++) await card.getByRole('button', { name: 'It was a mistake' }).click();
+  await card.getByRole('button', { name: 'It was a mistake' }).click();
+  await card.locator('.sure .button').first().click();
   await expect(card).toContainText('A mistake');
   await expect(card).toContainText('Strikes: 0');
   expect(await standing()).toEqual({ blocked: false, strikes: [] });

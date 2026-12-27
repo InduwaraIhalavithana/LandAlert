@@ -107,6 +107,12 @@ const card = (page: Page, id: number) =>
   page.locator('.adm-card').filter({ has: page.locator(`#card-${id}`) });
 const press = (page: Page, id: number, name: string) =>
   card(page, id).getByRole('button', { name }).click();
+/** The button in the question. It has the name of the one before it, so wait for the question: on a slow computer the old one is pressed twice. */
+const sureButton = async (page: Page, id: number) => {
+  await expect(page.locator('#sure')).toBeFocused();
+  return card(page, id).locator('.sure .button').first();
+};
+const agree = async (page: Page, id: number) => (await sureButton(page, id)).click();
 
 /** Words that go on in the next line because their box is too narrow. The boxes are made 10 px narrower first: Linux draws letters a little wider. */
 async function cutWords(page: Page) {
@@ -305,12 +311,12 @@ test('hiding as fake asks first, is sent once and counts the strike on the other
   await press(page, 8, 'Hide as fake');
   const asked = server.list.asked;
   // Pressed twice from script, faster than a person can.
-  await card(page, 8)
-    .getByRole('button', { name: 'Hide as fake' })
-    .evaluate((b: HTMLElement) => {
-      b.click();
-      b.click();
-    });
+  await (
+    await sureButton(page, 8)
+  ).evaluate((b: HTMLElement) => {
+    b.click();
+    b.click();
+  });
   await expect(page.locator('.adm-note')).toContainText('Hidden as fake.');
   await expect(card(page, 8)).toHaveCount(0);
   await expect(page.locator('#card-7')).toBeFocused();
@@ -343,7 +349,7 @@ test('hiding as a mistake gives no strike, and the last card leaves an empty lis
   await page.goto('/admin');
   await press(page, 9, 'Hide as a mistake');
   await expect(page.locator('#sure')).toContainText('Nobody gets a strike.');
-  await press(page, 9, 'Hide as a mistake');
+  await agree(page, 9);
   await expect(page.locator('.adm-none')).toHaveText('Nothing to check');
   await expect(page.locator('.adm-none')).toBeFocused();
   expect(server.sent).toEqual(['PUT reports/9/hidden {"reason":"MISTAKE"}']);
@@ -364,7 +370,7 @@ test('a fake can be changed to a mistake once, never back', async ({ page }) => 
   await press(page, 9, 'It was a mistake');
   await expect(page.locator('#sure')).toContainText('It stays hidden');
   await expect(page.locator('#sure')).toContainText('If its strike still counts');
-  await press(page, 9, 'It was a mistake');
+  await agree(page, 9);
   await expect(page.locator('.adm-note')).toContainText('Changed to a mistake.');
   await expect(page.locator('#card-9')).toBeFocused();
   await expect(card(page, 9).locator('.state').first()).toHaveText('A mistake');
@@ -374,7 +380,7 @@ test('a fake can be changed to a mistake once, never back', async ({ page }) => 
   await expect.poll(() => server.read).toContain('reports?hidden=true&before=10');
   await expect(card(page, 7)).toContainText('Strikes: 1');
   await press(page, 7, 'It was a mistake');
-  await press(page, 7, 'It was a mistake');
+  await agree(page, 7);
   await expect(card(page, 9)).toContainText('Strikes: 0');
 });
 
@@ -390,12 +396,12 @@ test('a blocked person is a number, and is unblocked after a question', async ({
   await card(page, 41).getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('#ask-41')).toBeFocused();
   await press(page, 41, 'Unblock');
-  await card(page, 41).getByRole('button', { name: 'Unblock' }).dblclick();
+  await (await sureButton(page, 41)).dblclick();
   await expect(page.locator('.adm-note')).toContainText('can post and vote again');
   await expect(page.locator('#card-42')).toBeFocused();
   server.refuse = { status: 404, reason: 'NOT_BLOCKED' };
   await press(page, 42, 'Unblock');
-  await press(page, 42, 'Unblock');
+  await agree(page, 42);
   await expect(page.locator('.adm-note')).toContainText('This person is not blocked.');
   await expect(page.locator('.adm-none')).toHaveText('Nobody is blocked');
   expect(server.sent).toEqual(['DELETE blocked/41', 'DELETE blocked/42']);
@@ -410,7 +416,7 @@ test('older ones come page by page, also when the last card shown is gone', asyn
   await expect(page.locator('.adm-card')).toHaveCount(50);
   // 71 is the last one shown. Asking after 72 would bring 71 back.
   await press(page, 71, 'Hide as a mistake');
-  await press(page, 71, 'Hide as a mistake');
+  await agree(page, 71);
   await expect(page.locator('#card-72')).toBeFocused();
   const older = page.getByRole('button', { name: 'Show older ones' });
   server.down = true;
@@ -442,7 +448,7 @@ test('when the shown cards are all done, the older ones come by themselves', asy
   );
   await page.goto('/admin');
   await press(page, 60, 'Hide as a mistake');
-  await press(page, 60, 'Hide as a mistake');
+  await agree(page, 60);
   await expect(page.locator('.adm-card')).toHaveCount(2);
   await expect(page.locator('.adm-none')).toHaveCount(0);
   await expect(page.locator('#card-3')).toBeFocused();
@@ -458,7 +464,7 @@ test('a refused hiding says why and takes the old card away', async ({ page }) =
   ] as const) {
     server.refuse = { status, reason };
     await press(page, id, 'Hide as fake');
-    await press(page, id, 'Hide as fake');
+    await agree(page, id);
     await expect(page.locator('.adm-note .problem')).toContainText(text);
     await expect(card(page, id)).toHaveCount(0);
   }
@@ -470,7 +476,7 @@ test('a hiding whose answer is lost keeps the question and can be sent again', a
   await page.goto('/admin');
   await press(page, 9, 'Hide as fake');
   server.refuse = { status: 504 };
-  await press(page, 9, 'Hide as fake');
+  await agree(page, 9);
   await expect(card(page, 9).locator('.problem')).toHaveText('The server is not answering');
   await press(page, 9, 'Hide as fake');
   await expect(page.locator('.adm-none')).toBeVisible();
@@ -482,7 +488,7 @@ test('when the session has ended, nothing of the admin stays on the page', async
   await page.goto('/admin');
   await press(page, 9, 'Hide as fake');
   server.email = undefined;
-  await press(page, 9, 'Hide as fake');
+  await agree(page, 9);
   await expect(page.locator('.form')).toBeVisible();
   await expect(page.getByText('You are signed out. Sign in again.')).toBeVisible();
   await expect(page.locator('.adm-card, .adm-views')).toHaveCount(0);
