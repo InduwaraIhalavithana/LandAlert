@@ -515,6 +515,13 @@ main:has(app-home) {
   justify-self: center;
   width: min(72vw, 19rem);
 }
+/* The room of a map is there before its file is. */
+app-area-map {
+  display: block;
+}
+.chart > app-area-map {
+  aspect-ratio: 404 / 675;
+}
 .chart-name {
   position: absolute;
   top: 3%;
@@ -936,7 +943,8 @@ app-logo {
   }
 }
 /* The page itself arrives a moment after the header. Until then the footer would jump down in front of the reader. */
-main:has(> router-outlet:only-child) + .foot {
+main:has(> router-outlet:only-child) + .foot,
+main:has(> app-warning > app-waiting > [role='status']) + .foot {
   visibility: hidden;
 }
 main > router-outlet + * > .status {
@@ -993,6 +1001,13 @@ main .warnings-page > section {
 .choose .search {
   margin-block: 1.25rem 0.75rem;
 }
+/* In English the two buttons fit beside each other at 412 px only until the font is there. So they stand below each other from the start. */
+@media (max-width: 25.9rem) {
+  :root:lang(en) .choose .buttons {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
 .choose .hint {
   margin-top: 0.625rem;
 }
@@ -1043,6 +1058,10 @@ app-warning-map {
   max-width: 100%;
   height: min(70vh, 30rem);
   margin-inline: auto;
+}
+.island > app-area-map,
+.one-map > app-area-map {
+  min-height: min(70vh, 30rem);
 }
 /* Closer, the map fills its whole panel. */
 .island:has(.near),
@@ -1234,7 +1253,8 @@ app-warning-map {
   .warnings-page {
     grid-template: auto 1fr / minmax(0, 1fr) minmax(20rem, 28rem);
   }
-  .warnings-page > app-warning-map {
+  .warnings-page > app-warning-map,
+  .warnings-page > .island {
     position: sticky;
     top: 1rem;
     grid-row: 1 / span 2;
@@ -1242,6 +1262,9 @@ app-warning-map {
   }
   .island .map {
     height: min(100vh - 9rem, 42rem);
+  }
+  .island > app-area-map {
+    min-height: min(100vh - 9rem, 42rem);
   }
 }
 
@@ -1285,6 +1308,7 @@ main .one section {
   height: 2.75rem;
 }
 .one-area {
+  min-height: 1lh;
   font-size: 1.25rem;
   font-weight: 650;
 }

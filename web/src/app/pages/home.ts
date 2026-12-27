@@ -1,3 +1,4 @@
+import '../shared/together';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { divisionsResource, nameOf, search } from '../api/divisions';

@@ -42,6 +42,9 @@
       [codes]="area.codes()"
       (pick)="choose($event ? [$event] : [])"
     />
+  } @else if (reports.isLoading()) {
+    <!-- The room of the map, so the list below does not jump. No island yet: one without marks would look like no warnings. -->
+    <div class="island"><div class="map" [class.near]="area.codes().length"></div></div>
   }
 
   <section class="found" aria-labelledby="found">

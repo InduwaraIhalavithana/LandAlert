@@ -1,3 +1,4 @@
+import '../shared/together';
 import {
   Component,
   type ElementRef,

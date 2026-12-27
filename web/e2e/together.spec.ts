@@ -1,5 +1,6 @@
 import { expect, troubles } from './base';
 import { test } from './people';
+import { loadedForOffline } from './reports';
 
 /** In the dry zone, away from every town of the sample data. Somewhere else each time, so that no run sees the warnings of another. */
 const start = 8.55 + Math.random() / 10;
@@ -95,7 +96,7 @@ test('without internet a real post is kept, and one whose answer was lost is on 
   await person(context, 'offline');
   await page.goto('/');
   // The page for posting is loaded early, so it opens without internet.
-  await page.waitForLoadState('networkidle');
+  await loadedForOffline(page);
   await context.setOffline(true);
   await page.getByRole('link', { name: 'Post a warning' }).click();
   await page.getByRole('radio', { name: 'Flood' }).check({ force: true });
@@ -107,15 +108,14 @@ test('without internet a real post is kept, and one whose answer was lost is on 
   await context.setOffline(false);
   await page.reload();
   await page.getByRole('link', { name: 'Look at it' }).click();
-  await page.route(
-    '**/api/v1/me/reports',
-    async (route) => {
-      if (route.request().method() !== 'POST') return route.fallback();
-      await route.fetch();
-      await route.abort();
-    },
-    { times: 1 },
-  );
+  // Only the first post: the page also reads this address, at any moment.
+  let lost = false;
+  await page.route('**/api/v1/me/reports', async (route) => {
+    if (lost || route.request().method() !== 'POST') return route.fallback();
+    lost = true;
+    await route.fetch();
+    await route.abort();
+  });
   await page.getByRole('button', { name: 'Yes, send it now' }).click();
   await expect(page.getByText('It did not reach the server')).toBeVisible();
   await page.getByRole('button', { name: 'Yes, send it now' }).click();

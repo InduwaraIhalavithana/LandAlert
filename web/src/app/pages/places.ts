@@ -1,3 +1,4 @@
+import '../shared/together';
 import { HttpClient, httpResource } from '@angular/common/http';
 import {
   Component,

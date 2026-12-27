@@ -1,12 +1,16 @@
 import type { Routes } from '@angular/router';
 import type { Purpose } from './api/account';
 import type { Messages } from './i18n/en';
-import { Home } from './pages/home';
 
 const title = (key: keyof Messages) => ({ title: key });
 
 export const routes: Routes = [
-  { path: '', component: Home, pathMatch: 'full' },
+  {
+    path: '',
+    pathMatch: 'full',
+    data: { early: true },
+    loadComponent: () => import('./pages/home').then((m) => m.Home),
+  },
   {
     path: 'warnings',
     data: title('warningsTitle'),

@@ -80,3 +80,15 @@ export async function fakeReports(page: Page, reports: Report[] = []) {
   });
   return state;
 }
+
+/** Waits until the pages that also open without internet are here: the posting page, and Home when it is not the page on show. */
+export async function loadedForOffline(page: Page) {
+  const pages = new URL(page.url()).pathname === '/' ? 1 : 2;
+  await page.waitForFunction((wanted) => {
+    const atOnce = [...document.querySelectorAll<HTMLLinkElement>('link[rel=modulepreload]')];
+    const later = performance
+      .getEntriesByType('resource')
+      .filter((r) => /\/chunk-[^/]+\.js$/.test(r.name) && !atOnce.some((l) => l.href === r.name));
+    return new Set(later.map((r) => r.name)).size >= wanted;
+  }, pages);
+}
