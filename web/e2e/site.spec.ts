@@ -265,7 +265,7 @@ for (const language of LANGUAGES) {
   test(`the admin log is accessible and fits every screen, ${language}`, async ({ page }) => {
     await fakeAdmin(page);
     for (const theme of THEMES) {
-      await page.goto('/admin');
+      await page.goto('/admin?view=log');
       await page.evaluate(
         ([l, t]) => {
           localStorage.setItem('lang', l);
@@ -291,7 +291,7 @@ test('the admin log shows who, what and when, in Sri Lanka time, page by page', 
 }) => {
   const page = await browser.newPage({ timezoneId: 'America/New_York' });
   await fakeAdmin(page);
-  await page.goto('/admin');
+  await page.goto('/admin?view=log');
   const first = page.locator('.adm-log li').first();
   await expect(first).toContainText('Signed in');
   await expect(first).toContainText(ADMIN);
@@ -381,7 +381,7 @@ test('the admin log says when it is loading and when it failed, and can try agai
     if (status === 503) await route.fulfill({ status });
     else await route.fallback();
   });
-  await page.goto('/admin');
+  await page.goto('/admin?view=log');
   const waiting = page.getByRole('status').getByText('Checking the server');
   await expect(waiting).toBeVisible();
   answer();
@@ -397,7 +397,7 @@ test('the admin log says when it is loading and when it failed, and can try agai
 
 test('when the session has ended, the admin page asks for the password again', async ({ page }) => {
   await fakeAdmin(page);
-  await page.goto('/admin');
+  await page.goto('/admin?view=log');
   await expect(page.locator('.adm-log li')).toHaveCount(50);
   await page.route('**/api/v1/admin/log*', (route) => route.fulfill({ status: 401 }));
   await page.getByRole('button', { name: 'Show older ones' }).click();

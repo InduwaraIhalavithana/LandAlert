@@ -75,6 +75,11 @@ class ReviewTest extends ReportSteps {
         return admin.send(put(REVIEW + "/" + id + "/hidden"), "reason", reason);
     }
 
+    /** Hidden as fake, but it was only a mistake. */
+    private static ResultActions correct(Visitor admin, long id) throws Exception {
+        return admin.send(delete(REVIEW + "/" + id + "/strike"));
+    }
+
     private void strikes(Person p, int count) throws Exception {
         for (int i = 0; i < count; i++) assertEquals(Hidden.HIDDEN, hideDirectly(flood(p), HiddenReason.FAKE));
     }
@@ -217,12 +222,14 @@ class ReviewTest extends ReportSteps {
             admin.send(put(REVIEW + "/" + id + "/hidden").contentType("application/json").content(body)).andExpect(status().isBadRequest());
         for (String wrong : List.of("x", "1 OR 1=1")) {
             admin.send(put(REVIEW + "/{id}/hidden", wrong), "reason", "FAKE").andExpect(status().isBadRequest());
+            admin.send(delete(REVIEW + "/{id}/strike", wrong)).andExpect(status().isBadRequest());
             admin.send(delete(BLOCKED + "/{id}", wrong)).andExpect(status().isBadRequest());
             admin.send(get(REVIEW).param("before", wrong)).andExpect(status().isBadRequest());
             admin.send(get(REVIEW).param("hidden", wrong)).andExpect(status().isBadRequest());
         }
         for (long none : List.of(-1L, Long.MAX_VALUE)) {
             hide(admin, none, "FAKE").andExpect(status().isNotFound()).andExpect(jsonPath("$.reason").value("NO_REPORT"));
+            correct(admin, none).andExpect(status().isNotFound()).andExpect(jsonPath("$.reason").value("NO_REPORT"));
             admin.send(delete(BLOCKED + "/" + none)).andExpect(status().isNotFound()).andExpect(jsonPath("$.reason").value("NOT_BLOCKED"));
         }
         assertNotNull(seen(id));
@@ -305,6 +312,107 @@ class ReviewTest extends ReportSteps {
         assertTrue(reviewed(true, id).get("account").isNull());
     }
 
+    // ---- a fake that was only a mistake ----
+
+    private Object hiddenAt(long id) {
+        return jdbc.sql("SELECT TO_CHAR(hidden_at, 'YYYY-MM-DD HH24:MI:SS.FF6') FROM report WHERE id = ?").param(id).query(String.class).single();
+    }
+
+    @Test void a_corrected_fake_loses_its_strike_and_stays_hidden() throws Exception {
+        Person p = person();
+        long id = flood(p), other = flood(p);
+        Visitor admin = admin();
+        for (long fake : List.of(id, other)) hide(admin, fake, "FAKE").andExpect(status().isNoContent());
+        Object before = hiddenAt(id);
+        for (int i = 0; i < 2; i++) correct(admin, id).andExpect(status().isNoContent());   // a second click
+        assertNull(seen(id));
+        assertNull(reviewed(false, id));
+        JsonNode r = reviewed(true, id);
+        assertEquals("MISTAKE", r.get("hiddenReason").asString());
+        assertEquals(1, r.get("strikes").asInt(), "Only the strike of this one goes");
+        assertEquals("FAKE", reviewed(true, other).get("hiddenReason").asString());
+        assertEquals(before, hiddenAt(id), "How long it is kept counts from here");
+        assertEquals(List.of("HIDDEN_FAKE", "FAKE_CORRECTED"), logged(id));
+        hide(admin, id, "FAKE").andExpect(status().isConflict()).andExpect(jsonPath("$.reason").value("REPORT_HIDDEN"));
+        assertEquals(1, strikesOf(p));
+    }
+
+    @Test void only_one_hidden_as_fake_can_be_corrected() throws Exception {
+        Person p = person();
+        long open = flood(p), mistake = flood(p);
+        strikes(p, 1);
+        Visitor admin = admin();
+        correct(admin, open).andExpect(status().isNotFound()).andExpect(jsonPath("$.reason").value("NO_REPORT"));
+        assertNotNull(seen(open));
+        hide(admin, mistake, "MISTAKE").andExpect(status().isNoContent());
+        correct(admin, mistake).andExpect(status().isNoContent());   // it is what was asked for already
+        assertEquals(List.of("HIDDEN_MISTAKE"), logged(mistake));
+        assertEquals(List.of(), logged(open));
+        assertEquals(1, strikesOf(p));
+    }
+
+    @Test void a_correction_unblocks_only_when_fewer_than_three_strikes_are_left() throws Exception {
+        Person p = person();
+        long first = flood(p), second = flood(p), third = flood(p), fourth = flood(p);
+        for (long id : List.of(first, second, third, fourth)) assertEquals(Hidden.HIDDEN, hideDirectly(id, HiddenReason.FAKE));
+        Visitor admin = admin();
+        correct(admin, second).andExpect(status().isNoContent());
+        p.browser().send(get(STRIKES)).andExpect(jsonPath("$.blocked").value(true)).andExpect(jsonPath("$.strikes.length()").value(3));
+        assertTrue(json(admin.send(get(BLOCKED))).toString().contains("\"account\":" + p.id() + ",\"strikes\":3,"));
+        correct(admin, fourth).andExpect(status().isNoContent());
+        p.browser().send(get(STRIKES)).andExpect(jsonPath("$.blocked").value(false)).andExpect(jsonPath("$.strikes.length()").value(2));
+        assertFalse(json(admin.send(get(BLOCKED))).toString().contains("\"account\":" + p.id() + ","));
+        flood(p);
+    }
+
+    @Test void a_correction_after_the_person_was_unblocked_takes_no_other_strike() throws Exception {
+        Person p = person();
+        long wrong = flood(p);
+        assertEquals(Hidden.HIDDEN, hideDirectly(wrong, HiddenReason.FAKE));
+        strikes(p, 2);
+        Visitor admin = admin();
+        admin.send(delete(BLOCKED + "/" + p.id())).andExpect(status().isNoContent());
+        strikes(p, 1);
+        correct(admin, wrong).andExpect(status().isNoContent());
+        assertEquals("MISTAKE", reviewed(true, wrong).get("hiddenReason").asString());
+        assertEquals(1, strikesOf(p));
+    }
+
+    @Test void a_fake_without_a_person_can_be_corrected_too() throws Exception {
+        Person p = person();
+        long id = flood(p);
+        confirm(id, 1);
+        p.browser().send(MockMvcRequestBuilders.post("/api/v1/me/delete"), "password", PASSWORD).andExpect(status().isNoContent());
+        Visitor admin = admin();
+        hide(admin, id, "FAKE").andExpect(status().isNoContent());
+        correct(admin, id).andExpect(status().isNoContent());
+        assertEquals("MISTAKE", reviewed(true, id).get("hiddenReason").asString());
+        assertEquals(List.of("HIDDEN_FAKE", "FAKE_CORRECTED"), logged(id));
+    }
+
+    @Test void a_correction_is_never_saved_without_its_line_in_the_log() throws Exception {
+        Person p = person();
+        long id = flood(p);
+        assertEquals(Hidden.HIDDEN, hideDirectly(id, HiddenReason.FAKE));
+        AdminLog broken = mock(AdminLog.class);
+        doThrow(new DataAccessResourceFailureException("made up")).when(broken).add(anyLong(), any(), anyLong());
+        ReflectionTestUtils.setField(review, "log", broken);
+        try {
+            correct(admin(), id).andExpect(status().isServiceUnavailable());
+        } finally {
+            ReflectionTestUtils.setField(review, "log", adminLog);
+        }
+        assertEquals("FAKE", reviewed(true, id).get("hiddenReason").asString());
+        assertEquals(1, strikesOf(p));
+    }
+
+    @Test void the_admin_can_report_a_warning_that_nobody_reported() throws Exception {
+        long id = flood(person());
+        assertNull(reviewed(false, id));
+        admin().send(put(FLAGS + "/" + id)).andExpect(status().isNoContent());
+        assertEquals(1, reviewed(false, id).get("flags").asInt());
+    }
+
     // ---- deleting a flagged post ----
 
     @Test void deleting_a_flagged_or_disputed_post_takes_it_off_the_map_but_not_from_the_admin() throws Exception {
@@ -363,6 +471,48 @@ class ReviewTest extends ReportSteps {
         assertTrue(together(8, () -> hide(tabs.get(next.getAndIncrement()), id, "FAKE").andReturn().getResponse().getStatus()).stream().allMatch(a -> a == 204));
         assertEquals(1, strikesOf(p));
         assertEquals(1, logged(id).size());
+    }
+
+    @Test void correcting_one_report_eight_times_at_once_gives_one_line() throws Exception {
+        Person p = person();
+        strikes(p, 1);
+        long id = flood(p);
+        assertEquals(Hidden.HIDDEN, hideDirectly(id, HiddenReason.FAKE));
+        List<Visitor> tabs = new ArrayList<>();
+        Visitor admin = admin();
+        for (int i = 0; i < 8; i++) tabs.add(copy(admin));
+        AtomicInteger next = new AtomicInteger();
+        assertTrue(together(8, () -> correct(tabs.get(next.getAndIncrement()), id).andReturn().getResponse().getStatus()).stream().allMatch(a -> a == 204));
+        assertEquals(1, strikesOf(p));
+        assertEquals(List.of("FAKE_CORRECTED"), logged(id));
+    }
+
+    /** It waits for the person, so it counts the strikes that are left. */
+    @Test void a_post_that_waits_for_the_correction_is_accepted() throws Exception {
+        Person p = person();
+        long wrong = flood(p);
+        assertEquals(Hidden.HIDDEN, hideDirectly(wrong, HiddenReason.FAKE));
+        strikes(p, 2);
+        pauseIsOver(p);
+        limits.clear("report-day", String.valueOf(p.id()));
+        Spot pin = fresh();
+        assertEquals(201, whileWaiting(() -> assertEquals(ReviewRepository.Corrected.CORRECTED, reviews.correct(wrong)),
+            () -> post(p.browser(), "TREE", pin).andReturn().getResponse().getStatus()));
+    }
+
+    @Test void correcting_while_the_account_goes_works_for_both() throws Exception {
+        Visitor admin = admin();
+        for (int i = 0; i < 8; i++) {
+            Person p = person();
+            long id = flood(p);
+            confirm(id, 1);
+            assertEquals(Hidden.HIDDEN, hideDirectly(id, HiddenReason.FAKE));
+            AtomicInteger next = new AtomicInteger();
+            assertEquals(List.of(204, 204), together(2, () -> (next.getAndIncrement() == 0 ? correct(admin, id)
+                : p.browser().send(MockMvcRequestBuilders.post("/api/v1/me/delete"), "password", PASSWORD)).andReturn().getResponse().getStatus()));
+            assertEquals("MISTAKE", reviewed(true, id).get("hiddenReason").asString());
+            assertEquals(0, strikesOf(p));
+        }
     }
 
     @Test void a_post_and_a_vote_that_wait_for_the_third_strike_are_refused() throws Exception {

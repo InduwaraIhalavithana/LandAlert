@@ -2,6 +2,8 @@ import { Injectable, computed, inject } from '@angular/core';
 import { I18n } from '../i18n/i18n';
 
 const ZONE = { timeZone: 'Asia/Colombo' } as const;
+/** Keeps "AM" on the line of its time. */
+const whole = (text: string) => text.replace(/\s(?=[AP]M$)/, '\u00a0');
 const DAY = new Intl.DateTimeFormat('sv', ZONE);
 
 /** Dates and times in the chosen language, always in Sri Lanka time. */
@@ -20,13 +22,15 @@ export class Times {
   });
 
   full(at: string): string {
-    return this.formats().full.format(new Date(at));
+    return whole(this.formats().full.format(new Date(at)));
   }
 
   /** Only the time today, with the date on any other day. */
   short(at: string, now: number): string {
     const date = new Date(at);
-    return DAY.format(date) === DAY.format(now) ? this.formats().clock.format(date) : this.full(at);
+    return DAY.format(date) === DAY.format(now)
+      ? whole(this.formats().clock.format(date))
+      : this.full(at);
   }
 
   ago(at: string, now: number): string {

@@ -12,7 +12,7 @@ import java.util.List;
 @Repository
 public class AdminLog {
     /** A new one also needs a migration for the check in the database, and a text in the website's three languages. */
-    public enum Action { ACCOUNT_MADE, PASSWORD_SET, SIGNED_IN, SIGNED_OUT, HIDDEN_FAKE, HIDDEN_MISTAKE, UNBLOCKED }
+    public enum Action { ACCOUNT_MADE, PASSWORD_SET, SIGNED_IN, SIGNED_OUT, HIDDEN_FAKE, HIDDEN_MISTAKE, FAKE_CORRECTED, UNBLOCKED }
 
     /** {@code about}: the number of the warning, or of the account for UNBLOCKED. Empty for the others. */
     record LogEntry(long id, String who, Action action, Long about, OffsetDateTime doneAt) {}

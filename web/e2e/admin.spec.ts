@@ -13,7 +13,7 @@ test('the admin signs in with the keyboard, sees that in the log and signs out',
   const secret = setting('ADMIN_PASSWORD');
   if (!secret) throw new Error('No ADMIN_PASSWORD in .env: run start-services.bat');
   const email = setting('ADMIN_EMAIL') ?? 'admin@landalert.example';
-  await page.goto('/admin');
+  await page.goto('/admin?view=log');
   await page.getByLabel('Email').fill(email);
   // Not fill(): its error message would repeat the text.
   const box = page.getByLabel('Password', { exact: true });

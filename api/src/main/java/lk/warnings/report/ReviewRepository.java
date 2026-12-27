@@ -34,6 +34,9 @@ class ReviewRepository {
     /** SAME and OTHER: it was hidden before, for the same or for the other reason. */
     enum Hidden { HIDDEN, SAME, OTHER, NONE }
 
+    /** SAME: it was hidden as a mistake already. NONE: not hidden, or gone. */
+    enum Corrected { CORRECTED, SAME, NONE }
+
     static final int PAGE = 50;
     private static final String COLUMNS = """
         SELECT r.*, (SELECT LISTAGG(a.division_code, ',') WITHIN GROUP (ORDER BY a.division_code) FROM report_area a WHERE a.report_id = r.id) AS areas,
@@ -50,11 +53,12 @@ class ReviewRepository {
         + " DESC FETCH FIRST 51 ROWS ONLY) page ON page.n = r.id ORDER BY r.id DESC";
 
     private final JdbcClient jdbc;
-    private final SimpleJdbcCall hide, unblock, told;
+    private final SimpleJdbcCall hide, correct, unblock, told;
 
     ReviewRepository(JdbcClient jdbc, DataSource database) {
         this.jdbc = jdbc;
         hide = rule(database, "hide", in("p_id", Types.NUMERIC), in("p_reason", Types.VARCHAR), new SqlOutParameter("p_result", Types.VARCHAR));
+        correct = rule(database, "correct", in("p_id", Types.NUMERIC), new SqlOutParameter("p_result", Types.VARCHAR));
         unblock = rule(database, "unblock", in("p_user", Types.NUMERIC), new SqlOutParameter("p_result", Types.VARCHAR));
         told = rule(database, "told", in("p_ids", Types.VARCHAR));
     }
@@ -70,6 +74,10 @@ class ReviewRepository {
 
     Hidden hide(long id, Report.HiddenReason reason) {
         return Hidden.valueOf((String) hide.execute(id, reason.name()).get("p_result"));
+    }
+
+    Corrected correct(long id) {
+        return Corrected.valueOf((String) correct.execute(id).get("p_result"));
     }
 
     /** False when this person is not blocked. */

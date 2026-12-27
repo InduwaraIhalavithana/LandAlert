@@ -44,6 +44,13 @@ class ReviewAdminController {
         reviews.hide(SignedIn.userId(request), id, body.reason());
     }
 
+    /** It was hidden as fake but was only a mistake. The warning stays hidden. */
+    @DeleteMapping("/reports/{id}/strike")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void correct(@PathVariable long id, HttpServletRequest request) {
+        reviews.correct(SignedIn.userId(request), id);
+    }
+
     @GetMapping("/blocked")
     List<Strikes.Blocked> blocked() {
         return reviews.blocked();
