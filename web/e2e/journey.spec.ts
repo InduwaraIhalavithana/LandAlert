@@ -1,8 +1,18 @@
 import { expect, test } from './base';
-import { code } from './people';
+import { code, sender } from './people';
 
 // Uses the real server and its test inbox. Nothing is recorded, because passwords are typed.
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
+
+/** The account of this test. The sample data is refused while there is one, so it goes also when the test failed. */
+let mine = { email: '', passwords: [''] };
+test.afterEach(async ({ context }, { status, expectedStatus }) => {
+  if (status === expectedStatus) return;
+  const send = await sender(context);
+  for (const password of mine.passwords)
+    if ((await send('POST', '/session', { email: mine.email, password })).ok())
+      await send('POST', '/me/delete', { password });
+});
 
 test('a person signs up, saves places, changes the password and deletes the account, with the keyboard only', async ({
   page,
@@ -12,6 +22,7 @@ test('a person signs up, saves places, changes the password and deletes the acco
   const id = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
   const email = `journey${id}@example.com`;
   const [first, second] = [`first ${id}`, `second ${id}`];
+  mine = { email, passwords: [first, second] };
   const enter = (name: string) => page.getByRole('button', { name, exact: true }).press('Enter');
   const button = (name: string) =>
     page.getByRole('main').getByRole('button', { name, exact: true });

@@ -323,6 +323,40 @@ test('a refused place says why in the chosen language, keeps what was typed, and
   await expect(page.locator('#area')).toHaveValue('matale');
 });
 
+test('saving an area waits for its spot, and asks again when that did not arrive', async ({
+  page,
+}) => {
+  const state = await fake(page);
+  let arrive: (how: 'continue' | 'abort') => void = () => undefined;
+  await page.route('**/spots.json', async (route) => {
+    const how = await new Promise<'continue' | 'abort'>((done) => (arrive = done));
+    await route[how]();
+  });
+  await page.goto('/places');
+  await add(page).click();
+  await page.locator('#place').fill('Shop');
+  const asked = () => page.waitForRequest('**/spots.json');
+  let request = asked();
+  await way(page, 'List of areas').check();
+  await request;
+  await page.locator('#area').fill('matale');
+  await page.locator('#area').press('Enter');
+  const wait = page.getByRole('button', { name: 'Please wait' });
+  await save(page).click();
+  await expect(wait).toBeVisible();
+  await expect(page.getByText('Choose where the place is.')).toHaveCount(0);
+  arrive('abort');
+  await expect(page.locator('app-trouble')).toContainText('The server is not answering');
+  request = asked();
+  await save(page).click();
+  await request;
+  await wait.click({ force: true });
+  expect(state.sent).toEqual([]);
+  arrive('continue');
+  await expect(page.locator('.place').filter({ hasText: 'Shop' })).toBeVisible();
+  expect(state.sent).toMatchObject([{ body: { name: 'Shop', reach: 'AREA' } }]);
+});
+
 test('a place can be changed and deleted, and one deleted elsewhere disappears', async ({
   page,
 }) => {

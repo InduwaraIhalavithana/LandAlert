@@ -9,10 +9,11 @@ Disaster warnings from people in your area of Sri Lanka, in Sinhala, Tamil and E
 confirm, everyone near the place is alerted. A student project that runs on one computer. **The warnings are not official.
 In danger, call 117.**
 
-**State:** phases 1 (foundations) and 2 (accounts, places and admin) are built. The site opens in three languages with
+**State:** phases 1 (foundations), 2 (accounts, places and admin) and 3 (warnings) are built. The site opens in three languages with
 light and dark themes and shows the 340 Divisional Secretariat divisions from its database. A person can make an account, save up to
-five places, set a new password and delete everything again. Phase 3 (warnings) is being built: everyone can see them on a map, as a
-list and for each saved place, and people with an account can post what is within 2 km of them and vote on it. The admin checks reported and disputed warnings, hides bad ones and unblocks people. **No alerts are sent yet.**
+five places, set a new password and delete everything again. Everyone can see the warnings on a map, as a list and for each saved
+place, and people with an account can post what is within 2 km of them and vote on it. The admin checks reported and disputed
+warnings, hides bad ones and unblocks people. **No alerts are sent yet:** they are phase 4.
 
 ## Run it (Windows)
 
@@ -99,6 +100,7 @@ Needs Java 17 and Node 22. The tests start their own throwaway Oracle, so **stop
 | Web checks | `web/` | `npm ci`, then `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` |
 | Live reload | `web/` | `docker compose stop web`, then `npm start` |
 | Whole-site tests (site running) | `web/` | `npm run e2e` |
+| Everyone in one journey: guest, new and older accounts, someone blocked, the admin (load the sample data before each run) | `web/` | `npm run e2e:samples` |
 | Mail and database stopped and back (site running, about a minute) | `web/` | `npm run e2e:stop`, alone: it stops the site's own containers for a moment |
 | Before a commit | project folder | `bash scripts/check-repo.sh` |
 
