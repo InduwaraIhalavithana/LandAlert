@@ -2,6 +2,7 @@ package lk.warnings.report;
 
 import lk.warnings.admin.AdminLog;
 import lk.warnings.admin.AdminLog.Action;
+import lk.warnings.report.ReviewRepository.Corrected;
 import lk.warnings.report.ReviewRepository.Hidden;
 import lk.warnings.report.ReviewRepository.Review;
 import lk.warnings.web.Refused;
@@ -47,6 +48,15 @@ class ReviewService {
             case OTHER -> throw new Refused(HttpStatus.CONFLICT, Refused.Reason.REPORT_HIDDEN, "This warning was already hidden for the other reason.");
             case NONE -> throw ReportService.ended();
         }
+    }
+
+    /** A warning hidden as fake was only a mistake: it stays hidden and its strike goes. The public list does not change. */
+    void correct(long admin, long id) {
+        transaction.executeWithoutResult(t -> {
+            Corrected result = reviews.correct(id);
+            if (result == Corrected.NONE) throw ReportService.ended();
+            if (result == Corrected.CORRECTED) log.add(admin, Action.FAKE_CORRECTED, id);
+        });
     }
 
     List<Strikes.Blocked> blocked() {

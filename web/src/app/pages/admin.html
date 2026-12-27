@@ -2,48 +2,40 @@
 
 <app-waiting [on]="account.session" />
 @if (who()?.admin) {
-  <div class="split adm-page">
-    <div class="card adm-me">
-      <strong>{{ t().signedInAs }}</strong>
-      <p>{{ who()?.email }}</p>
-      <ng-container [ngTemplateOutlet]="out" />
-    </div>
-    <section aria-labelledby="log">
-      <h2 id="log">{{ t().adminLogTitle }}</h2>
-      <div>
-        <p class="under">{{ t().adminLogText }}</p>
-        <ol class="adm-log">
-          @for (entry of entries(); track entry.id) {
-            <li class="card">
-              <app-icon [name]="actions[entry.action].icon" />
-              <strong>{{ t()[actions[entry.action].text] }} {{ entry.about }}</strong>
-              <span>{{ entry.who }}</span>
-              <time [attr.datetime]="entry.doneAt">{{ times.full(entry.doneAt) }}</time>
-            </li>
-          }
-        </ol>
-        <app-trouble [text]="send.problemText()" />
-        @if (!entries().length && send.busy()) {
-          <div class="card status" role="status">
-            <app-icon class="spin" name="refresh" />
-            <p>
-              <strong>{{ t().statusLoading }}</strong>
-            </p>
-          </div>
-        } @else if (!entries().length && send.problem()) {
-          <button type="button" class="button" (click)="load()">{{ t().retry }}</button>
-        } @else if (more()) {
-          <button
-            type="button"
-            class="button"
-            [attr.aria-disabled]="send.busy()"
-            (click)="load(entries().at(-1)?.id)"
-          >
-            {{ send.busy() ? t().wait : t().adminOlder }}
-          </button>
-        }
-      </div>
-    </section>
+  <nav class="adm-views" [attr.aria-label]="t().adminTitle">
+    @for (v of views; track v.view) {
+      <a
+        routerLink="/admin"
+        [queryParams]="$first ? {} : { view: v.view }"
+        [attr.aria-current]="v === now() ? 'page' : null"
+        ><app-icon [name]="v.icon" />{{ t()[v.name] }}</a
+      >
+    }
+  </nav>
+  <section class="adm-view" aria-labelledby="view">
+    @if (now(); as v) {
+      <h2 id="view">{{ t()[v.title] }}</h2>
+    }
+    @switch (now()?.view) {
+      @case ('check') {
+        <app-admin-reviews />
+      }
+      @case ('hidden') {
+        <app-admin-reviews [hidden]="true" />
+      }
+      @case ('blocked') {
+        <app-admin-blocked />
+      }
+      @case ('log') {
+        <app-admin-log />
+      }
+    }
+  </section>
+  <div class="card adm-me">
+    <p>
+      <strong>{{ t().signedInAs }}</strong>{{ who()?.email }}
+    </p>
+    <ng-container [ngTemplateOutlet]="out" />
   </div>
 } @else if (who()) {
   <div class="card status">
@@ -53,7 +45,6 @@
     </p>
     <ng-container [ngTemplateOutlet]="out" />
   </div>
-  <app-trouble [text]="send.problemText()" />
 } @else if (account.session.hasValue()) {
   <p class="lead">{{ t().adminLead }}</p>
   <app-sign-in-form [links]="false" (done)="toTop()" />
@@ -63,4 +54,7 @@
   <button type="button" class="button" [attr.aria-disabled]="send.busy()" (click)="leave()">
     {{ t().signOut }}
   </button>
+  @if (send.problem()) {
+    <app-trouble [text]="send.problemText()" />
+  }
 </ng-template>

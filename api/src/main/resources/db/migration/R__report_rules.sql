@@ -28,6 +28,10 @@ CREATE OR REPLACE PACKAGE report_rules AS
      MISTAKE does not. p_result: HIDDEN, SAME (it was hidden for this reason before), OTHER (for the other one) or NONE. */
   PROCEDURE hide(p_id NUMBER, p_reason VARCHAR2, p_result OUT VARCHAR2);
 
+  /* For the admin: a report hidden as fake was only a mistake. It stays hidden, and its strike is taken away if there still is one.
+     p_result: CORRECTED, SAME (it was hidden as a mistake already) or NONE (not hidden, or gone). */
+  PROCEDURE correct(p_id NUMBER, p_result OUT VARCHAR2);
+
   /* 1 when a person has so many strikes that they may not post or vote, otherwise 0. */
   FUNCTION blocked(p_user NUMBER) RETURN NUMBER;
 
@@ -241,6 +245,28 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
   EXCEPTION
     WHEN NO_DATA_FOUND THEN p_result := 'NONE';
   END hide;
+
+  PROCEDURE correct(p_id NUMBER, p_result OUT VARCHAR2) IS
+    r        report%ROWTYPE;
+    v_poster report.user_id%TYPE;
+  BEGIN
+    -- The person first, as in hide: whoever counts their strikes at this moment waits for this one to go.
+    SELECT user_id INTO v_poster FROM report WHERE id = p_id;
+    IF v_poster IS NOT NULL AND NOT locked(v_poster) THEN v_poster := NULL; END IF;
+    SELECT * INTO r FROM report WHERE id = p_id FOR UPDATE;
+    IF r.hidden_at IS NULL THEN
+      p_result := 'NONE';
+    ELSIF r.hidden_reason = 'MISTAKE' THEN
+      p_result := 'SAME';
+    ELSE
+      -- Not hidden_at: how long the report is kept counts from there.
+      UPDATE report SET hidden_reason = 'MISTAKE' WHERE id = p_id;
+      DELETE FROM strike WHERE report_id = p_id;
+      p_result := 'CORRECTED';
+    END IF;
+  EXCEPTION
+    WHEN NO_DATA_FOUND THEN p_result := 'NONE';
+  END correct;
 
   PROCEDURE unblock(p_user NUMBER, p_result OUT VARCHAR2) IS
   BEGIN

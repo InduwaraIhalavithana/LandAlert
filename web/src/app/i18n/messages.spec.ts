@@ -39,6 +39,7 @@ describe.each([
     expect(texts.a12).toContain(texts.keptTitle);
     expect(texts.a13).toContain(texts.voteNotTrue);
     expect(texts.a13).toContain(texts.flagOpen);
+    expect(texts.checkText).toContain(texts.flagOpen);
     expect(texts.mapDownPost).toContain(texts.whereHere);
     expect(texts.stateConfirmedText).toContain(texts.voteSeen);
     expect(texts.stateConfirmedLess).toContain(texts.voteSeen);

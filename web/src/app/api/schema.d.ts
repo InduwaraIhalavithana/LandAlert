@@ -356,6 +356,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/reports/{id}/strike": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["correct"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/blocked/{account}": {
         parameters: {
             query?: never;
@@ -553,7 +569,7 @@ export interface components {
             id?: number;
             who?: string;
             /** @enum {string} */
-            action?: "ACCOUNT_MADE" | "PASSWORD_SET" | "SIGNED_IN" | "SIGNED_OUT" | "HIDDEN_FAKE" | "HIDDEN_MISTAKE" | "UNBLOCKED";
+            action?: "ACCOUNT_MADE" | "PASSWORD_SET" | "SIGNED_IN" | "SIGNED_OUT" | "HIDDEN_FAKE" | "HIDDEN_MISTAKE" | "FAKE_CORRECTED" | "UNBLOCKED";
             /** Format: int64 */
             about?: number;
             /** Format: date-time */
@@ -1148,6 +1164,26 @@ export interface operations {
         };
     };
     deleteReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    correct: {
         parameters: {
             query?: never;
             header?: never;

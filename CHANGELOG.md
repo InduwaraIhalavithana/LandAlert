@@ -2,6 +2,10 @@
 
 ## Phase 3: community warnings (being built)
 
+- The admin's page has four views. "To check" lists what people reported or disputed, with its votes, reports and the strikes of the person, who is only a number.
+  "Hidden" lists what the admin hid, "Blocked" the people who may not post, and "Log" everything the admin did. Each step is asked about first, with what it does.
+- A warning hidden as fake can be changed to a mistake: it stays hidden, and its strike is taken away. This is in the admin log too. The other way is not possible.
+- "AM" and "PM" stay on the same line as their time, on every page.
 - People can post: what, where they are or a spot nearby on the street map, and "Is it this one?" when the same is already marked. For a vehicle accident, 1990 and
   119 come first. The page says that it is not a rescue service and that everyone sees the spot.
 - On the page of a warning, people nearby vote and can change their vote, take back their own warning, or report a bad one. Someone who is blocked is told why.
@@ -26,7 +30,7 @@
 - Anyone signed in can flag a bad warning, up to 20 times a day. Only the admin sees it. The admin gets a mail about flagged and disputed warnings, at most
   every 10 minutes and once for each warning. It is tried again when mail was down.
 - The admin can hide any warning at once, as a fake or as a mistake. Each fake gives the poster a strike. Three strikes stop posting and voting until the admin
-  unblocks the person, who can see why. Each of these is in the admin log. The page for it comes later.
+  unblocks the person, who can see why. Each of these is in the admin log.
 - A flagged or disputed post that its poster deletes leaves the map, and the admin can still give the strike. Such posts are kept for 7 days, hidden ones for 30.
 - When an account is deleted, its confirmed posts stay without the person and the others are deleted.
 - Sample data for a demo, with `load-sample-data.bat`: 300 made-up people, their places, and 565 warnings of every type and state, always with fresh times. Each is

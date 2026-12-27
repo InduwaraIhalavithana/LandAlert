@@ -2364,15 +2364,147 @@ app-street-map {
 }
 
 /* Admin */
-.adm-page {
+.adm-views {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+.adm-views a {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--panel-line);
+  border-radius: 0.75rem;
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 650;
+  line-height: 1.3;
+  text-decoration: none;
+  transition: background var(--quick);
+}
+.adm-views app-icon {
+  color: var(--accent);
+}
+.adm-views a:hover {
+  background: var(--tint);
+}
+.adm-views a[aria-current] {
+  border-color: var(--call);
+  background: var(--call);
+  color: #fff;
+}
+.adm-views a[aria-current] app-icon {
+  color: inherit;
+}
+.adm-view {
   margin-top: 1.5rem;
 }
-.adm-me {
-  align-self: start;
-  overflow-wrap: anywhere;
+/* What was done stays in sight, however far down the card was. */
+.adm-note {
+  position: sticky;
+  z-index: 1;
+  top: 0.5rem;
 }
-.adm-me .button {
-  margin-top: 0.875rem;
+.adm-note:focus {
+  outline: none;
+}
+.adm-note .card {
+  display: block;
+  max-width: 32rem;
+  margin-top: 1rem;
+}
+.adm-note .said {
+  display: flex;
+}
+.adm-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+.adm-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr;
+  gap: 0.625rem 0.875rem;
+  padding: 0.875rem 1rem;
+}
+.adm-card > app-icon {
+  align-self: start;
+}
+.adm-card h3 {
+  align-self: center;
+  scroll-margin-top: 6rem;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.adm-card h3 + p {
+  color: var(--soft);
+}
+.adm-chips,
+.adm-card dl,
+.adm-card .sure,
+.adm-card .buttons {
+  grid-column: 1 / -1;
+}
+.adm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  font-size: 0.9375rem;
+}
+.adm-chips .over {
+  background: var(--tint);
+}
+.adm-card dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 0.5rem 1rem;
+  margin: 0;
+}
+.adm-card dt {
+  color: var(--soft);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.adm-card dd {
+  margin: 0;
+  font-weight: 650;
+}
+.adm-strikes {
+  display: block;
+  color: var(--soft);
+  font-weight: 400;
+}
+.adm-card .buttons,
+.adm-card .sure {
+  align-self: end;
+}
+.adm-card .sure {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.adm-none {
+  display: flex;
+  gap: 0.75rem;
+  max-width: 32rem;
+}
+.adm-none app-icon {
+  color: var(--accent);
+}
+.adm-me {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-top: 2rem;
+  overflow-wrap: anywhere;
 }
 .adm-log {
   display: grid;
@@ -2409,9 +2541,18 @@ app-street-map {
     grid-column: 3;
   }
 }
-@media (min-width: 60rem) {
-  .adm-page > .adm-me {
-    order: 1;
+@media (min-width: 48rem) {
+  .adm-views {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .adm-views a {
+    padding-inline: 1.25rem;
+  }
+}
+@media (max-width: 24rem) {
+  .adm-views {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

@@ -1,0 +1,140 @@
+<p class="under">{{ hidden() ? t().hiddenText : t().checkText }}</p>
+<div class="adm-note" id="note" tabindex="-1">
+  <div role="status">
+    @if (done(); as text) {
+      <p class="card said"><app-icon name="check" />{{ t()[text] }}</p>
+    }
+  </div>
+  @if (!open() && act.problem()) {
+    <app-trouble class="card" [text]="act.problemText()" />
+  }
+</div>
+<ul class="adm-cards">
+  @for (r of cards(); track r.id) {
+    <li class="card adm-card">
+      <app-icon class="warning-type" [name]="r.icon" />
+      <div>
+        <h3 tabindex="-1" [id]="'card-' + r.id">{{ r.name }} {{ r.id }}</h3>
+        <p>{{ r.areas }}</p>
+      </div>
+      <p class="adm-chips">
+        @if (r.hiddenAt) {
+          <span class="state" [class.confirmed]="r.hiddenReason === 'FAKE'"
+            ><app-icon name="eye-off" />{{
+              r.hiddenReason === 'FAKE' ? t().chipFake : t().chipMistake
+            }}</span
+          >
+        }
+        @if (r.flaggedAt) {
+          <span class="state"><app-icon name="flag" />{{ t().chipReported }}</span>
+        }
+        @if (r.disputedAt) {
+          <span class="state"><app-icon name="help" />{{ t().stateDisputed }}</span>
+        }
+        @if (r.ended && !r.hiddenAt) {
+          <span class="state over"><app-icon name="check" />{{ t().chipEnded }}</span>
+        }
+        @if (r.sample) {
+          <span class="sample">{{ t().sample }}</span>
+        }
+      </p>
+      <dl>
+        <div>
+          <dt>{{ t().factPosted }}</dt>
+          <dd>
+            <time [attr.datetime]="r.postedAt">{{ times.short(r.postedAt, reports.now()) }}</time>
+          </dd>
+        </div>
+        <div>
+          @if (r.hiddenAt; as at) {
+            <dt>{{ t().factHidden }}</dt>
+            <dd>
+              <time [attr.datetime]="at">{{ times.short(at, reports.now()) }}</time>
+            </dd>
+          } @else {
+            <dt>{{ r.ended ? t().chipEnded : t().factEnds }}</dt>
+            <dd>
+              <time [attr.datetime]="r.endsAt">{{ times.short(r.endsAt, reports.now()) }}</time>
+            </dd>
+          }
+        </div>
+        <div>
+          <dt>{{ t().factConfirmed }}</dt>
+          <dd>{{ i18n.count('{count}', r.confirmations) }}</dd>
+        </div>
+        <div>
+          <dt>{{ t().voteNotTrue }}</dt>
+          <dd>{{ i18n.count('{count}', r.notTrue) }}</dd>
+        </div>
+        <div>
+          <dt>{{ t().factReports }}</dt>
+          <dd>{{ i18n.count('{count}', r.flags) }}</dd>
+        </div>
+        <div>
+          <dt>{{ t().account }}</dt>
+          <dd>
+            @if (r.account) {
+              {{ r.account }}
+              <span class="adm-strikes"
+                >{{ t().strikes }}:&nbsp;{{ i18n.count('{count}', r.strikes) }}</span
+              >
+            } @else {
+              {{ t().accountGone }}
+            }
+          </dd>
+        </div>
+      </dl>
+      @if (open()?.id === r.id) {
+        @let step = open()!.step;
+        <div class="sure">
+          <p id="sure" tabindex="-1">
+            <strong>{{ t()[steps[step].sure] }}</strong>
+            {{ step === 'CORRECT' ? t().effectStays : t().effectHide }} {{ t()[effect(r, step)] }}
+          </p>
+          <app-trouble [text]="act.problemText()" />
+          <div class="buttons">
+            <button
+              type="button"
+              class="button"
+              [attr.aria-disabled]="act.busy()"
+              (click)="go(r, step)"
+            >
+              {{ act.busy() ? t().wait : t()[steps[step].button] }}
+            </button>
+            <button type="button" class="button second" (click)="cancel(r.id, step)">
+              {{ t().cancel }}
+            </button>
+          </div>
+        </div>
+      } @else {
+        <div class="buttons">
+          @for (step of r.steps; track step) {
+            <button
+              type="button"
+              class="button second"
+              [id]="'ask-' + r.id + '-' + step"
+              [attr.aria-label]="t()[steps[step].button] + ': ' + r.name + ' ' + r.id"
+              (click)="show(r.id, step)"
+            >
+              {{ t()[steps[step].button] }}
+            </button>
+          }
+          @if (r.active) {
+            <a
+              [routerLink]="['/warnings', r.id]"
+              [attr.aria-label]="t().seeWarning + ': ' + r.name + ' ' + r.id"
+              >{{ t().seeWarning }}</a
+            >
+          }
+        </div>
+      }
+    </li>
+  }
+</ul>
+<app-list-end
+  [send]="send"
+  [empty]="!cards().length"
+  [more]="more()"
+  [none]="hidden() ? t().hiddenNone : t().checkNone"
+  (wanted)="load()"
+/>
