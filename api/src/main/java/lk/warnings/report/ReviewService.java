@@ -59,6 +59,22 @@ class ReviewService {
         });
     }
 
+    /** Sends the alert although the warning is not confirmed. The public list does not change. */
+    void approve(long admin, long id) {
+        transaction.executeWithoutResult(t -> {
+            switch (reviews.approve(id)) {
+                case APPROVED -> log.add(admin, Action.PUSH_APPROVED, id);
+                case SAME -> { }
+                case NO -> throw new Refused(HttpStatus.CONFLICT, Refused.Reason.NO_ALERT, "The alert can only be sent for a real warning that nobody has confirmed, disputed or cleared yet.");
+                case NONE -> throw ReportService.ended();
+            }
+        });
+    }
+
+    ReviewRepository.AlertState alert(long id) {
+        return reviews.alert(id);
+    }
+
     List<Strikes.Blocked> blocked() {
         return strikes.blocked();
     }

@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -14,9 +15,14 @@ import java.util.Optional;
 class AlertRepository {
     enum Kind { WARNING, CLEARED, HIDDEN }
 
-    /** What is needed to send one message. {@code mayHave}: an earlier try may have arrived. {@code life}: seconds in which it is still of use. */
+    /** What is needed to send one message. {@code approved}: by the admin, and nobody has confirmed it yet. {@code mayHave}: an earlier try may have arrived. {@code life}: seconds in which it is still of use. */
     record Message(long id, long device, String endpoint, String browserKey, String secret, String language, long report, Kind kind, String type,
-                   String place, boolean wholeArea, int tries, boolean mayHave, long life) {}
+                   String place, boolean wholeArea, int tries, boolean mayHave, long life, boolean approved) {}
+
+    /** One that never arrived. {@code answer}: what the push service said, empty when it said nothing. */
+    record Failed(long id, long report, String type, Kind kind, OffsetDateTime doneAt, int tries, Integer answer) {}
+
+    static final int PAGE = 50;
 
     /** The warning that an alert is about. */
     private record About(long id, String type, BigDecimal latitude, BigDecimal longitude, long poster) {}
@@ -35,7 +41,7 @@ class AlertRepository {
     private static final String DUE = " CASE WHEN m.state = 'WAITING' THEN m.next_try_at END <= SYSTIMESTAMP AND (m.busy_until IS NULL OR m.busy_until <= SYSTIMESTAMP) AND " + SENDABLE;
 
     private static final String MESSAGE = """
-        SELECT m.device_id, v.endpoint, v.browser_key, v.secret, v.language, r.id AS report, a.kind, r.type_code, p.name, p.reach_km, m.tries,
+        SELECT m.device_id, v.endpoint, v.browser_key, v.secret, v.language, r.id AS report, a.kind, r.type_code, p.name, p.reach_km, m.tries, NVL2(r.approved_at, NVL2(r.confirmed_at, 0, 1), 0) AS approved,
           ROUND((CAST(SYS_EXTRACT_UTC(CASE a.kind WHEN 'WARNING' THEN r.ends_at ELSE a.made_at + %s END) AS DATE) - CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE)) * 86400) AS life
         FROM delivery m JOIN device v ON v.id = m.device_id JOIN alert a ON a.id = m.alert_id JOIN report r ON r.id = a.report_id LEFT JOIN place p ON p.id = m.place_id
         WHERE m.id = ?""".formatted(FOLLOW_UP);
@@ -130,7 +136,7 @@ class AlertRepository {
             .params(ONE_TRY.toSeconds(), id).update();
         return jdbc.sql(MESSAGE).param(id).query((row, n) -> new Message(id, row.getLong("device_id"), row.getString("endpoint"),
                 row.getString("browser_key"), row.getString("secret"), row.getString("language"), row.getLong("report"), Kind.valueOf(row.getString("kind")),
-                row.getString("type_code"), row.getString("name"), row.getString("reach_km") == null, row.getInt("tries"), mayHave.get(), row.getLong("life"))).optional();
+                row.getString("type_code"), row.getString("name"), row.getString("reach_km") == null, row.getInt("tries"), mayHave.get(), row.getLong("life"), row.getBoolean("approved"))).optional();
     }
 
     void sent(long id, int answer) {
@@ -152,6 +158,16 @@ class AlertRepository {
     /** The push service does not know this browser any more. Its messages go too. Not when it has a new address since. */
     void gone(long device, String endpoint) {
         jdbc.sql("DELETE FROM device WHERE id = ? AND endpoint = ?").params(device, endpoint).update();
+    }
+
+    /** One more than a page, so the caller knows whether there are more. */
+    List<Failed> failed(long before) {
+        return jdbc.sql("""
+            SELECT d.id, a.report_id AS report, r.type_code AS type, a.kind, d.done_at, d.tries, d.answer
+            FROM (SELECT CASE WHEN state = 'FAILED' THEN id END AS n FROM delivery WHERE CASE WHEN state = 'FAILED' THEN id END < ?
+              ORDER BY CASE WHEN state = 'FAILED' THEN id END DESC FETCH FIRST 51 ROWS ONLY) page
+            JOIN delivery d ON d.id = page.n JOIN alert a ON a.id = d.alert_id JOIN report r ON r.id = a.report_id ORDER BY d.id DESC""")
+            .param(before).query(Failed.class).list();
     }
 
     /** Gives up what is no longer of use, unless it is being sent right now. One that was tried and never got through is a failure. */

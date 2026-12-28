@@ -16,8 +16,8 @@ CREATE OR REPLACE PACKAGE report_rules AS
      BLOCKED (the person may not vote) or NONE (ended or never there). No answer at all: the account is gone. */
   PROCEDURE vote(p_user NUMBER, p_id NUMBER, p_vote VARCHAR2, p_result OUT VARCHAR2);
 
-  /* Deletes a person's own report. A flagged or disputed one only ends, so that the admin can still judge it.
-     p_result: DELETED, CONFIRMED (too late) or NONE (not theirs, ended or never there). */
+  /* Deletes a person's own report, unless someone confirmed it or the admin sent an alert about it. A flagged or disputed one only ends, so that the admin can still judge it.
+     p_result: DELETED, CONFIRMED (too late, one of the two) or NONE (not theirs, ended or never there). */
   PROCEDURE withdraw(p_user NUMBER, p_id NUMBER, p_result OUT VARCHAR2);
 
   /* Tells the admin that a report is bad. Changes nothing for anyone else. p_result: FLAGGED (also the second time), OWN or NONE.
@@ -32,6 +32,10 @@ CREATE OR REPLACE PACKAGE report_rules AS
      p_result: CORRECTED, SAME (it was hidden as a mistake already) or NONE (not hidden, or gone). */
   PROCEDURE correct(p_id NUMBER, p_result OUT VARCHAR2);
 
+  /* For the admin: sends the alert now, for a report that is not confirmed yet. Changes nothing on the map. p_result: APPROVED,
+     SAME (the admin did so before), NO (confirmed, disputed, cleared or a sample) or NONE (ended, hidden or never there). */
+  PROCEDURE approve(p_id NUMBER, p_result OUT VARCHAR2);
+
   /* 1 when a person has so many strikes that they may not post or vote, otherwise 0. */
   FUNCTION blocked(p_user NUMBER) RETURN NUMBER;
 
@@ -41,7 +45,7 @@ CREATE OR REPLACE PACKAGE report_rules AS
   /* Remembers that a mail to the admin counted these reports. */
   PROCEDURE told(p_ids VARCHAR2);
 
-  /* Call it before an account is deleted, in the same transaction. Reports that someone confirmed stay, and so do
+  /* Call it before an account is deleted, in the same transaction. Reports that someone confirmed or the admin sent an alert about stay, and so do
      the person's votes on others, both without the person. */
   PROCEDURE forget(p_user NUMBER);
 
@@ -69,7 +73,7 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
     RETURN r.hidden_at IS NOT NULL OR r.ends_at <= SYSTIMESTAMP;
   END over;
 
-  -- People have to be told: that it is confirmed (WARNING), and afterwards, only when they were told that, that it is over (CLEARED) or was
+  -- People have to be told: that it is confirmed or approved (WARNING), and afterwards, only when they were told that, that it is over (CLEARED) or was
   -- wrong (HIDDEN). Each once. The sending comes later, outside of this lock. Nobody is ever told about a sample.
   PROCEDURE tell(r report%ROWTYPE, p_kind VARCHAR2) IS
   BEGIN
@@ -162,7 +166,7 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
 
     v_now := SYSTIMESTAMP;
     v_before := r.confirmed_at IS NOT NULL;
-    v_alone := v_own AND r.last_confirmed_at IS NULL; -- nobody else ever counted on it
+    v_alone := v_own AND r.last_confirmed_at IS NULL AND r.approved_at IS NULL; -- nobody else ever counted on it
     IF v_mine.id IS NULL THEN
       SELECT CASE WHEN created_at <= v_now - INTERVAL '1' DAY THEN 1 ELSE 0 END INTO v_mine.counts FROM app_user WHERE id = p_user;
       IF v_alone THEN v_mine.counts := 1; END IF; -- they could also delete it
@@ -208,7 +212,7 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
     IF over(r) THEN
       p_result := 'NONE';
     -- Not the count: that goes down again when someone changes their vote.
-    ELSIF r.last_confirmed_at IS NOT NULL THEN
+    ELSIF r.last_confirmed_at IS NOT NULL OR r.approved_at IS NOT NULL THEN
       p_result := 'CONFIRMED';
     ELSIF r.flagged_at IS NOT NULL OR r.disputed_at IS NOT NULL THEN
       UPDATE report SET ends_at = SYSTIMESTAMP WHERE id = p_id;
@@ -283,6 +287,26 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
     WHEN NO_DATA_FOUND THEN p_result := 'NONE';
   END correct;
 
+  PROCEDURE approve(p_id NUMBER, p_result OUT VARCHAR2) IS
+    r report%ROWTYPE;
+  BEGIN
+    -- Waits for a vote that is being saved at this moment, and then sees what became of the report.
+    SELECT * INTO r FROM report WHERE id = p_id FOR UPDATE;
+    IF over(r) THEN
+      p_result := 'NONE';
+    ELSIF r.approved_at IS NOT NULL THEN
+      p_result := 'SAME';
+    ELSIF r.sample = 1 OR r.confirmed_at IS NOT NULL OR r.disputed_at IS NOT NULL OR r.cleared_at IS NOT NULL THEN
+      p_result := 'NO';
+    ELSE
+      UPDATE report SET approved_at = SYSTIMESTAMP WHERE id = p_id;
+      tell(r, 'WARNING');
+      p_result := 'APPROVED';
+    END IF;
+  EXCEPTION
+    WHEN NO_DATA_FOUND THEN p_result := 'NONE';
+  END approve;
+
   PROCEDURE unblock(p_user NUMBER, p_result OUT VARCHAR2) IS
   BEGIN
     IF locked(p_user) AND blocked(p_user) = 1 THEN
@@ -309,7 +333,7 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
       SELECT id BULK COLLECT INTO v_ids FROM report
       WHERE user_id = p_user OR id IN (SELECT report_id FROM report_vote WHERE user_id = p_user)
         OR id IN (SELECT report_id FROM report_flag WHERE user_id = p_user) ORDER BY id FOR UPDATE;
-      DELETE FROM report WHERE user_id = p_user AND last_confirmed_at IS NULL;
+      DELETE FROM report WHERE user_id = p_user AND last_confirmed_at IS NULL AND approved_at IS NULL;
     END IF;
   END forget;
 

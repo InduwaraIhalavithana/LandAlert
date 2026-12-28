@@ -10,6 +10,9 @@
   posted it or said "I see it too". Nobody is ever told about a sample.
 - Whoever got an alert also hears when it is over, or a correction when the admin hides it.
 - An alert that a push service does not take is tried again until the warning ends. Each is encrypted for one browser, so the push service cannot read it.
+- The admin can send the alert before three people have confirmed a warning. On the map it stays "not confirmed yet", the alert says that the admin checked it, and
+  the poster can no longer delete the warning.
+- The admin sees which alerts never arrived, and why, but not whose they were.
 
 ## Phase 3: community warnings (2026-12-27)
 

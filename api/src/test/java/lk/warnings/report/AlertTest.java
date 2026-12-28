@@ -11,6 +11,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
@@ -21,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Who is told what about a warning, and what happens when a push service does not take it. The push service is a made-up one. */
@@ -83,10 +85,22 @@ class AlertTest extends ReportSteps {
         return TURNS.get(TURNS.size() - 1);
     }
 
-    private void hide(long id) throws Exception {
+    private Visitor admin() throws Exception {
         Visitor admin = new Visitor(mvc);
         admin.send(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/session"), "email", ADMIN_EMAIL, "password", ADMIN_PASSWORD).andExpect(status().isOk());
-        admin.send(put("/api/v1/admin/reports/" + id + "/hidden"), "reason", "MISTAKE").andExpect(status().isNoContent());
+        return admin;
+    }
+
+    private void hide(long id) throws Exception {
+        admin().send(put("/api/v1/admin/reports/" + id + "/hidden"), "reason", "MISTAKE").andExpect(status().isNoContent());
+    }
+
+    private static ResultActions approve(Visitor admin, long id) throws Exception {
+        return admin.send(put("/api/v1/admin/reports/" + id + "/alert"));
+    }
+
+    private static String alertState(Visitor admin, long id) throws Exception {
+        return json(admin.send(get("/api/v1/admin/reports/" + id + "/alert")).andExpect(status().isOk())).get("state").asString();
     }
 
     private void clear(long id) throws Exception {
@@ -334,6 +348,7 @@ class AlertTest extends ReportSteps {
         vote(last, id, "CLEARED").andExpect(status().isOk());
         assertEquals("CLEARED", seen(id).get("state").asString());
         assertEquals(1, jdbc.sql("SELECT COUNT(confirmed_at) FROM report WHERE id = ?").param(id).query(Integer.class).single());
+        assertEquals(0, jdbc.sql("SELECT COUNT(*) FROM alert WHERE report_id = ?").param(id).query(Integer.class).single());
         alerts.run();
         assertEquals(List.of(), titles(p.endpoint()));
     }
@@ -500,5 +515,121 @@ class AlertTest extends ReportSteps {
         for (int i = 0; i < 100 && PUSH.at(p.endpoint()).isEmpty(); i++) Thread.sleep(50);
         assertEquals(1, PUSH.at(p.endpoint()).size());
         Thread.sleep(2000);   // so that it is done before the next test
+    }
+
+    // ---- what the admin does ----
+
+    @Test void the_admin_can_send_it_before_it_is_confirmed_and_only_once() throws Exception {
+        Spot pin = fresh();
+        Listener p = listener(pin, "3"), poster = listener(pin, "3");
+        long id = posted(post(poster.person().browser(), "FLOOD", pin));
+        Visitor admin = admin();
+        assertEquals("POSSIBLE", alertState(admin, id));
+        approve(admin, id).andExpect(status().isNoContent());
+        approve(admin, id).andExpect(status().isNoContent());
+        assertEquals("SENT", alertState(admin, id));
+        alerts.run();
+        assertEquals("NEW", seen(id).get("state").asString(), "The map must not say that people confirmed it");
+        assertTrue(shown(PUSH.at(p.endpoint()).get(0)).get("body").asString().startsWith("Near “Home”. Checked by the site admin. "));
+        assertEquals(1, jdbc.sql("SELECT COUNT(*) FROM admin_log WHERE action = 'PUSH_APPROVED' AND about = ?").param(id).query(Integer.class).single());
+        // The poster can neither delete it nor end it alone any more: others count on it.
+        poster.person().browser().send(delete(MINE + "/" + id)).andExpect(status().isConflict());
+        vote(poster.person(), id, "CLEARED").andExpect(status().isOk());
+        assertEquals("NEW", seen(id).get("state").asString());
+        // Confirmed later: nobody hears of it twice.
+        confirm(id, 3);
+        alerts.run();
+        assertEquals(1, PUSH.at(p.endpoint()).size());
+        assertEquals("CONFIRMED", seen(id).get("state").asString());
+        clear(id);
+        alerts.run();
+        assertEquals(List.of("COMMUNITY: Flood", "COMMUNITY: Flood, cleared"), titles(p.endpoint()));
+        assertEquals(0, PUSH.at(poster.endpoint()).size());
+    }
+
+    @Test void an_approved_warning_outlives_the_account_of_its_poster() throws Exception {
+        Spot pin = fresh();
+        Listener p = listener(pin, "3");
+        Person poster = person();
+        long sent = posted(post(poster.browser(), "FLOOD", pin));
+        pauseIsOver(poster);
+        long quiet = posted(post(poster.browser(), "TREE", pin));
+        approve(admin(), sent).andExpect(status().isNoContent());
+        alerts.run();
+        transaction.executeWithoutResult(t -> repository.forget(poster.id()));
+        assertEquals(0, rows(quiet));
+        assertTrue(rows(sent) > 0);
+        hide(sent);
+        alerts.run();
+        assertEquals("COMMUNITY: Correction, Flood", titles(p.endpoint()).get(1));
+    }
+
+    @Test void what_cannot_be_approved_is_refused_and_not_logged() throws Exception {
+        Spot pin = fresh();
+        Visitor admin = admin();
+        long confirmed = report("FLOOD", pin), disputed = report("TREE", pin), cleared = report("ROAD", pin), sample = report("POWER", pin), hidden = report("BUILDING", pin), over = report("ACCIDENT", pin);
+        confirm(confirmed, 3);
+        for (int i = 0; i < 3; i++) vote(voter(), disputed, "NOT_TRUE").andExpect(status().isOk());
+        clear(cleared);
+        owner().sql("UPDATE report SET sample = 1 WHERE id = ?").param(sample).update();
+        hide(hidden);
+        ended(over, 1);
+        for (long id : List.of(confirmed, disputed, cleared, sample)) approve(admin, id).andExpect(status().isConflict()).andExpect(jsonPath("$.reason").value("NO_ALERT"));
+        for (long id : List.of(hidden, over, 999_999_999L)) approve(admin, id).andExpect(status().isNotFound()).andExpect(jsonPath("$.reason").value("NO_REPORT"));
+        assertEquals("SENT", alertState(admin, confirmed));
+        for (long id : List.of(disputed, cleared, sample, hidden, over, 999_999_999L)) assertEquals("NOT_POSSIBLE", alertState(admin, id));
+        assertEquals(0, jdbc.sql("SELECT COUNT(*) FROM admin_log WHERE action = 'PUSH_APPROVED' AND about IN (:ids)").param("ids", List.of(confirmed, disputed, cleared, sample, hidden, over))
+            .query(Integer.class).single());
+        Person someone = person();
+        someone.browser().send(put("/api/v1/admin/reports/" + confirmed + "/alert")).andExpect(status().isForbidden());
+        someone.browser().send(get("/api/v1/admin/reports/" + confirmed + "/alert")).andExpect(status().isForbidden());
+        someone.browser().send(get("/api/v1/admin/failed-sends")).andExpect(status().isForbidden());
+    }
+
+    @Test void the_admin_approving_and_the_third_confirmation_at_once_send_one() throws Exception {
+        for (int i = 0; i < 4; i++) {
+            Spot pin = fresh();
+            Listener p = listener(pin, "3");
+            long id = report("FLOOD", pin);
+            confirm(id, 2);
+            Person third = voter();
+            Visitor admin = admin();
+            AtomicInteger turn = new AtomicInteger();
+            Visitor.together(2, () -> {
+                if (turn.getAndIncrement() == 0) approve(admin, id);
+                else vote(third, id, "SEEN").andExpect(status().isOk());
+                return null;
+            });
+            alerts.run();
+            assertEquals(1, PUSH.at(p.endpoint()).size());
+        }
+    }
+
+    @Test void the_admin_sees_what_failed_and_not_whose_it_was() throws Exception {
+        Spot pin = fresh();
+        Listener p = listener(pin, "3"), silent = listener(pin, "3");
+        long id = report("FLOOD", pin);
+        PUSH.answer(p.endpoint(), 403);
+        PUSH.answer(silent.endpoint(), FakePush.NO_ANSWER);
+        confirm(id, 3);
+        alerts.run();
+        owner().sql("UPDATE delivery SET tries = 19 WHERE state = 'WAITING'").update();
+        PUSH.answer(silent.endpoint(), FakePush.NO_ANSWER);
+        waitIsOver();
+        alerts.run();
+        Visitor admin = admin();
+        JsonNode page = json(admin.send(get("/api/v1/admin/failed-sends")).andExpect(status().isOk()));
+        JsonNode last = page.get("sends").get(0), before = page.get("sends").get(1);
+        assertEquals(java.util.Set.of(id), java.util.Set.of(last.get("report").asLong()));
+        assertEquals(id, before.get("report").asLong());
+        JsonNode refused = last.get("answer").isNull() ? before : last, quiet = last.get("answer").isNull() ? last : before;
+        assertEquals(403, refused.get("answer").asInt());
+        assertEquals(1, refused.get("tries").asInt());
+        assertEquals(20, quiet.get("tries").asInt());
+        assertEquals("WARNING", refused.get("kind").asString());
+        assertEquals("FLOOD", refused.get("type").asString());
+        for (String never : List.of(p.endpoint().substring(PUSH.address().length()), "Home", "@example.com")) assertFalse(page.toString().contains(never));
+        JsonNode next = json(admin.send(get("/api/v1/admin/failed-sends").param("before", before.get("id").asString())).andExpect(status().isOk()));
+        assertFalse(next.toString().contains("\"report\":" + id + ","));
     }
 }

@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/reports/{id}/alert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["alert"];
+        put: operations["approve"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/session": {
         parameters: {
             query?: never;
@@ -332,6 +348,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["adminLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/failed-sends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["failed"];
         put?: never;
         post?: never;
         delete?: never;
@@ -593,12 +625,16 @@ export interface components {
             reports?: components["schemas"]["Review"][];
             more?: boolean;
         };
+        AlertAbout: {
+            /** @enum {string} */
+            state: "SENT" | "POSSIBLE" | "NOT_POSSIBLE";
+        };
         LogEntry: {
             /** Format: int64 */
             id?: number;
             who?: string;
             /** @enum {string} */
-            action?: "ACCOUNT_MADE" | "PASSWORD_SET" | "SIGNED_IN" | "SIGNED_OUT" | "HIDDEN_FAKE" | "HIDDEN_MISTAKE" | "FAKE_CORRECTED" | "UNBLOCKED";
+            action?: "ACCOUNT_MADE" | "PASSWORD_SET" | "SIGNED_IN" | "SIGNED_OUT" | "HIDDEN_FAKE" | "HIDDEN_MISTAKE" | "FAKE_CORRECTED" | "UNBLOCKED" | "PUSH_APPROVED";
             /** Format: int64 */
             about?: number;
             /** Format: date-time */
@@ -606,6 +642,25 @@ export interface components {
         };
         LogPage: {
             entries?: components["schemas"]["LogEntry"][];
+            more?: boolean;
+        };
+        Failed: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            report?: number;
+            type?: string;
+            /** @enum {string} */
+            kind?: "WARNING" | "CLEARED" | "HIDDEN";
+            /** Format: date-time */
+            doneAt?: string;
+            /** Format: int32 */
+            tries?: number;
+            /** Format: int32 */
+            answer?: number;
+        };
+        FailedPage: {
+            sends?: components["schemas"]["Failed"][];
             more?: boolean;
         };
         Blocked: {
@@ -813,6 +868,48 @@ export interface operations {
                 "application/json": components["schemas"]["Hiding"];
             };
         };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    alert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertAbout"];
+                };
+            };
+        };
+    };
+    approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {
@@ -1228,6 +1325,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogPage"];
+                };
+            };
+        };
+    };
+    failed: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailedPage"];
                 };
             };
         };

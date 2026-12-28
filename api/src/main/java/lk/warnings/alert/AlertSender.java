@@ -124,7 +124,7 @@ class AlertSender {
     }
 
     private static Shown shown(Message m) {
-        AlertText.Text text = AlertText.of(m.kind(), m.type(), m.place(), m.wholeArea(), m.language());
+        AlertText.Text text = AlertText.of(m.kind(), m.type(), m.place(), m.wholeArea(), m.approved(), m.language());
         // One about the same warning takes the place of the one before, also when a message arrives twice.
         return new Shown(text.title(), text.body(), m.kind() == Kind.HIDDEN ? "/warnings" : "/warnings/" + m.report(), "warning-" + m.report(), m.kind() != Kind.WARNING);
     }

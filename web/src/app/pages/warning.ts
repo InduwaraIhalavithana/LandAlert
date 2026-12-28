@@ -3,6 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
+import { Account } from '../api/account';
 import { divisionsResource, nameOf } from '../api/divisions';
 import { type Report, Reports } from '../api/reports';
 import { I18n } from '../i18n/i18n';
@@ -15,19 +16,32 @@ import { Said } from '../shared/said';
 import { type Spot, StreetMap } from '../shared/street-map';
 import { Times } from '../shared/times';
 import { Waiting } from '../shared/waiting';
+import { WarningPush } from './warning-push';
 import { WarningVote } from './warning-vote';
 
 /** One warning, from the same list as the other pages, so it changes and ends here at the same moment. */
 @Component({
   selector: 'app-warning',
   host: { class: 'wrap' },
-  imports: [AreaMap, Calls, Icon, OldNote, RouterLink, Said, StreetMap, Waiting, WarningVote],
+  imports: [
+    AreaMap,
+    Calls,
+    Icon,
+    OldNote,
+    RouterLink,
+    Said,
+    StreetMap,
+    Waiting,
+    WarningPush,
+    WarningVote,
+  ],
   templateUrl: './warning.html',
 })
 export class Warning {
   protected readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
   protected readonly times = inject(Times);
+  protected readonly account = inject(Account);
   protected readonly reports = inject(Reports).watch();
   protected readonly divisions = divisionsResource();
   /** Only when pressed, because OpenStreetMap then sees the visitor's internet address. */
