@@ -22,6 +22,7 @@ class DeletionTest extends OracleTest {
     /** How to find one person's rows. A new table that holds anything about people belongs here. */
     private static final Map<String, String> PERSONAL = Map.ofEntries(
         Map.entry("APP_USER", "id = :id"),
+        Map.entry("DELIVERY", "device_id = :device"),
         Map.entry("DEVICE", "user_id = :id"),
         Map.entry("EMAIL_CODE", "email = :email"),
         Map.entry("PLACE", "user_id = :id"),
@@ -36,7 +37,7 @@ class DeletionTest extends OracleTest {
         Map.entry("STRIKE", "user_id = :id"));
     /** RATE_LIMIT holds only hashes, which are removed when their time is over. ADMIN_LOG is about the admin, who cannot be deleted, and has
      *  the bare number of an unblocked account, which leads nowhere once that is gone. */
-    private static final Set<String> NOT_PERSONAL = Set.of("DIVISION", "DIVISION_ALIAS", "REPORT_TYPE", "RATE_LIMIT", "ADMIN_LOG");
+    private static final Set<String> NOT_PERSONAL = Set.of("ALERT", "DIVISION", "DIVISION_ALIAS", "REPORT_TYPE", "RATE_LIMIT", "ADMIN_LOG");
 
     @Autowired MockMvc mvc;
     @Autowired JdbcClient jdbc;
@@ -66,7 +67,10 @@ class DeletionTest extends OracleTest {
         v.send(put("/api/v1/me/device"), "endpoint", "https://fcm.googleapis.com/fcm/send/" + id, "p256dh", Visitor.BROWSER_KEY, "auth", "A".repeat(22),
             "language", "en").andExpect(status().isNoContent());
         jdbc.sql("INSERT INTO place_type_off (place_id, type_code) SELECT id, 'POWER' FROM place WHERE user_id = ?").param(id).update();
-        Map<String, Object> person = Map.of("id", id, "email", email,
+        long device = jdbc.sql("SELECT id FROM device WHERE user_id = ?").param(id).query(Long.class).single();
+        owner().sql("INSERT INTO alert (report_id, kind) VALUES (?, 'WARNING')").param(other).update();
+        jdbc.sql("INSERT INTO delivery (alert_id, device_id, place_id) SELECT a.id, ?, p.id FROM alert a, place p WHERE a.report_id = ? AND p.user_id = ?").params(device, other, id).update();
+        Map<String, Object> person = Map.of("device", device, "id", id, "email", email,
             "place", jdbc.sql("SELECT id FROM place WHERE user_id = ?").param(id).query(Long.class).single(),
             "report", jdbc.sql("SELECT id FROM report WHERE user_id = ?").param(id).query(Long.class).single(),
             "sessions", jdbc.sql("SELECT primary_id FROM spring_session WHERE principal_name = ?").param(String.valueOf(id)).query(String.class).list());

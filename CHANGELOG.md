@@ -5,7 +5,11 @@
 - The server can keep a browser that wants alerts, in one of three languages. Signing out stops them in that browser, a new password in all of them. A session that
   only runs out stops nothing. A browser belongs to one account at a time, so the next person never gets the alerts of the one before.
 - Each type of warning can be turned off for each saved place. All are on at first.
-- Only the push services of Chrome, Firefox, Edge and Safari are accepted. Nothing is sent yet.
+- Only the push services of Chrome, Firefox, Edge and Safari are accepted.
+- When 3 people nearby confirm a warning, everyone with a saved place that it reaches gets one alert on each device, in the language of that device. Not whoever
+  posted it or said "I see it too". Nobody is ever told about a sample.
+- Whoever got an alert also hears when it is over, or a correction when the admin hides it.
+- An alert that a push service does not take is tried again until the warning ends. Each is encrypted for one browser, so the push service cannot read it.
 
 ## Phase 3: community warnings (2026-12-27)
 
