@@ -5,7 +5,10 @@ import type { components } from './schema';
 
 type Schemas = components['schemas'];
 export type Reach = '3' | '5' | '10' | 'AREA';
-export type Place = Omit<Required<Schemas['Place']>, 'reach'> & { reach: Reach };
+export type Place = Omit<Required<Schemas['Place']>, 'reach' | 'off'> & {
+  reach: Reach;
+  off: Report['type'][];
+};
 export type NewPlace = Schemas['NewPlace'];
 
 export const REACHES: readonly Reach[] = ['3', '5', '10', 'AREA'];
@@ -20,8 +23,14 @@ export function placesResource(who: () => string | undefined) {
 }
 
 export const addPlace = (http: HttpClient, place: NewPlace) => http.post<Place>(URL, place);
-export const changePlace = (http: HttpClient, id: number, name: string, reach: Reach) =>
-  http.put<Place>(`${URL}/${id}`, { name, reach });
+/** `off`: the types that send no alert for it. */
+export const changePlace = (
+  http: HttpClient,
+  id: number,
+  name: string,
+  reach: Reach,
+  off: readonly string[],
+) => http.put<Place>(`${URL}/${id}`, { name, reach, off });
 export const deletePlace = (http: HttpClient, id: number) => http.delete(`${URL}/${id}`);
 
 /** Whether a warning is near enough to a place, or in its area. Measured from what is saved of the place, which is rounded to about 1 km. */

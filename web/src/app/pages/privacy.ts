@@ -31,6 +31,7 @@ export class Privacy {
     { icon: 'eye-off', name: this.t().privGuest, text: this.t().privGuestText },
     { icon: 'person', name: this.t().privAccount, text: this.t().privAccountText },
     { icon: 'pin', name: this.t().privPlaces, text: this.t().privPlacesText },
+    { icon: 'bell', name: this.t().privAlerts, text: this.t().privAlertsText },
     { icon: 'alert', name: this.t().privPosts, text: this.t().privPostsText },
     { icon: 'people', name: this.t().privVotes, text: this.t().privVotesText },
     { icon: 'no-signal', name: this.t().privKept, text: this.t().privKeptText },

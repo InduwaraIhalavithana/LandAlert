@@ -66,5 +66,8 @@ export class Help {
     { question: this.t().q11, answer: this.t().a11 },
     { question: this.t().q12, answer: this.t().a12 },
     { question: this.t().q13, answer: this.t().a13 },
+    { question: this.t().q14, answer: this.t().a14 },
+    { question: this.t().q15, answer: this.t().a15 },
+    { question: this.t().q16, answer: this.t().a16 },
   ]);
 }

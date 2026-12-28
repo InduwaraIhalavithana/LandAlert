@@ -28,7 +28,11 @@ describe.each([
     expect(texts.a1).toContain(texts.navPlaces);
     expect(texts.a1).toContain(texts.sample);
     expect(texts.homePostText).toContain(texts.sample);
-    expect(texts.placesSoonText).toContain(texts.warningsTitle);
+    expect(texts.wordSaved).toContain(texts.navPlaces);
+    expect(texts.a14).toContain(texts.navPlaces);
+    expect(texts.a14).toContain(texts.alertsTurnOn);
+    expect(texts.a14).toContain(texts.placeChange);
+    expect(texts.pushSureText).toContain(texts.stateNew);
     expect(texts.a7).toContain(texts.navPlaces);
     expect(texts.a8).toContain(texts.newCode);
     expect(texts.a9).toContain(texts.accountTitle);

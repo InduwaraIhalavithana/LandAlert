@@ -5,12 +5,7 @@
 
     <app-waiting [on]="account.session" />
     @if (account.who()) {
-      <div class="panel soon">
-        <app-icon name="alert" />
-        <p>
-          <strong>{{ t().placesSoon }}</strong>{{ t().placesSoonText }}
-        </p>
-      </div>
+      <app-alerts-card />
       <app-waiting [on]="places" />
       @if (places.hasValue()) {
         <div role="status">
@@ -29,6 +24,9 @@
                   <h2>{{ place.name }}</h2>
                   <p>{{ areas(place) }}</p>
                   <p class="reach">{{ reachText(place) }}</p>
+                  @if (offText(place); as names) {
+                    <p class="reach">{{ t().typesOff }}: {{ names }}</p>
+                  }
                 </div>
                 @if (open()?.id !== place.id) {
                   <div class="buttons">
@@ -59,6 +57,7 @@
                       [(value)]="name"
                     />
                     <app-reach-pick name="new-reach" [(value)]="reach" />
+                    <app-types-pick name="new-types" [(off)]="off" />
                     @if (maybeMiddle(place)) {
                       <p class="hint">{{ t().maybeMiddle }}</p>
                     }

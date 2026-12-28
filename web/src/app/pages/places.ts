@@ -30,14 +30,17 @@ import { I18n } from '../i18n/i18n';
 import { AreaMap } from '../shared/area-map';
 import { Field, allRight } from '../shared/field';
 import { Icon } from '../shared/icon';
+import { KINDS } from '../shared/kinds';
 import { OldNote } from '../shared/old-note';
 import { sending } from '../shared/sending';
 import { SignInForm } from '../shared/sign-in-form';
 import { Trouble } from '../shared/trouble';
 import { Waiting } from '../shared/waiting';
+import { AlertsCard } from './alerts-card';
 import { PlaceForm, badName } from './place-form';
 import { PlaceWarnings } from './place-warnings';
 import { ReachPick } from './reach-pick';
+import { TypesPick } from './types-pick';
 
 /** Which place is open, and for what. One at a time. */
 interface Open {
@@ -49,6 +52,7 @@ interface Open {
   selector: 'app-places',
   host: { class: 'wrap' },
   imports: [
+    AlertsCard,
     AreaMap,
     Field,
     Icon,
@@ -59,6 +63,7 @@ interface Open {
     RouterLink,
     SignInForm,
     Trouble,
+    TypesPick,
     Waiting,
   ],
   templateUrl: './places.html',
@@ -77,6 +82,8 @@ export class Places {
   protected readonly chosen = signal<string | undefined>(undefined);
   protected readonly name = signal('');
   protected readonly reach = signal<Reach>('3');
+  /** The types that send no alert for the place that is open. */
+  protected readonly off = signal<readonly string[]>([]);
   protected readonly said = signal<keyof Messages | undefined>(undefined);
 
   protected readonly list = computed(() => (this.places.hasValue() ? this.places.value() : []));
@@ -109,6 +116,10 @@ export class Places {
       : this.i18n.count(this.t().reachNear, Number(place.reach));
   }
 
+  protected offText(place: Place): string {
+    return place.off.map((type) => this.t()[KINDS[type].name]).join(', ');
+  }
+
   protected maybeMiddle(place: Place): boolean {
     return this.reach() !== 'AREA' && this.spots.hasValue() && isMiddle(place, this.spots.value());
   }
@@ -133,6 +144,7 @@ export class Places {
     this.close();
     this.name.set(place.name);
     this.reach.set(place.reach);
+    this.off.set(place.off);
     this.open.set({ id: place.id, what });
     afterNextRender(
       () => {
@@ -153,7 +165,7 @@ export class Places {
     const field = this.nameField();
     if (!field || !allRight([field, badName(this.name())])) return;
     this.send.run(
-      changePlace(this.http, place.id, this.name().trim(), this.reach()),
+      changePlace(this.http, place.id, this.name().trim(), this.reach(), this.off()),
       (changed) => {
         this.places.update((all) => all?.map((p) => (p.id === changed.id ? changed : p)));
         this.finished('placeSaved');
