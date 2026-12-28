@@ -69,6 +69,15 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
     RETURN r.hidden_at IS NOT NULL OR r.ends_at <= SYSTIMESTAMP;
   END over;
 
+  -- People have to be told: that it is confirmed (WARNING), and afterwards, only when they were told that, that it is over (CLEARED) or was
+  -- wrong (HIDDEN). Each once. The sending comes later, outside of this lock. Nobody is ever told about a sample.
+  PROCEDURE tell(r report%ROWTYPE, p_kind VARCHAR2) IS
+  BEGIN
+    INSERT INTO alert (report_id, kind)
+    SELECT r.id, p_kind FROM dual WHERE r.sample = 0 AND NOT EXISTS (SELECT 1 FROM alert WHERE report_id = r.id AND kind = p_kind)
+      AND (p_kind = 'WARNING' OR EXISTS (SELECT 1 FROM alert WHERE report_id = r.id AND kind = 'WARNING'));
+  END tell;
+
   FUNCTION metres(p_lat1 NUMBER, p_lng1 NUMBER, p_lat2 NUMBER, p_lng2 NUMBER) RETURN NUMBER DETERMINISTIC IS
     c_degree CONSTANT NUMBER := 111195;
     v_up     NUMBER := (p_lat2 - p_lat1) * c_degree;
@@ -122,6 +131,7 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
     v_mine     report_vote%ROWTYPE; -- all empty when this is the person's first vote on the report
     v_own      BOOLEAN;
     v_alone    BOOLEAN;
+    v_before   BOOLEAN; -- it was confirmed before this vote
     v_not_true NUMBER;
     v_cleared  NUMBER;
     v_hours    report_type.hours%TYPE;
@@ -151,6 +161,7 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
     IF v_own AND p_vote <> 'CLEARED' THEN p_result := 'OWN'; RETURN; END IF;
 
     v_now := SYSTIMESTAMP;
+    v_before := r.confirmed_at IS NOT NULL;
     v_alone := v_own AND r.last_confirmed_at IS NULL; -- nobody else ever counted on it
     IF v_mine.id IS NULL THEN
       SELECT CASE WHEN created_at <= v_now - INTERVAL '1' DAY THEN 1 ELSE 0 END INTO v_mine.counts FROM app_user WHERE id = p_user;
@@ -183,6 +194,9 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
 
     UPDATE report SET confirmations = r.confirmations, last_confirmed_at = r.last_confirmed_at, confirmed_at = r.confirmed_at,
       disputed_at = r.disputed_at, cleared_at = r.cleared_at, ends_at = r.ends_at WHERE id = p_id;
+    -- By what it is now: one changed vote can end a dispute, confirm and clear it all at once.
+    IF r.cleared_at IS NOT NULL THEN tell(r, 'CLEARED');
+    ELSIF r.confirmed_at IS NOT NULL AND NOT v_before THEN tell(r, 'WARNING'); END IF;
     p_result := CASE v_mine.counts WHEN 1 THEN 'COUNTED' ELSE 'SAVED' END;
   END vote;
 
@@ -238,6 +252,7 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
     END IF;
     -- It ends now, so everything that looks for active reports leaves it out.
     UPDATE report SET hidden_at = SYSTIMESTAMP, hidden_reason = p_reason, ends_at = LEAST(ends_at, SYSTIMESTAMP) WHERE id = p_id;
+    tell(r, 'HIDDEN');
     IF p_reason = 'FAKE' AND r.user_id IS NOT NULL THEN
       INSERT INTO strike (user_id, report_id, type_code, posted_at) VALUES (r.user_id, p_id, r.type_code, r.posted_at);
     END IF;
