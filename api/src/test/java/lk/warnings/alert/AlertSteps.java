@@ -27,6 +27,7 @@ public class AlertSteps {
 
     /** The questions asked every few seconds. */
     public void ask() {
+        alerts.failed(Long.MAX_VALUE);
         alerts.giveUp();
         alerts.open();
         alerts.due(AlertSender.BATCH).forEach(alerts::take);

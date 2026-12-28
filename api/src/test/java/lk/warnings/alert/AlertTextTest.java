@@ -23,13 +23,13 @@ class AlertTextTest {
         String site = Files.readString(Path.of("../web/src/app/i18n/" + language + ".ts"));
         for (var type : TYPES.entrySet()) {
             String name = word(site, type.getValue());
-            assertTrue(AlertText.of(Kind.WARNING, type.getKey(), "X", false, language).title().endsWith(": " + name), name);
-            String over = AlertText.of(Kind.CLEARED, type.getKey(), "X", false, language).title();
+            assertTrue(AlertText.of(Kind.WARNING, type.getKey(), "X", false, false, language).title().endsWith(": " + name), name);
+            String over = AlertText.of(Kind.CLEARED, type.getKey(), "X", false, false, language).title();
             String state = word(site, type.getKey().equals("POWER") ? "powerBack" : type.getKey().matches("ROAD|ACCIDENT") ? "roadClear" : "stateCleared");
             assertTrue(over.toLowerCase(java.util.Locale.ROOT).endsWith(state.toLowerCase(java.util.Locale.ROOT)), over);
         }
         for (Kind kind : Kind.values()) if (kind != Kind.WARNING)
-            assertTrue(AlertText.of(kind, "FLOOD", "X", false, language).body().endsWith(word(site, "noWarningsText")), "Never sounds as if it were safe");
+            assertTrue(AlertText.of(kind, "FLOOD", "X", false, false, language).body().endsWith(word(site, "noWarningsText")), "Never sounds as if it were safe");
     }
 
     private static String word(String site, String key) {
@@ -42,14 +42,14 @@ class AlertTextTest {
     void starts_with_the_community_names_the_place_and_fits_in_one_message(String language) {
         String start = Map.of("en", "COMMUNITY", "si", "ප්‍රජා", "ta", "சமூக").get(language), place = "ක්‍".repeat(13);
         for (Kind kind : Kind.values()) for (String type : TYPES.keySet()) for (boolean area : new boolean[] {true, false}) {
-            var text = AlertText.of(kind, type, place, area, language);
+            var text = AlertText.of(kind, type, place, area, area, language);
             assertTrue(text.title().startsWith(start));
             assertTrue(text.body().contains("“" + place + "”"));
             assertFalse((text.title() + text.body()).contains("{"), text.toString());
             assertTrue((text.title() + text.body()).getBytes(StandardCharsets.UTF_8).length < 2500);
-            var without = AlertText.of(kind, type, null, area, language);
+            var without = AlertText.of(kind, type, null, area, !area, language);
             assertFalse((without.title() + without.body()).contains("null"));
         }
-        assertNotEquals(AlertText.of(Kind.WARNING, "FLOOD", place, true, language), AlertText.of(Kind.WARNING, "FLOOD", place, false, language));
+        assertNotEquals(AlertText.of(Kind.WARNING, "FLOOD", place, true, false, language), AlertText.of(Kind.WARNING, "FLOOD", place, false, false, language));
     }
 }

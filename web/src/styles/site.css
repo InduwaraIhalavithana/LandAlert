@@ -2574,6 +2574,10 @@ app-street-map {
     padding-inline: 1.25rem;
   }
 }
+/* Five of them: the last one gets a row of its own. */
+.adm-views a:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 @media (max-width: 24rem) {
   .adm-views {
     grid-template-columns: minmax(0, 1fr);

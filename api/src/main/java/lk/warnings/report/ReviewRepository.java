@@ -37,6 +37,12 @@ class ReviewRepository {
     /** SAME: it was hidden as a mistake already. NONE: not hidden, or gone. */
     enum Corrected { CORRECTED, SAME, NONE }
 
+    /** SAME: the admin sent it before. NO: it is confirmed, disputed, cleared or a sample. NONE: ended, hidden or gone. */
+    enum Approved { APPROVED, SAME, NO, NONE }
+
+    /** Whether people were told about a warning, or the admin may do that now. */
+    enum AlertState { SENT, POSSIBLE, NOT_POSSIBLE }
+
     static final int PAGE = 50;
     private static final String COLUMNS = """
         SELECT r.*, (SELECT LISTAGG(a.division_code, ',') WITHIN GROUP (ORDER BY a.division_code) FROM report_area a WHERE a.report_id = r.id) AS areas,
@@ -53,12 +59,13 @@ class ReviewRepository {
         + " DESC FETCH FIRST 51 ROWS ONLY) page ON page.n = r.id ORDER BY r.id DESC";
 
     private final JdbcClient jdbc;
-    private final SimpleJdbcCall hide, correct, unblock, told;
+    private final SimpleJdbcCall hide, correct, approve, unblock, told;
 
     ReviewRepository(JdbcClient jdbc, DataSource database) {
         this.jdbc = jdbc;
         hide = rule(database, "hide", in("p_id", Types.NUMERIC), in("p_reason", Types.VARCHAR), new SqlOutParameter("p_result", Types.VARCHAR));
         correct = rule(database, "correct", in("p_id", Types.NUMERIC), new SqlOutParameter("p_result", Types.VARCHAR));
+        approve = rule(database, "approve", in("p_id", Types.NUMERIC), new SqlOutParameter("p_result", Types.VARCHAR));
         unblock = rule(database, "unblock", in("p_user", Types.NUMERIC), new SqlOutParameter("p_result", Types.VARCHAR));
         told = rule(database, "told", in("p_ids", Types.VARCHAR));
     }
@@ -78,6 +85,17 @@ class ReviewRepository {
 
     Corrected correct(long id) {
         return Corrected.valueOf((String) correct.execute(id).get("p_result"));
+    }
+
+    Approved approve(long id) {
+        return Approved.valueOf((String) approve.execute(id).get("p_result"));
+    }
+
+    AlertState alert(long id) {
+        return jdbc.sql("""
+            SELECT CASE WHEN EXISTS (SELECT 1 FROM alert a WHERE a.report_id = r.id AND a.kind = 'WARNING') THEN 'SENT'
+              WHEN r.sample = 0 AND r.confirmed_at IS NULL AND r.disputed_at IS NULL AND r.cleared_at IS NULL AND r.hidden_at IS NULL AND r.ends_at > SYSTIMESTAMP
+              THEN 'POSSIBLE' ELSE 'NOT_POSSIBLE' END FROM report r WHERE r.id = ?""").param(id).query(AlertState.class).optional().orElse(AlertState.NOT_POSSIBLE);
     }
 
     /** False when this person is not blocked. */

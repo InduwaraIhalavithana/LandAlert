@@ -35,6 +35,7 @@ export const REASONS: Record<string, Problem> = {
   REPORT_HIDDEN: { text: 'reportHidden' },
   NOT_BLOCKED: { text: 'notBlocked' },
   BAD_DEVICE: { text: 'badDevice' },
+  NO_ALERT: { text: 'noAlert' },
 };
 
 export function reasonOf(error: unknown): string | undefined {

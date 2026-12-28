@@ -23,6 +23,8 @@ import java.util.List;
 @RestController
 @RequestMapping(path = "/api/v1/admin", produces = MediaType.APPLICATION_JSON_VALUE)
 class ReviewAdminController {
+    record AlertAbout(@NotNull ReviewRepository.AlertState state) {}
+
     record Hiding(@NotNull Report.HiddenReason reason) {}
 
     private final ReviewService reviews;
@@ -49,6 +51,19 @@ class ReviewAdminController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void correct(@PathVariable long id, HttpServletRequest request) {
         reviews.correct(SignedIn.userId(request), id);
+    }
+
+    /** Whether people were told about this warning, or whether the admin can do that now. */
+    @GetMapping("/reports/{id}/alert")
+    AlertAbout alert(@PathVariable long id) {
+        return new AlertAbout(reviews.alert(id));
+    }
+
+    /** Sends the alert before the warning is confirmed. It cannot be taken back; hiding the warning sends a correction. */
+    @PutMapping("/reports/{id}/alert")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void approve(@PathVariable long id, HttpServletRequest request) {
+        reviews.approve(SignedIn.userId(request), id);
     }
 
     @GetMapping("/blocked")
