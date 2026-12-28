@@ -29,47 +29,64 @@ async function fakePlaces(page: Page, reaches: string[]) {
   );
 }
 
+/** Checks a page in one language and theme, at every width, with the made-up warnings and three places behind it. */
+async function pages(page: Page, language: string, theme: string) {
+  // Several checks of a whole page, each at up to ten widths.
+  test.setTimeout(90_000);
+  const problems = troubles(page);
+  const server = await fakeReports(page, everyKind());
+  await fakePlaces(page, ['3', 'AREA', '10']);
+  await choose(page, language, theme);
+  const check = async (what: string) => {
+    const result = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(result.violations.map((v) => `${what} ${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+    for (const width of theme === 'light' ? WIDTHS : [390]) {
+      await page.setViewportSize({ width, height: 900 });
+      // The pieces of a map that is zoomed in are cut off by its box. That box itself is still checked.
+      const over = (await wide(page)).filter((e) => !/^wide: (path|g|circle|rect|text)\./.test(e));
+      expect(over, `${what} at ${width}`).toEqual([]);
+      const out = await page.evaluate(() =>
+        [...document.querySelectorAll('.card *')]
+          .filter((e) => {
+            const card = e.closest('.card')?.getBoundingClientRect();
+            return card && e.getBoundingClientRect().right > card.right + 1;
+          })
+          .map((e) => e.textContent?.trim()),
+      );
+      expect(out, `${what}, outside its card at ${width}`).toEqual([]);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+  };
+  return { problems, server, check };
+}
+
+/** Opens Warnings and chooses one area, which the device then remembers. */
+async function oneArea(page: Page) {
+  await page.goto('/warnings');
+  await expect(cards(page)).toHaveCount(28);
+  await page.locator('#area').fill('kaduwela');
+  await page.locator('.choices button').first().click();
+  await expect(page.locator('.area.lit')).toHaveCount(1);
+}
+
+// Four short tests and not one long one: a browser that hangs then costs less time and says where.
 for (const language of LANGUAGES) {
   for (const theme of THEMES) {
-    test(`every state of the warning pages is accessible and fits, ${language} ${theme}`, async ({
-      page,
-    }) => {
-      test.setTimeout(150_000);
-      const problems = troubles(page);
-      const server = await fakeReports(page, everyKind());
-      await fakePlaces(page, ['3', 'AREA', '10']);
-      await choose(page, language, theme);
-      const check = async (what: string) => {
-        const result = await new AxeBuilder({ page }).withTags(WCAG).analyze();
-        expect(result.violations.map((v) => `${what} ${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
-        for (const width of theme === 'light' ? WIDTHS : [390]) {
-          await page.setViewportSize({ width, height: 900 });
-          // The pieces of a map that is zoomed in are cut off by its box. That box itself is still checked.
-          const over = (await wide(page)).filter(
-            (e) => !/^wide: (path|g|circle|rect|text)\./.test(e),
-          );
-          expect(over, `${what} at ${width}`).toEqual([]);
-          const out = await page.evaluate(() =>
-            [...document.querySelectorAll('.card *')]
-              .filter((e) => {
-                const card = e.closest('.card')?.getBoundingClientRect();
-                return card && e.getBoundingClientRect().right > card.right + 1;
-              })
-              .map((e) => e.textContent?.trim()),
-          );
-          expect(out, `${what}, outside its card at ${width}`).toEqual([]);
-        }
-        await page.setViewportSize({ width: 1280, height: 900 });
-      };
+    const name = (what: string) => `${what}: accessible and fits, ${language} ${theme}`;
 
+    test(name('the list of warnings'), async ({ page }) => {
+      const { problems, check } = await pages(page, language, theme);
       await page.goto('/warnings');
       await expect(cards(page)).toHaveCount(28);
       await expect(page.locator('.mark')).toHaveCount(1);
       await check('the whole country');
-      await page.locator('#area').fill('kaduwela');
-      await page.locator('.choices button').first().click();
-      await expect(page.locator('.area.lit')).toHaveCount(1);
+      await oneArea(page);
       await check('one area');
+      expect(problems).toEqual([]);
+    });
+
+    test(name('one warning in every state'), async ({ page }) => {
+      const { problems, check } = await pages(page, language, theme);
       // 100 to 103: the four states of one type. The page of one warning is the longest for a cleared one.
       for (const id of [100, 101, 102, 103]) {
         await page.goto(`/warnings/${id}`);
@@ -79,20 +96,31 @@ for (const language of LANGUAGES) {
       await page.goto('/warnings/1');
       await expect(page.locator('h1')).toBeVisible();
       await check('a warning that has ended');
+      expect(problems).toEqual([]);
+    });
+
+    test(name('my places with warnings and with none'), async ({ page }) => {
+      const { problems, server, check } = await pages(page, language, theme);
       await page.goto('/places');
       await expect(page.locator('.place')).toHaveCount(3);
       await expect(page.locator('.place').first().locator('.warning')).toHaveCount(3);
       await check('my places');
+      server.reports = [];
+      await page.goto('/places');
+      await expect(page.locator('.place .none')).toHaveCount(3);
+      await check('my places with none');
+      expect(problems).toEqual([]);
+    });
 
+    test(name('an old list, an empty one and none at all'), async ({ page }) => {
+      const { problems, server, check } = await pages(page, language, theme);
+      await oneArea(page);
       server.live = false;
       await page.goto('/warnings');
       await expect(page.locator('.old')).toBeVisible();
       await check('an old list');
       server.live = true;
       server.reports = [];
-      await page.goto('/places');
-      await expect(page.locator('.place .none')).toHaveCount(3);
-      await check('my places with none');
       await page.goto('/warnings');
       await expect(page.locator('.found .card')).toHaveCount(1);
       await check('none');
