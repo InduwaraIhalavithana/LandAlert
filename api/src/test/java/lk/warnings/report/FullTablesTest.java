@@ -35,11 +35,13 @@ class FullTablesTest extends ReportSteps {
             owner().sql(new String(file.readAllBytes(), StandardCharsets.UTF_8).replace("\r", "").replace("{people}", "3000").replace("{active}", "10")).update();
         }
         assertEquals(30_000, jdbc.sql("SELECT COUNT(*) FROM report WHERE sample = 1").query(Integer.class).single());
+        // Not two fixed ones: who got the strikes depends on the order in which Oracle reads the people, and with three strikes nobody may post or vote.
+        List<Long> free = owner().sql("SELECT id FROM app_user u WHERE email LIKE 'load%' AND NOT EXISTS (SELECT 1 FROM strike s WHERE s.user_id = u.id) ORDER BY id FETCH FIRST 2 ROWS ONLY")
+            .query(Long.class).list();
+        long someone = free.get(0), poster = free.get(1);
         JdbcClient system = system();
         system.sql("ALTER SYSTEM FLUSH SHARED_POOL").update();
 
-        long someone = jdbc.sql("SELECT id FROM app_user WHERE email = 'load7@example.com'").query(Long.class).single();
-        long poster = jdbc.sql("SELECT id FROM app_user WHERE email = 'load8@example.com'").query(Long.class).single();
         assertEquals(50, reviews.open(Long.MAX_VALUE).size() - 1);
         assertEquals(50, reviews.hidden(Long.MAX_VALUE).size() - 1);
         assertEquals(200, reviews.news().size());
@@ -48,9 +50,11 @@ class FullTablesTest extends ReportSteps {
         repository.of(someone);
         repository.votesOf(someone);
         repository.flagsOf(someone);
-        long id = transaction.execute(t -> repository.post(poster, Report.Type.FLOOD, BigDecimal.valueOf(6.2), BigDecimal.valueOf(81.2), List.of("LK-1103"), List.of())).id();
+        var posted = transaction.execute(t -> repository.post(poster, Report.Type.FLOOD, BigDecimal.valueOf(6.2), BigDecimal.valueOf(81.2), List.of("LK-1103"), List.of()));
+        assertNotNull(posted.id(), "The post was refused: " + posted);
+        long id = posted.id();
         repository.spot(id);
-        transaction.executeWithoutResult(t -> repository.vote(someone, id, Report.Vote.SEEN));
+        assertEquals(ReportRepository.Voted.COUNTED, transaction.execute(t -> repository.vote(someone, id, Report.Vote.SEEN)));
         transaction.executeWithoutResult(t -> repository.flag(someone, id));
         transaction.executeWithoutResult(t -> repository.withdraw(poster, id));
         transaction.executeWithoutResult(t -> reviews.hide(id, Report.HiddenReason.MISTAKE));
