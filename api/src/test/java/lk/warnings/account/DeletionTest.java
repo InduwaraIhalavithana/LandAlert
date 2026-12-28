@@ -22,9 +22,11 @@ class DeletionTest extends OracleTest {
     /** How to find one person's rows. A new table that holds anything about people belongs here. */
     private static final Map<String, String> PERSONAL = Map.ofEntries(
         Map.entry("APP_USER", "id = :id"),
+        Map.entry("DEVICE", "user_id = :id"),
         Map.entry("EMAIL_CODE", "email = :email"),
         Map.entry("PLACE", "user_id = :id"),
         Map.entry("PLACE_AREA", "place_id = :place"),
+        Map.entry("PLACE_TYPE_OFF", "place_id = :place"),
         Map.entry("REPORT", "user_id = :id"),
         Map.entry("REPORT_AREA", "report_id = :report"),
         Map.entry("REPORT_FLAG", "user_id = :id"),
@@ -61,6 +63,9 @@ class DeletionTest extends OracleTest {
         new Visitor(mvc).send(post("/api/v1/session"), "email", email, "password", Visitor.PASSWORD).andExpect(status().isOk());
         long id = jdbc.sql("SELECT id FROM app_user WHERE email = ?").param(email).query(Long.class).single();
         owner().sql("INSERT INTO strike (user_id, type_code, posted_at) VALUES (?, 'FLOOD', SYSTIMESTAMP)").param(id).update();
+        v.send(put("/api/v1/me/device"), "endpoint", "https://fcm.googleapis.com/fcm/send/" + id, "p256dh", Visitor.BROWSER_KEY, "auth", "A".repeat(22),
+            "language", "en").andExpect(status().isNoContent());
+        jdbc.sql("INSERT INTO place_type_off (place_id, type_code) SELECT id, 'POWER' FROM place WHERE user_id = ?").param(id).update();
         Map<String, Object> person = Map.of("id", id, "email", email,
             "place", jdbc.sql("SELECT id FROM place WHERE user_id = ?").param(id).query(Long.class).single(),
             "report", jdbc.sql("SELECT id FROM report WHERE user_id = ?").param(id).query(Long.class).single(),

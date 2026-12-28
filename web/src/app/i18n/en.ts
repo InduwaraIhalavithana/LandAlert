@@ -283,6 +283,7 @@ export const en = {
   blocked: 'You cannot post or vote, because three of your warnings were hidden as fake.',
   reportHidden: 'This warning was already hidden for the other reason.',
   notBlocked: 'This person is not blocked.',
+  badDevice: 'Alerts do not work in this browser. Try Chrome, Edge or Firefox.',
   warningsTitle: 'Warnings',
   warningTitle: 'Community warning',
   warningsLead: 'What people in the area see now.',

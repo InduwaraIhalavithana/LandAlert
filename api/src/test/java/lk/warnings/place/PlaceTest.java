@@ -96,6 +96,31 @@ class PlaceTest extends OracleTest {
         return Math.round(degrees * 100) / 100.0;
     }
 
+    // ---- types that send no alert ----
+
+    @Test void types_are_on_at_first_and_can_be_turned_off_for_one_place() throws Exception {
+        Visitor v = person();
+        long home = saved(v, "Home"), work = saved(v, "Workplace");
+        v.send(get(PLACES)).andExpect(jsonPath("$[0].off", hasSize(0))).andExpect(jsonPath("$[1].off", hasSize(0)));
+        v.send(put(PLACES + "/" + home), "name", "Home", "reach", "3", "off", List.of("POWER", "ACCIDENT", "POWER")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.off", contains("ACCIDENT", "POWER")));
+        // Without the list nothing changes, and an empty one turns all on.
+        v.send(put(PLACES + "/" + home), "name", "House", "reach", "5").andExpect(status().isOk()).andExpect(jsonPath("$.off", contains("ACCIDENT", "POWER")));
+        v.send(get(PLACES)).andExpect(jsonPath("$[1].off", hasSize(0)));
+        v.send(put(PLACES + "/" + home), "name", "House", "reach", "5", "off", List.of()).andExpect(jsonPath("$.off", hasSize(0)));
+        v.send(put(PLACES + "/" + work), "name", "Workplace", "reach", "5", "off", List.of("EARTHQUAKE")).andExpect(status().isBadRequest());
+    }
+
+    @Test void nobody_can_turn_types_off_for_another_person() throws Exception {
+        long id = saved(person(), "Home");
+        person().send(put(PLACES + "/" + id), "name", "Home", "reach", "3", "off", List.of("FLOOD")).andExpect(status().isNotFound());
+        assertEquals(0, jdbc.sql("SELECT COUNT(*) FROM place_type_off WHERE place_id = ?").param(id).query(Integer.class).single());
+    }
+
+    @Test void the_types_are_the_ones_in_the_database() {
+        assertEquals(new java.util.TreeSet<>(List.of(Place.TYPE.split("\\|"))), new java.util.TreeSet<>(owner().sql("SELECT code FROM report_type").query(String.class).list()));
+    }
+
     // ---- nobody sees or changes another person's places ----
 
     @Test void my_list_holds_only_my_places() throws Exception {

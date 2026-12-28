@@ -55,13 +55,14 @@ class AccountController {
     Session signIn(@Valid @RequestBody SignIn body, HttpServletRequest request, HttpServletResponse response) {
         User user = accounts.signIn(body.email(), body.password(), request.getRemoteAddr());
         SignedIn.begin(user, request, response);
+        accounts.signedIn(user, request);
         return session(user);
     }
 
     @DeleteMapping("/session")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void signOut(HttpServletRequest request, HttpServletResponse response) {
-        SignedIn.user(request).ifPresent(accounts::signingOut);
+        SignedIn.user(request).ifPresent(user -> accounts.signingOut(user, request, response));
         SignedIn.end(request, response);
     }
 
@@ -76,6 +77,7 @@ class AccountController {
     Session signUp(@Valid @RequestBody NewPassword body, HttpServletRequest request, HttpServletResponse response) {
         User user = accounts.signUp(body.email(), body.code(), body.password(), request.getRemoteAddr());
         SignedIn.begin(user, request, response);
+        accounts.signedIn(user, request);
         return session(user);
     }
 

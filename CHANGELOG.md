@@ -1,5 +1,12 @@
 # Changelog
 
+## Phase 4: alerts (not finished)
+
+- The server can keep a browser that wants alerts, in one of three languages. Signing out stops them in that browser, a new password in all of them. A session that
+  only runs out stops nothing. A browser belongs to one account at a time, so the next person never gets the alerts of the one before.
+- Each type of warning can be turned off for each saved place. All are on at first.
+- Only the push services of Chrome, Firefox, Edge and Safari are accepted. Nothing is sent yet.
+
 ## Phase 3: community warnings (2026-12-27)
 
 - Home, Warnings and the page of one warning open faster on a slow phone: the page asks for its files at once and no longer one after the other, the files are

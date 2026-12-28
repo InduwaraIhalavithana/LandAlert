@@ -10,13 +10,15 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /** Every query about a place also asks whose it is, so another person's place looks the same as one that does not exist. */
 @Repository
 class PlaceRepository {
     private static final String SELECT = """
         SELECT p.id, p.name, p.latitude, p.longitude, p.reach_km,
-          (SELECT LISTAGG(a.division_code, ',') WITHIN GROUP (ORDER BY a.division_code) FROM place_area a WHERE a.place_id = p.id) AS areas
+          (SELECT LISTAGG(a.division_code, ',') WITHIN GROUP (ORDER BY a.division_code) FROM place_area a WHERE a.place_id = p.id) AS areas,
+          (SELECT LISTAGG(o.type_code, ',') WITHIN GROUP (ORDER BY o.type_code) FROM place_type_off o WHERE o.place_id = p.id) AS off
         FROM place p WHERE p.user_id = ?""";
 
     private final JdbcClient jdbc;
@@ -55,6 +57,12 @@ class PlaceRepository {
         return jdbc.sql("UPDATE place SET name = ?, reach_km = ? WHERE id = ? AND user_id = ?").params(name, km(reach), id, user).update() == 1;
     }
 
+    /** Only call it when the place is known to be this person's. */
+    void setOff(long id, Set<String> types) {
+        jdbc.sql("DELETE FROM place_type_off WHERE place_id = ?").param(id).update();
+        for (String type : types) jdbc.sql("INSERT INTO place_type_off (place_id, type_code) VALUES (?, ?)").params(id, type).update();
+    }
+
     boolean delete(long user, long id) {
         return jdbc.sql("DELETE FROM place WHERE id = ? AND user_id = ?").params(id, user).update() == 1;
     }
@@ -65,7 +73,9 @@ class PlaceRepository {
 
     private static Place place(ResultSet row, int number) throws SQLException {
         String km = row.getString("reach_km");
+        String off = row.getString("off");
         return new Place(row.getLong("id"), row.getString("name"), row.getDouble("latitude"), row.getDouble("longitude"),
-            km == null ? Place.AREA : km, List.of(row.getString("areas").split(",")));
+            km == null ? Place.AREA : km, List.of(row.getString("areas").split(",")),
+            off == null ? List.of() : List.of(off.split(",")));
     }
 }
