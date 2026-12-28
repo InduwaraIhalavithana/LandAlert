@@ -23,6 +23,7 @@
           </button>
         </div>
       </div>
+      <p class="hint">{{ t().signOutAlerts }}</p>
       @if (!deleting()) {
         <app-trouble [text]="send.problemText()" />
       }

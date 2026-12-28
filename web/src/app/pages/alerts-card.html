@@ -1,0 +1,66 @@
+<section class="card alerts" aria-labelledby="alerts">
+  <app-icon [name]="on() ? 'bell' : 'bell-off'" />
+  <div>
+    <h2 id="alerts" tabindex="-1">{{ t().alertsTitle }}</h2>
+    @if (lack === 'home') {
+      <p>{{ t().iphoneText }}</p>
+      <ol>
+        <li>{{ t().iphone1 }}</li>
+        <li>{{ t().iphone2 }}</li>
+        <li>{{ t().iphone3 }}</li>
+      </ol>
+    } @else if (lack === 'browser') {
+      <p>{{ t().badDevice }}</p>
+    } @else if (forbidden()) {
+      <p>{{ t().alertsForbidden }}</p>
+    } @else {
+      <app-waiting [on]="device" />
+      @if (known()) {
+        <p role="status" class="alerts-now" [class.on]="on()">
+          {{ on() ? t().alertsOn : t().alertsOff }}
+        </p>
+        <p class="hint">{{ t().alertsText }}</p>
+        <fieldset class="pick">
+          <legend>{{ t().alertsLanguage }}</legend>
+          <div class="pills">
+            @for (l of languages; track l.code) {
+              <label>
+                <input
+                  type="radio"
+                  name="alerts-language"
+                  [checked]="language() === l.code"
+                  [attr.aria-disabled]="busy()"
+                  (change)="choose(l.code)"
+                />
+                <span [lang]="l.code">{{ l.name }}</span>
+              </label>
+            }
+          </div>
+        </fieldset>
+        <app-trouble [text]="send.problemText()" />
+        <div class="buttons">
+          @if (on()) {
+            <button
+              type="button"
+              class="button second"
+              [attr.aria-disabled]="busy()"
+              (click)="turnOff()"
+            >
+              {{ busy() ? t().wait : t().alertsTurnOff }}
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="button"
+              [attr.aria-disabled]="busy()"
+              (click)="turnOn(true)"
+            >
+              <app-icon name="bell" />{{ busy() ? t().wait : t().alertsTurnOn }}
+            </button>
+          }
+          <a routerLink="/help">{{ t().alertsHelp }}</a>
+        </div>
+      }
+    }
+  </div>
+</section>

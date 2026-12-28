@@ -1,6 +1,6 @@
 # Changelog
 
-## Phase 4: alerts (not finished)
+## Phase 4: alerts (built, not yet tried with a real phone)
 
 - The server can keep a browser that wants alerts, in one of three languages. Signing out stops them in that browser, a new password in all of them. A session that
   only runs out stops nothing. A browser belongs to one account at a time, so the next person never gets the alerts of the one before.
@@ -13,6 +13,9 @@
 - The admin can send the alert before three people have confirmed a warning. On the map it stays "not confirmed yet", the alert says that the admin checked it, and
   the poster can no longer delete the warning.
 - The admin sees which alerts never arrived, and why, but not whose they were.
+- "My places" has a card to turn alerts on or off in this browser and to choose their language. It says what to do when the browser blocks them, cannot do them, or is
+  on an iPhone, where the site must be on the home screen first. Each place shows and changes the types it sends no alerts about.
+- Help and Privacy explain alerts: how to get them, why one may not come, and what is kept.
 
 ## Phase 3: community warnings (2026-12-27)
 

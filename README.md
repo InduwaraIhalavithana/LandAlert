@@ -9,11 +9,12 @@ Disaster warnings from people in your area of Sri Lanka, in Sinhala, Tamil and E
 confirm, everyone near the place is alerted. A student project that runs on one computer. **The warnings are not official.
 In danger, call 117.**
 
-**State:** phases 1 (foundations), 2 (accounts, places and admin) and 3 (warnings) are built. The site opens in three languages with
+**State:** phases 1 (foundations), 2 (accounts, places and admin), 3 (warnings) and 4 (alerts) are built. The site opens in three languages with
 light and dark themes and shows the 340 Divisional Secretariat divisions from its database. A person can make an account, save up to
 five places, set a new password and delete everything again. Everyone can see the warnings on a map, as a list and for each saved
 place, and people with an account can post what is within 2 km of them and vote on it. The admin checks reported and disputed
-warnings, hides bad ones and unblocks people. **No alerts are sent yet:** they are phase 4.
+warnings, hides bad ones and unblocks people. When three people confirm a warning, everyone with a saved place near it who turned alerts on
+gets one in the browser, also when the site is closed. **Alerts are not yet tried with a real phone.**
 
 ## Run it (Windows)
 
@@ -30,13 +31,16 @@ There is no reset by mail. To use another address, add `ADMIN_EMAIL=` with it to
 Every mail the site sends, such as the code for a new account, stays on this computer, in the test inbox at <http://localhost:8303>. None reaches
 a real address. The street map needs the internet, the rest does not.
 
+**Alerts** work in Chrome, Edge and Firefox on this computer, at <http://localhost:8300>. They go through the push service of the browser's maker, so both this computer
+and the browser need the internet. A phone gets them only when it opens the site over HTTPS. Nobody is ever alerted about sample data.
+
 **Sample data:** double-click `load-sample-data.bat` while the site runs. It loads 300 made-up people and 565 warnings from all 25 districts, about 300 of them
 active, with times counted back from now. They end after 3 to 6 hours like real ones, so load again shortly before a demo. Loading replaces the older samples and
 is refused when the database has any account besides the admin and the samples. The same file removes them. Each is marked "Sample" on every page.
 Sign in with the `SAMPLE_PASSWORD` in your `.env` as `nimal@example.com` (three places, one own warning, and one nearby that needs one more confirmation),
 `newcomer@example.com` (votes do not count yet) or `blocked@example.com` (three strikes).
 
-On Linux or macOS: copy `.env.example` to `.env`, fill in the five values (letters and digits, starting with a letter),
+On Linux or macOS: copy `.env.example` to `.env`, fill in the six values (letters and digits, starting with a letter),
 then `docker compose up -d --build --wait`. For the samples: `docker compose run --rm --build sample-data load` (or `remove`).
 
 ## How it fits together
@@ -66,6 +70,13 @@ Rules worth knowing:
   reset it or delete it. Everything under `/api/v1/admin` is for the admin only, checked on every request.
 - **Every admin change is logged** in `admin_log`, in the same transaction as the change (`AdminLog.add`). The API's database account can add
   a line and read the log. It cannot change or delete one, or choose its time.
+- **Alerts.** `report_rules` writes down that people must be told, in the same transaction as the vote that confirmed the warning. `AlertSender` looks every 5 seconds,
+  works out who gets it and sends it on threads of its own. Before each try it looks again whether the warning is still up. What fails is tried again, later each time, until the
+  warning ends. A lost answer can mean that it arrived, so such a person also gets the correction, and `tag` makes a second copy replace the first.
+- **The keys for alerts** are worked out from the random text `PUSH_KEY` in `.env`. After a change of it, everyone must turn alerts on again. The encryption (RFC 8291 and
+  8292) is our own small code on Java's, tested with the examples in the standards.
+- **Only four push services are accepted** (`PushServices`), because the server sends requests to an address that a browser gave it. Redirects are not followed.
+- **`web/public/sw.js` only shows alerts.** It keeps no pages, so it can never show an old warning as a new one.
 - **Places.** Every query about a place also asks whose it is, and another person's place gives the same 404 as none. The exact spot is
   used once, to find the area, and is never stored or logged. The API's database account cannot change a spot or an area afterwards,
   so moving a place means deleting it and adding it again.

@@ -11,6 +11,7 @@ interface Place {
   longitude: number;
   reach: string;
   areas: string[];
+  off: string[];
 }
 const refusal = (status: number, reason: string, headers = {}): Answer => ({
   status,
@@ -30,6 +31,7 @@ async function fake(page: Page, start: Partial<Place>[] = [{}, { name: LONG, rea
       longitude: 79.98,
       reach: '3',
       areas: ['LK-1109'],
+      off: [],
       ...p,
     })),
     /** The next writes get this answer. */
@@ -58,10 +60,16 @@ async function fake(page: Page, start: Partial<Place>[] = [{}, { name: LONG, rea
         return route.fulfill({ json: { email: state.email, admin: false } });
       }
       if (path === '/me/places' && method === 'POST') {
-        const place = { id: 90 + state.places.length, areas: ['LK-1109'], ...body } as Place;
+        const place = {
+          id: 90 + state.places.length,
+          areas: ['LK-1109'],
+          off: [],
+          ...body,
+        } as Place;
         state.places.push(place);
         return route.fulfill({ status: 201, json: place });
       }
+      if (path === '/me/device') return route.fulfill({ json: { key: 'none' } });
       if (path === '/me/places')
         return route.fulfill(state.email ? { json: state.places } : refusal(401, 'SIGNED_OUT'));
       if (id && method === 'PUT') {
@@ -346,7 +354,9 @@ test('saving an area waits for its spot, and asks again when that did not arrive
   await expect(wait).toBeVisible();
   await expect(page.getByText('Choose where the place is.')).toHaveCount(0);
   arrive('abort');
-  await expect(page.locator('app-trouble')).toContainText('The server is not answering');
+  await expect(
+    page.locator('app-trouble').filter({ hasText: 'The server is not answering' }),
+  ).toBeVisible();
   request = asked();
   await save(page).click();
   await request;
@@ -369,8 +379,8 @@ test('a place can be changed and deleted, and one deleted elsewhere disappears',
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Old home' })).toBeVisible();
   await expect(page.getByText('Within 10 km')).toBeVisible();
-  // Only these two: a rounded spot must never be sent back.
-  expect(state.sent[0]?.body).toEqual({ name: 'Old home', reach: '10' });
+  // Only these: a rounded spot must never be sent back.
+  expect(state.sent[0]?.body).toEqual({ name: 'Old home', reach: '10', off: [] });
   await page.getByRole('button', { name: 'Delete: Old home' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('.place')).toHaveCount(2);
@@ -459,8 +469,10 @@ test('the places page waits, says when the server is down, and can try again', a
     return down ? route.fulfill({ status: 503 }) : route.fallback();
   });
   await page.goto('/places');
-  await expect(page.getByRole('status').getByText('Checking the server')).toBeVisible();
-  await expect(page.getByText('The server is not answering')).toBeVisible();
+  // The card for alerts waits for an answer of its own.
+  const waiting = page.locator('app-waiting:not(app-alerts-card *)');
+  await expect(waiting.getByRole('status').getByText('Checking the server')).toBeVisible();
+  await expect(waiting.getByText('The server is not answering')).toBeVisible();
   down = false;
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('.place')).toHaveCount(2);

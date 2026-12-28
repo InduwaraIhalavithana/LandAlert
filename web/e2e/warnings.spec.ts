@@ -13,6 +13,7 @@ async function fakePlaces(page: Page, reaches: string[]) {
     route.fulfill({ json: { email: 'person@example.com', admin: false } }),
   );
   await page.route('**/api/v1/me/{reports,votes,flags}', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/v1/me/device', (route) => route.fulfill({ json: { key: 'none' } }));
   await page.route('**/api/v1/me/strikes', (route) =>
     route.fulfill({ json: { blocked: false, strikes: [] } }),
   );
@@ -24,6 +25,7 @@ async function fakePlaces(page: Page, reaches: string[]) {
         ...HOME,
         reach,
         areas: ['LK-1109'],
+        off: [],
       })),
     }),
   );
