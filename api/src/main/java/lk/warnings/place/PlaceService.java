@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.Normalizer;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /** A person's saved places. The user's id always comes from the session, never from the request. */
@@ -50,15 +51,16 @@ class PlaceService {
         }
     }
 
-    /** Changes the name and the reach only. To move a place, delete it and add it again with its exact spot. */
+    /** Changes the name, the reach and, when they are given, the types that send no alert. To move a place, delete it and add it again with its exact spot. */
     @Transactional
-    Place change(long user, long id, String rawName, String reach) {
+    Place change(long user, long id, String rawName, String reach, Set<String> off) {
         String name = clean(rawName);
         try {
             if (!places.change(user, id, name, reach)) throw noPlace();
         } catch (DuplicateKeyException e) {
             throw nameTaken();
         }
+        if (off != null) places.setOff(id, off);   // the change above has locked the place, and it is this person's
         return find(user, id);
     }
 

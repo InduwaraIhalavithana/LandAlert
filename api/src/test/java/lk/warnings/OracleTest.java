@@ -21,6 +21,7 @@ public abstract class OracleTest {
     static final String API_PASSWORD = "t" + UUID.randomUUID().toString().substring(0, 20);
     protected static final String ADMIN_EMAIL = "admin@landalert.example";
     protected static final String ADMIN_PASSWORD = "t" + UUID.randomUUID();
+    protected static final String PUSH_KEY = "t" + UUID.randomUUID();
     static final OracleContainer ORACLE = oracle();
     protected static final GenericContainer<?> MAIL = mail();
 
@@ -59,6 +60,7 @@ public abstract class OracleTest {
         r.add("API_DB_PASSWORD", () -> API_PASSWORD);
         r.add("ADMIN_EMAIL", () -> ADMIN_EMAIL);
         r.add("ADMIN_PASSWORD", () -> ADMIN_PASSWORD);
+        r.add("PUSH_KEY", () -> PUSH_KEY);
         r.add("MAIL_HOST", MAIL::getHost);
         r.add("MAIL_PORT", () -> MAIL.getMappedPort(1025));
     }

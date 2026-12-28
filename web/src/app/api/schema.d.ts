@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["device"];
+        put: operations["turnOn"];
+        post?: never;
+        delete: operations["turnOff"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reports/{id}/hidden": {
         parameters: {
             query?: never;
@@ -415,6 +431,7 @@ export interface components {
         PlaceChange: {
             name: string;
             reach: string;
+            off?: string[];
         };
         Place: {
             /** Format: int64 */
@@ -426,6 +443,13 @@ export interface components {
             longitude?: number;
             reach?: string;
             areas?: string[];
+            off?: string[];
+        };
+        NewDevice: {
+            endpoint: string;
+            p256dh: string;
+            auth: string;
+            language: string;
         };
         Hiding: {
             /** @enum {string} */
@@ -518,6 +542,11 @@ export interface components {
             postedAt?: string;
             /** Format: date-time */
             givenAt?: string;
+        };
+        Device: {
+            key?: string;
+            endpoint?: string;
+            language?: string;
         };
         Division: {
             code?: string;
@@ -697,6 +726,66 @@ export interface operations {
             path: {
                 report: number;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    device: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Device"];
+                };
+            };
+        };
+    };
+    turnOn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDevice"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    turnOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;

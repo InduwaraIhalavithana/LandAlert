@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Set;
 
 /** The spot is sent in the body, never in the address, because addresses end up in logs. */
 @RestController
@@ -29,7 +30,9 @@ class PlaceController {
     record NewPlace(@NotNull @Size(max = 200) String name, @NotNull Double latitude, @NotNull Double longitude,
                     @NotNull @Pattern(regexp = REACH) String reach) {}
 
-    record PlaceChange(@NotNull @Size(max = 200) String name, @NotNull @Pattern(regexp = REACH) String reach) {}
+    /** {@code off}: all types that send no alert for this place. Without it they stay as they are. */
+    record PlaceChange(@NotNull @Size(max = 200) String name, @NotNull @Pattern(regexp = REACH) String reach,
+                       @Size(max = 20) Set<@NotNull @Pattern(regexp = Place.TYPE) String> off) {}
 
     private final PlaceService places;
 
@@ -50,7 +53,7 @@ class PlaceController {
 
     @PutMapping("/{id}")
     Place changePlace(@PathVariable long id, @Valid @RequestBody PlaceChange body, HttpServletRequest request) {
-        return places.change(SignedIn.userId(request), id, body.name(), body.reach());
+        return places.change(SignedIn.userId(request), id, body.name(), body.reach(), body.off());
     }
 
     @DeleteMapping("/{id}")
