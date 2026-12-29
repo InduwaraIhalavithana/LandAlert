@@ -47,6 +47,23 @@ CREATE OR REPLACE PACKAGE report_rules AS
   /* For the admin: deletes anybody's comment. p_result: DELETED or NONE. */
   PROCEDURE delete_comment(p_id NUMBER, p_result OUT VARCHAR2);
 
+  /* "Notify me": this person wants an email when the report changes. They know its state of now. Pressing it again only changes the language.
+     p_result: FOLLOWED, CLEARED (too late) or NONE (ended or never there). No answer at all: the account is gone. */
+  PROCEDURE follow(p_user NUMBER, p_id NUMBER, p_language VARCHAR2, p_result OUT VARCHAR2);
+
+  /* No more emails about this report. Nothing happens when there were none. */
+  PROCEDURE unfollow(p_user NUMBER, p_id NUMBER);
+
+  /* Before an email is sent: whoever gets 1 here sends it, everyone else gets 0. After two minutes without told_follower or
+     follower_failed the sender must have stopped, and another one may try. */
+  PROCEDURE claim_follower(p_user NUMBER, p_id NUMBER, p_mine OUT NUMBER);
+
+  /* After the email: this person now knows this state, and gets the next email in ten minutes or later. */
+  PROCEDURE told_follower(p_user NUMBER, p_id NUMBER, p_state VARCHAR2);
+
+  /* The email was refused. It is tried again after 2, 4, 6 and 8 minutes. After the fifth time this state is left out. */
+  PROCEDURE follower_failed(p_user NUMBER, p_id NUMBER, p_state VARCHAR2);
+
   /* Remembers that a mail to the admin counted these comments. */
   PROCEDURE told_comments(p_ids VARCHAR2);
 
@@ -58,7 +75,7 @@ CREATE OR REPLACE PACKAGE report_rules AS
   PROCEDURE forget(p_user NUMBER);
 
   /* Deletes reports that ended more than a day ago, flagged or disputed ones and those with a flagged comment after 7 days, and hidden
-     ones after 30. Their comments go with them.
+     ones after 30. Their comments go with them. Who wanted emails about a report is forgotten a day after it ended, also when the report stays.
      At most 5,000 each time: the API gives up after 8 seconds, and after a long pause there can be very many. */
   PROCEDURE remove_old;
 END report_rules;
@@ -335,6 +352,50 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
     p_result := CASE SQL%ROWCOUNT WHEN 0 THEN 'NONE' ELSE 'DELETED' END;
   END delete_comment;
 
+  PROCEDURE follow(p_user NUMBER, p_id NUMBER, p_language VARCHAR2, p_result OUT VARCHAR2) IS
+    r report%ROWTYPE;
+  BEGIN
+    IF NOT locked(p_user) THEN RETURN; END IF;
+    BEGIN
+      -- Waits for a vote that is being saved at this moment, so that the state below is not already an old one.
+      SELECT * INTO r FROM report WHERE id = p_id AND ends_at > SYSTIMESTAMP FOR UPDATE;
+    EXCEPTION
+      WHEN NO_DATA_FOUND THEN p_result := 'NONE'; RETURN;
+    END;
+    IF over(r) THEN p_result := 'NONE'; RETURN; END IF;
+    UPDATE report_follow SET language = p_language WHERE report_id = p_id AND user_id = p_user;
+    IF SQL%ROWCOUNT = 0 THEN
+      IF r.cleared_at IS NOT NULL THEN p_result := 'CLEARED'; RETURN; END IF;
+      INSERT INTO report_follow (report_id, user_id, language, told) VALUES (p_id, p_user, p_language,
+        CASE WHEN r.disputed_at IS NOT NULL THEN 'DISPUTED' WHEN r.confirmed_at IS NOT NULL THEN 'CONFIRMED' ELSE 'NEW' END);
+    END IF;
+    p_result := 'FOLLOWED';
+  END follow;
+
+  PROCEDURE unfollow(p_user NUMBER, p_id NUMBER) IS
+  BEGIN
+    DELETE FROM report_follow WHERE report_id = p_id AND user_id = p_user;
+  END unfollow;
+
+  PROCEDURE claim_follower(p_user NUMBER, p_id NUMBER, p_mine OUT NUMBER) IS
+  BEGIN
+    UPDATE report_follow SET not_before = SYSTIMESTAMP + INTERVAL '2' MINUTE WHERE report_id = p_id AND user_id = p_user AND not_before <= SYSTIMESTAMP;
+    p_mine := SQL%ROWCOUNT;
+  END claim_follower;
+
+  PROCEDURE told_follower(p_user NUMBER, p_id NUMBER, p_state VARCHAR2) IS
+  BEGIN
+    UPDATE report_follow SET told = p_state, tries = 0, not_before = SYSTIMESTAMP + INTERVAL '10' MINUTE WHERE report_id = p_id AND user_id = p_user;
+  END told_follower;
+
+  PROCEDURE follower_failed(p_user NUMBER, p_id NUMBER, p_state VARCHAR2) IS
+    c_tries CONSTANT NUMBER := 5;
+  BEGIN
+    UPDATE report_follow SET told = CASE WHEN tries + 1 >= c_tries THEN p_state ELSE told END,
+      not_before = SYSTIMESTAMP + NUMTODSINTERVAL(2 * (tries + 1), 'MINUTE'),
+      tries = CASE WHEN tries + 1 >= c_tries THEN 0 ELSE tries + 1 END WHERE report_id = p_id AND user_id = p_user;
+  END follower_failed;
+
   PROCEDURE told_comments(p_ids VARCHAR2) IS
   BEGIN
     FOR i IN 1 .. REGEXP_COUNT(p_ids, '[^,]+') LOOP
@@ -359,6 +420,7 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
       WHERE user_id = p_user OR id IN (SELECT report_id FROM report_vote WHERE user_id = p_user)
         OR id IN (SELECT report_id FROM report_flag WHERE user_id = p_user)
         OR id IN (SELECT report_id FROM report_comment WHERE user_id = p_user)
+        OR id IN (SELECT report_id FROM report_follow WHERE user_id = p_user)
         OR id IN (SELECT c.report_id FROM report_comment c JOIN comment_flag f ON f.comment_id = c.id WHERE f.user_id = p_user) ORDER BY id FOR UPDATE;
       DELETE FROM report WHERE user_id = p_user AND last_confirmed_at IS NULL;
     END IF;
@@ -370,6 +432,8 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
       OR hidden_at IS NULL AND ends_at < SYSTIMESTAMP - INTERVAL '1' DAY
         AND (flagged_at IS NULL AND disputed_at IS NULL AND NOT EXISTS (SELECT 1 FROM report_comment c WHERE c.report_id = r.id AND c.flagged_at IS NOT NULL)
           OR ends_at < SYSTIMESTAMP - INTERVAL '7' DAY));
+    -- Of those that stay for the admin: nobody gets an email about them any more.
+    DELETE FROM report_follow f WHERE EXISTS (SELECT 1 FROM report r WHERE r.id = f.report_id AND r.ends_at < SYSTIMESTAMP - INTERVAL '1' DAY);
   END remove_old;
 END report_rules;
 /

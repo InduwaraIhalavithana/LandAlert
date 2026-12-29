@@ -483,6 +483,27 @@ test('without any texts the page still says to call 117', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('In danger, call 117.');
 });
 
+for (const language of LANGUAGES)
+  test(`Home has no empty strip above its heading on a wide screen, ${language}`, async ({
+    page,
+  }) => {
+    await choose(page, language, 'light');
+    for (const width of [1024, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      await expect(page.locator('.choices button').first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const [above = 0, below = 0] = await page.evaluate(() => {
+        const at = (q: string) =>
+          document.querySelector(q)?.getBoundingClientRect() ?? new DOMRect();
+        const hero = at('.hero');
+        return [at('.hero h1').top - hero.top, hero.bottom - at('.now').bottom];
+      });
+      expect(above, `at ${width}`).toBeGreaterThan(0);
+      expect(Math.abs(above - below), `at ${width}`).toBeLessThan(4);
+    }
+  });
+
 test('Sinhala and Tamil use our own fonts', async ({ page }) => {
   for (const [language, font] of [
     ['si', 'Noto Sans Sinhala Variable'],

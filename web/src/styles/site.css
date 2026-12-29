@@ -625,7 +625,9 @@ app-area-map {
     bottom: 1.25rem;
   }
   .hero-row {
-    grid-template: 1fr auto 1fr / minmax(0, 43fr) minmax(0, 57fr);
+    /* Not 1fr around the search: a long text in Sinhala or Tamil below it would leave the same space empty above the heading. */
+    grid-template: auto auto auto / minmax(0, 43fr) minmax(0, 57fr);
+    align-content: center;
     gap: 1.25rem 0;
     min-height: min(36rem, 100dvh - 7.75rem);
     padding-block: 2rem;
@@ -1516,6 +1518,20 @@ main .one section {
 }
 .vote-said app-icon {
   color: var(--accent);
+}
+.notify app-trouble:not(:has(p)),
+.notify app-waiting:not(:has(div)),
+.notify-said:empty {
+  position: absolute;
+}
+.notify-said {
+  font-weight: 650;
+}
+.notify {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.75rem;
 }
 .sure {
   display: grid;

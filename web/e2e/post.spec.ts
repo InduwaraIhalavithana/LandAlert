@@ -45,6 +45,7 @@ async function fake(page: Page, start: Report[] = []) {
           '/me/votes': state.votes,
           '/me/flags': state.flags,
           '/me/standing': state.standing,
+          '/me/follows': [],
         }[path] ?? { own: [], flagged: [] }, // the comments
       });
     const body = (request.postDataJSON() ?? {}) as Body;

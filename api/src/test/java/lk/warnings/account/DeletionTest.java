@@ -27,6 +27,7 @@ class DeletionTest extends OracleTest {
         Map.entry("REPORT_AREA", "report_id = :report"),
         Map.entry("REPORT_FLAG", "user_id = :id"),
         Map.entry("REPORT_COMMENT", "user_id = :id"),
+        Map.entry("REPORT_FOLLOW", "user_id = :id"),
         Map.entry("COMMENT_FLAG", "user_id = :id"),
         Map.entry("REPORT_VOTE", "user_id = :id"),
         Map.entry("SPRING_SESSION", "principal_name = TO_CHAR(:id)"),
@@ -57,6 +58,7 @@ class DeletionTest extends OracleTest {
         v.send(post("/api/v1/me/reports/" + other + "/comments"), "text", "Call me at " + email).andExpect(status().isCreated());
         v.send(put("/api/v1/me/votes/" + other), "vote", "SEEN").andExpect(status().isOk());
         v.send(put("/api/v1/me/flags/" + other)).andExpect(status().isNoContent());
+        v.send(put("/api/v1/me/follows/" + other), "language", "en").andExpect(status().isNoContent());
         v.send(post("/api/v1/password/code"), "email", email, "language", "en").andExpect(status().isAccepted());
         Visitor.mail(MAIL, email, 1);
         // On a second device: signing out the one that asks would hide that the other stays signed in.

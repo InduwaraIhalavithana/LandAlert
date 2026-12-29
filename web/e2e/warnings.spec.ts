@@ -12,7 +12,9 @@ async function signedIn(page: Page) {
   await page.route('**/api/v1/session', (route) =>
     route.fulfill({ json: { email: 'person@example.com', admin: false } }),
   );
-  await page.route('**/api/v1/me/{reports,votes,flags}', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/v1/me/{reports,votes,flags,follows}', (route) =>
+    route.fulfill({ json: [] }),
+  );
   await page.route('**/api/v1/me/standing', (route) => route.fulfill({ json: { blocked: false } }));
 }
 
