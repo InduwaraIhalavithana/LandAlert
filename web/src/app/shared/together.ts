@@ -11,7 +11,6 @@ import './area-map';
 import './area-pick';
 import './calls';
 import './field';
-import './locate';
 import './logo';
 import './my-area';
 import './old-note';

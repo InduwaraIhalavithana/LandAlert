@@ -38,7 +38,7 @@ class VoteTest extends ReportSteps {
     }
 
     private void votes(long id, String vote, int people) throws Exception {
-        for (int i = 0; i < people; i++) vote(voter(), id, vote).andExpect(status().isOk()).andExpect(jsonPath("$.counts").value(true));
+        for (int i = 0; i < people; i++) vote(person(), id, vote).andExpect(status().isOk());
     }
 
     private void is(long id, String state, int confirmations) throws Exception {
@@ -82,13 +82,13 @@ class VoteTest extends ReportSteps {
 
     @Test void a_confirmed_report_stays_confirmed_when_votes_change() throws Exception {
         long id = flood();
-        Person one = voter();
+        Person one = person();
         vote(one, id, "SEEN").andExpect(status().isOk());
         votes(id, "SEEN", 2);
         vote(one, id, "CLEARED").andExpect(status().isOk());
         is(id, "CONFIRMED", 2);
         assertEquals(3, voteRows(id), "A changed vote is still one vote");
-        one.browser().send(get(VOTES)).andExpect(content().json("[{\"report\":" + id + ",\"vote\":\"CLEARED\",\"counts\":true}]"));
+        one.browser().send(get(VOTES)).andExpect(content().json("[{\"report\":" + id + ",\"vote\":\"CLEARED\"}]"));
         person().browser().send(get(VOTES)).andExpect(content().json("[]"));
     }
 
@@ -96,7 +96,7 @@ class VoteTest extends ReportSteps {
         for (var type : List.of(List.of("FLOOD", 360), List.of("POWER", 180))) {
             int all = (int) type.get(1);
             long id = posted(post(person().browser(), (String) type.get(0), fresh()));
-            Person one = voter();
+            Person one = person();
             earlier(id, 60);
             assertEquals(all - 60, minutesLeft(id));
             vote(one, id, "SEEN").andExpect(status().isOk());
@@ -115,50 +115,38 @@ class VoteTest extends ReportSteps {
 
     @Test void my_own_report_cannot_be_confirmed_or_disputed_by_me() throws Exception {
         Person p = person();
-        aged(p, 25);
         long id = posted(post(p.browser(), "FLOOD", fresh()));
         for (String own : List.of("SEEN", "NOT_TRUE")) vote(p, id, own).andExpect(status().isForbidden()).andExpect(jsonPath("$.reason").value("OWN_REPORT"));
         assertEquals(0, voteRows(id));
         is(id, "NEW", 0);
     }
 
-    @Test void only_people_nearby_can_vote() throws Exception {
-        long id = flood();
-        Person p = voter();
-        Spot pin = repository.spot(id).orElseThrow();
-        for (String vote : List.of("SEEN", "NOT_TRUE", "CLEARED")) for (Spot far : List.of(north(pin, 2010), new Spot(0, 0), new Spot(1e300, 1e300)))
-            vote(p, id, vote, far).andExpect(status().isForbidden()).andExpect(jsonPath("$.reason").value("TOO_FAR"));
-        p.browser().send(put(VOTES + "/" + id), "vote", "SEEN", "myLatitude", "NaN", "myLongitude", "NaN").andExpect(status().is4xxClientError());
-        assertEquals(0, voteRows(id));
-        vote(p, id, "SEEN", north(pin, 1990)).andExpect(status().isOk());
+    /** Three accounts made a moment ago are enough, for each kind of vote. */
+    @Test void the_votes_of_new_accounts_count_at_once() throws Exception {
+        for (var kind : List.of(List.of("SEEN", "CONFIRMED 3"), List.of("NOT_TRUE", "DISPUTED 0"), List.of("CLEARED", "CLEARED 0"))) {
+            long id = flood();
+            votes(id, kind.get(0), 3);
+            assertEquals(kind.get(1), seen(id).get("state").asString() + " " + seen(id).get("confirmations").asInt());
+        }
     }
 
-    /** The first 24 hours of an account: the vote is kept and never counts, whatever happens to it later. */
-    @Test void a_vote_of_a_new_account_never_counts() throws Exception {
-        Person poster = person(), early = person();
-        long id = posted(post(poster.browser(), "FLOOD", fresh()));
-        earlier(id, 60);
-        aged(early, 23);
-        vote(early, id, "SEEN").andExpect(status().isOk()).andExpect(jsonPath("$.counts").value(false));
-        is(id, "NEW", 0);
-        assertTrue(seen(id).get("lastConfirmedAt").isNull());
-        assertEquals(300, minutesLeft(id));
-        early.browser().send(get(VOTES)).andExpect(jsonPath("$[0].counts").value(false));
-        aged(early, 48);
-        for (String later : List.of("SEEN", "NOT_TRUE", "SEEN")) vote(early, id, later).andExpect(jsonPath("$.counts").value(false));
-        is(id, "NEW", 0);
-        assertEquals(300, minutesLeft(id));
-        for (String vote : List.of("NOT_TRUE", "CLEARED")) for (int i = 0; i < 3; i++) vote(person(), id, vote).andExpect(jsonPath("$.counts").value(false));
-        is(id, "NEW", 0);
-        poster.browser().send(delete(MINE + "/" + id)).andExpect(status().isNoContent());   // nobody whose vote counts has confirmed it
-        assertEquals(0, voteRows(id));
-        vote(early, flood(), "SEEN").andExpect(jsonPath("$.counts").value(true));   // only that one report
+    /** A page that was opened before this version still sends it. */
+    @Test void a_location_that_an_old_page_sends_is_not_stored_answered_or_logged(CapturedOutput log) throws Exception {
+        long id = flood();
+        Person p = person();
+        String made = p.browser().send(put(VOTES + "/" + id), "vote", "SEEN", "myLatitude", 9.654321, "myLongitude", 80.198765)
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        is(id, "NEW", 1);   // from another part of the country, and it counts
+        String rows = jdbc.sql("SELECT * FROM report_vote WHERE report_id = ?").param(id).query().singleRow().toString()
+            + jdbc.sql("SELECT * FROM report WHERE id = ?").param(id).query().singleRow();
+        for (String text : List.of(made, rows, seen(id).toString(), log.getAll())) for (String secret : List.of("9.6543", "80.1987"))
+            assertFalse(text.contains(secret), "Where the person is, is in: " + text.substring(0, Math.min(300, text.length())));
     }
 
     @Test void voting_needs_a_sign_in_and_our_own_token() throws Exception {
         long id = flood();
         vote(new Person(new Visitor(mvc), 0), id, "SEEN").andExpect(status().isUnauthorized()).andExpect(jsonPath("$.reason").value("SIGNED_OUT"));
-        Person p = voter();
+        Person p = person();
         p.browser().cookies.remove("XSRF-TOKEN");
         vote(p, id, "SEEN").andExpect(status().isForbidden()).andExpect(jsonPath("$.reason").value("BAD_TOKEN"));
         assertEquals(0, voteRows(id));
@@ -166,12 +154,11 @@ class VoteTest extends ReportSteps {
 
     @Test void nobody_can_vote_as_someone_else() throws Exception {
         long id = flood();
-        Person p = person(), other = voter();
-        Spot pin = repository.spot(id).orElseThrow();
-        p.browser().send(put(VOTES + "/" + id + "?userId=" + other.id()), "vote", "SEEN", "myLatitude", pin.latitude(), "myLongitude", pin.longitude(),
-            "userId", other.id(), "user", other.id(), "counts", true, "confirmations", 99, "state", "CONFIRMED").andExpect(jsonPath("$.counts").value(false));
+        Person p = person(), other = person();
+        p.browser().send(put(VOTES + "/" + id + "?userId=" + other.id()), "vote", "SEEN", "userId", other.id(), "user", other.id(),
+            "extended", 0, "confirmations", 99, "state", "CONFIRMED").andExpect(status().isOk());
         assertEquals(p.id(), jdbc.sql("SELECT user_id FROM report_vote WHERE report_id = ?").param(id).query(Long.class).single());
-        is(id, "NEW", 0);
+        is(id, "NEW", 1);
     }
 
     // ---- disputed ----
@@ -217,7 +204,7 @@ class VoteTest extends ReportSteps {
 
     @Test void one_vote_can_end_a_dispute_confirm_and_clear_at_once() throws Exception {
         long id = flood();
-        Person last = voter();
+        Person last = person();
         vote(last, id, "NOT_TRUE").andExpect(status().isOk());
         votes(id, "NOT_TRUE", 3);
         votes(id, "SEEN", 3);
@@ -232,7 +219,7 @@ class VoteTest extends ReportSteps {
     @Test void a_dispute_taken_back_gives_the_old_end_back() throws Exception {
         long id = flood();
         votes(id, "NOT_TRUE", 2);
-        Person third = voter();
+        Person third = person();
         vote(third, id, "NOT_TRUE").andExpect(status().isOk());
         earlier(id, 30);
         assertEquals(30, minutesLeft(id));
@@ -254,7 +241,7 @@ class VoteTest extends ReportSteps {
 
     @Test void three_cleared_votes_end_it_within_an_hour_and_it_is_final() throws Exception {
         long id = flood();
-        Person first = voter(), late = voter();
+        Person first = person(), late = person();
         votes(id, "SEEN", 3);
         vote(first, id, "CLEARED").andExpect(status().isOk());
         votes(id, "CLEARED", 1);
@@ -274,11 +261,11 @@ class VoteTest extends ReportSteps {
     @Test void the_poster_alone_can_clear_it_until_someone_confirms() throws Exception {
         Person p = person();
         long alone = posted(post(p.browser(), "FLOOD", fresh()));
-        vote(voter(), alone, "NOT_TRUE").andExpect(status().isOk());
-        vote(p, alone, "CLEARED").andExpect(status().isOk()).andExpect(jsonPath("$.counts").value(true));
+        vote(person(), alone, "NOT_TRUE").andExpect(status().isOk());
+        vote(p, alone, "CLEARED").andExpect(status().isOk());
         is(alone, "CLEARED", 0);
 
-        Person q = voter(), confirmer = voter();
+        Person q = person(), confirmer = person();
         long id = posted(post(q.browser(), "FLOOD", fresh()));
         vote(confirmer, id, "SEEN").andExpect(status().isOk());
         vote(confirmer, id, "NOT_TRUE").andExpect(status().isOk());   // the count is 0 again, but it was confirmed
@@ -306,7 +293,7 @@ class VoteTest extends ReportSteps {
     @Test void eight_people_at_once_all_count() throws Exception {
         long id = flood();
         List<Person> people = new ArrayList<>();
-        for (int i = 0; i < 8; i++) people.add(voter());
+        for (int i = 0; i < 8; i++) people.add(person());
         AtomicInteger next = new AtomicInteger();
         List<Integer> answers = together(8, () -> vote(people.get(next.getAndIncrement()), id, "SEEN").andReturn().getResponse().getStatus());
         assertEquals(List.of(200, 200, 200, 200, 200, 200, 200, 200), answers);
@@ -315,7 +302,7 @@ class VoteTest extends ReportSteps {
 
     @Test void one_person_voting_ten_times_at_once_counts_once() throws Exception {
         long id = flood();
-        Person p = voter();
+        Person p = person();
         List<Person> tabs = new ArrayList<>();
         for (int i = 0; i < 10; i++) tabs.add(new Person(copy(p.browser()), p.id()));
         AtomicInteger next = new AtomicInteger();
@@ -328,11 +315,10 @@ class VoteTest extends ReportSteps {
     /** Either the vote is first and the report stays, or the deletion is first and there is nothing to vote on. */
     @Test void a_vote_and_a_deletion_at_once_never_both_work() throws Exception {
         for (int i = 0; i < 5; i++) {
-            Person poster = person(), voter = voter();
+            Person poster = person(), voter = person();
             long id = posted(post(poster.browser(), "FLOOD", fresh()));
-            Spot pin = repository.spot(id).orElseThrow();
             AtomicInteger next = new AtomicInteger();
-            List<Integer> answers = together(2, () -> (next.getAndIncrement() == 0 ? vote(voter, id, "SEEN", pin)
+            List<Integer> answers = together(2, () -> (next.getAndIncrement() == 0 ? vote(voter, id, "SEEN")
                 : poster.browser().send(delete(MINE + "/" + id))).andReturn().getResponse().getStatus()).stream().sorted().toList();
             assertTrue(answers.equals(List.of(200, 409)) || answers.equals(List.of(204, 404)), answers.toString());
         }
@@ -341,46 +327,33 @@ class VoteTest extends ReportSteps {
     // ---- limits and input ----
 
     @Test void voting_again_and_again_is_stopped() throws Exception {
-        Person p = voter();
+        Person p = person();
         long id = flood();
-        for (int i = 0; i < 60; i++) vote(p, id, "SEEN", new Spot(0, 0)).andExpect(status().isForbidden());
+        for (int i = 0; i < 60; i++) vote(p, id, i % 2 == 0 ? "SEEN" : "NOT_TRUE").andExpect(status().isOk());
         vote(p, id, "SEEN").andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
-        vote(voter(), id, "SEEN").andExpect(status().isOk());
+        vote(person(), id, "SEEN").andExpect(status().isOk());
     }
 
     @Test void broken_votes_get_a_short_4xx(CapturedOutput log) throws Exception {
         long id = flood();
-        Person p = voter();
-        String here = ",\"myLatitude\":7.2,\"myLongitude\":80.3}";
-        for (String body : List.of("", "{", "null", "[]", "{\"vote\":null" + here, "{\"vote\":\"seen\"" + here, "{\"vote\":\"COUNTED\"" + here,
-            "{\"vote\":\"' OR 1=1 --\"" + here, "{\"vote\":\"SEEN\"}", "{\"vote\":\"SEEN\",\"myLatitude\":7.2}")) {
+        Person p = person();
+        for (String body : List.of("", "{", "null", "[]", "{}", "{\"vote\":null}", "{\"vote\":\"seen\"}", "{\"vote\":\"COUNTED\"}", "{\"vote\":\"' OR 1=1 --\"}")) {
             var answer = p.browser().send(put(VOTES + "/" + id).contentType("application/json").content(body))
                 .andExpect(status().isBadRequest()).andReturn().getResponse();
             assertTrue(answer.getContentAsString().length() < 300 && !answer.getContentAsString().contains("Exception"), answer.getContentAsString());
         }
         for (String wrong : List.of("x", "1 OR 1=1", "1'--", "99999999999999999999"))
-            p.browser().send(put(VOTES + "/{id}", wrong), "vote", "SEEN", "myLatitude", 7.2, "myLongitude", 80.3).andExpect(status().isBadRequest());
+            p.browser().send(put(VOTES + "/{id}", wrong), "vote", "SEEN").andExpect(status().isBadRequest());
         for (long none : List.of(-1L, Long.MAX_VALUE)) vote(p, none, "SEEN").andExpect(status().isNotFound()).andExpect(jsonPath("$.reason").value("NO_REPORT"));
         assertEquals(0, voteRows(id));
         assertFalse(log.getAll().contains("Request failed") || log.getAll().contains("ORA-"), "Something was treated as our own fault");
-    }
-
-    @Test void where_the_voter_is_is_not_stored_answered_or_logged(CapturedOutput log) throws Exception {
-        long id = flood();
-        Person p = voter();
-        Spot pin = repository.spot(id).orElseThrow(), me = new Spot(pin.latitude() + 0.004321, pin.longitude() + 0.005678);
-        String made = vote(p, id, "SEEN", me).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        String rows = jdbc.sql("SELECT * FROM report_vote WHERE report_id = ?").param(id).query().singleRow().toString()
-            + jdbc.sql("SELECT * FROM report WHERE id = ?").param(id).query().singleRow();
-        for (String text : List.of(made, rows, seen(id).toString(), log.getAll())) for (double secret : List.of(me.latitude(), me.longitude()))
-            assertFalse(text.contains(String.valueOf(secret).substring(0, 6)), "Where the person is, is in: " + text.substring(0, Math.min(300, text.length())));
     }
 
     // ---- the account and the database ----
 
     @Test void votes_of_deleted_accounts_still_count_without_the_person() throws Exception {
         long id = flood();
-        List<Person> people = List.of(voter(), voter(), voter());
+        List<Person> people = List.of(person(), person(), person());
         for (Person p : people) vote(p, id, "SEEN").andExpect(status().isOk());
         for (Person p : people) deleteAccount(p);
         is(id, "CONFIRMED", 3);
@@ -388,12 +361,11 @@ class VoteTest extends ReportSteps {
         votes(id, "SEEN", 1);
         is(id, "CONFIRMED", 4);
         // A request that was already past the sign-in check when the account went.
-        Spot pin = repository.spot(id).orElseThrow();
-        assertEquals(401, assertThrows(Refused.class, () -> service.vote(people.get(0).id(), id, Vote.SEEN, pin)).getStatusCode().value());
+        assertEquals(401, assertThrows(Refused.class, () -> service.vote(people.get(0).id(), id, Vote.SEEN)).getStatusCode().value());
     }
 
     @Test void a_report_that_was_confirmed_stays_when_its_poster_goes_also_when_the_count_is_0_again() throws Exception {
-        Person p = person(), confirmer = voter();
+        Person p = person(), confirmer = person();
         long id = posted(post(p.browser(), "FLOOD", fresh()));
         vote(confirmer, id, "SEEN").andExpect(status().isOk());
         vote(confirmer, id, "NOT_TRUE").andExpect(status().isOk());
@@ -403,7 +375,7 @@ class VoteTest extends ReportSteps {
 
     /** The vote is saved but not yet committed when the deletion starts, so the deletion has to wait for it. */
     @Test void a_vote_made_while_the_account_goes_does_not_keep_the_person() throws Exception {
-        Person p = voter();
+        Person p = person();
         long id = flood();
         CompletableFuture<Integer> deletion = new CompletableFuture<>();
         transaction.executeWithoutResult(t -> {
@@ -438,10 +410,10 @@ class VoteTest extends ReportSteps {
 
     @Test void the_database_itself_refuses_a_second_or_broken_vote() throws Exception {
         long id = flood();
-        Person p = voter();
+        Person p = person();
         vote(p, id, "SEEN").andExpect(status().isOk());
-        for (String values : List.of(id + ", " + p.id() + ", 'CLEARED', 1", id + ", NULL, 'OTHER', 1", id + ", NULL, 'SEEN', 2", "-1, NULL, 'SEEN', 1", id + ", -1, 'SEEN', 1"))
-            assertThrows(DataAccessException.class, () -> owner().sql("INSERT INTO report_vote (report_id, user_id, vote, counts) VALUES (" + values + ")").update(), values);
+        for (String values : List.of(id + ", " + p.id() + ", 'CLEARED', 0", id + ", NULL, 'OTHER', 0", id + ", NULL, 'SEEN', 2", "-1, NULL, 'SEEN', 0", id + ", -1, 'SEEN', 0"))
+            assertThrows(DataAccessException.class, () -> owner().sql("INSERT INTO report_vote (report_id, user_id, vote, extended) VALUES (" + values + ")").update(), values);
         assertEquals(1, voteRows(id));
     }
 }

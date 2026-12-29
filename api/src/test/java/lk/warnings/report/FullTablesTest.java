@@ -17,7 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** An almost empty table is always fast. This one has 3 times the people and warnings the site is made for. */
 class FullTablesTest extends ReportSteps {
     @Autowired ReviewRepository reviews;
-    @Autowired Strikes strikes;
+    @Autowired Blocks blocks;
 
     @AfterAll static void empty_again() {
         owner().sql("DELETE FROM report WHERE sample = 1").update();
@@ -32,9 +32,8 @@ class FullTablesTest extends ReportSteps {
             owner().sql(new String(file.readAllBytes(), StandardCharsets.UTF_8).replace("\r", "").replace("{people}", "3000").replace("{active}", "10")).update();
         }
         assertEquals(30_000, jdbc.sql("SELECT COUNT(*) FROM report WHERE sample = 1").query(Integer.class).single());
-        // Not two fixed ones: who got the strikes depends on the order in which Oracle reads the people, and with three strikes nobody may post or vote.
-        List<Long> free = owner().sql("SELECT id FROM app_user u WHERE email LIKE 'load%' AND NOT EXISTS (SELECT 1 FROM strike s WHERE s.user_id = u.id) ORDER BY id FETCH FIRST 2 ROWS ONLY")
-            .query(Long.class).list();
+        // Not two fixed ones: a blocked person may not post or vote.
+        List<Long> free = owner().sql("SELECT id FROM app_user WHERE email LIKE 'load%' AND blocked_at IS NULL ORDER BY id FETCH FIRST 2 ROWS ONLY").query(Long.class).list();
         long someone = free.get(0), poster = free.get(1);
         JdbcClient system = system();
         system.sql("ALTER SYSTEM FLUSH SHARED_POOL").update();
@@ -42,19 +41,20 @@ class FullTablesTest extends ReportSteps {
         assertEquals(50, reviews.open(Long.MAX_VALUE).size() - 1);
         assertEquals(50, reviews.hidden(Long.MAX_VALUE).size() - 1);
         assertEquals(200, reviews.news().size());
-        assertTrue(strikes.blocked().isEmpty() || strikes.blocked().size() > 1);
-        strikes.of(someone);
+        assertEquals(60, blocks.all().size());
+        assertFalse(blocks.has(someone));
         repository.of(someone);
         repository.votesOf(someone);
         repository.flagsOf(someone);
         var posted = transaction.execute(t -> repository.post(poster, Report.Type.FLOOD, BigDecimal.valueOf(6.2), BigDecimal.valueOf(81.2), List.of("LK-1103"), List.of()));
         assertNotNull(posted.id(), "The post was refused: " + posted);
         long id = posted.id();
-        repository.spot(id);
         assertEquals(ReportRepository.Voted.COUNTED, transaction.execute(t -> repository.vote(someone, id, Report.Vote.SEEN)));
         transaction.executeWithoutResult(t -> repository.flag(someone, id));
         transaction.executeWithoutResult(t -> repository.withdraw(poster, id));
-        transaction.executeWithoutResult(t -> reviews.hide(id, Report.HiddenReason.MISTAKE));
+        transaction.executeWithoutResult(t -> assertEquals(ReviewRepository.Banned.BLOCKED, reviews.block(poster)));
+        transaction.executeWithoutResult(t -> assertTrue(reviews.unblock(poster)));
+        transaction.executeWithoutResult(t -> reviews.hide(id));
         transaction.executeWithoutResult(t -> repository.forget(someone));
 
         // Everything at once took nearly the 8 seconds after which the API gives up, and would then never have caught up.
@@ -71,8 +71,9 @@ class FullTablesTest extends ReportSteps {
         List<String> whole = system.sql(look).param("FULL%").query(String.class).list().stream()
             // These may. The list of active reports needs a tenth of them, every 5 seconds. "Is it this one?" measures some hundred, and a
             // deleted account looks for everything it touched: both seldom, and about a tenth of a second.
-            // The cleaning up looks at every one once an hour.
-            .filter(q -> !q.contains("THEN 'CLEARED'") && !q.contains("REPORT_RULES.METRES") && !q.contains("SELECT REPORT_ID FROM REPORT_FLAG") && !q.startsWith("REPORT: DELETE FROM REPORT WHERE ROWNUM")).toList();
+            // The cleaning up looks at every one once an hour. Who is blocked is asked by the admin only, and there are few people.
+            .filter(q -> !q.contains("THEN 'CLEARED'") && !q.contains("REPORT_RULES.METRES") && !q.contains("SELECT REPORT_ID FROM REPORT_FLAG") && !q.startsWith("REPORT: DELETE FROM REPORT WHERE ROWNUM")
+                && !q.contains("FROM app_user WHERE blocked_at IS NOT NULL")).toList();
         assertEquals(List.of(), whole);
         assertTrue(system.sql(look).param("BY INDEX ROWID%").query(String.class).list().size() > 8, "The queries were not found, so this proves nothing");
     }

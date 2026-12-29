@@ -18,13 +18,6 @@
         <p>{{ r.areas }}</p>
       </div>
       <p class="adm-chips">
-        @if (r.hiddenAt) {
-          <span class="state" [class.confirmed]="r.hiddenReason === 'FAKE'"
-            ><app-icon name="eye-off" />{{
-              r.hiddenReason === 'FAKE' ? t().chipFake : t().chipMistake
-            }}</span
-          >
-        }
         @if (r.flaggedAt) {
           <span class="state"><app-icon name="flag" />{{ t().chipReported }}</span>
         }
@@ -75,9 +68,9 @@
           <dd>
             @if (r.account) {
               {{ r.account }}
-              <span class="adm-strikes"
-                >{{ t().strikes }}:&nbsp;{{ i18n.count('{count}', r.strikes) }}</span
-              >
+              @if (r.blocked) {
+                <span class="adm-blocked"><app-icon name="lock" />{{ t().chipBlocked }}</span>
+              }
             } @else {
               {{ t().accountGone }}
             }
@@ -89,7 +82,7 @@
         <div class="sure">
           <p id="sure" tabindex="-1">
             <strong>{{ t()[steps[step].sure] }}</strong>
-            {{ step === 'CORRECT' ? t().effectStays : t().effectHide }} {{ t()[effect(r, step)] }}
+            {{ t()[steps[step].effect] }}
           </p>
           <app-trouble [text]="act.problemText()" />
           <div class="buttons">
@@ -113,7 +106,7 @@
               type="button"
               class="button second"
               [id]="'ask-' + r.id + '-' + step"
-              [attr.aria-label]="t()[steps[step].button] + ': ' + r.name + ' ' + r.id"
+              [attr.aria-label]="t()[steps[step].button] + ': ' + about(r, step)"
               (click)="show(r.id, step)"
             >
               {{ t()[steps[step].button] }}

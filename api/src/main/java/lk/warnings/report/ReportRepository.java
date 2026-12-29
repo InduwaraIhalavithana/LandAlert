@@ -1,6 +1,5 @@
 package lk.warnings.report;
 
-import lk.warnings.report.ReportService.Spot;
 import org.springframework.jdbc.core.SqlOutParameter;
 import org.springframework.jdbc.core.SqlParameter;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -17,7 +16,6 @@ import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 /** Reads the reports. Every change is made by the database package report_rules (R__report_rules.sql). */
@@ -28,12 +26,12 @@ class ReportRepository {
 
     enum Withdrawn { DELETED, CONFIRMED, NONE }
 
-    /** SAVED: kept, but it does not count, because the account was new. GONE: the account, not the report. */
-    enum Voted { COUNTED, SAVED, OWN, CLEARED, BLOCKED, NONE, GONE }
+    /** GONE: the account, not the report. */
+    enum Voted { COUNTED, OWN, CLEARED, BLOCKED, NONE, GONE }
 
     enum Flagged { FLAGGED, OWN, NONE, GONE }
 
-    record MyVote(long report, Report.Vote vote, boolean counts) {}
+    record MyVote(long report, Report.Vote vote) {}
 
     /** Confirmed ones first, then the newest. The state is the first that fits. */
     private static final String ACTIVE = """
@@ -72,15 +70,9 @@ class ReportRepository {
     /** The hint: start from this person's few votes. Oracle would rather go through all active reports first. */
     List<MyVote> votesOf(long user) {
         return jdbc.sql("""
-            SELECT /*+ LEADING(v) USE_NL(r) INDEX(r report_pk) */ v.report_id AS report, v.vote, v.counts FROM report_vote v JOIN report r ON r.id = v.report_id
+            SELECT /*+ LEADING(v) USE_NL(r) INDEX(r report_pk) */ v.report_id AS report, v.vote FROM report_vote v JOIN report r ON r.id = v.report_id
             WHERE v.user_id = ? AND r.ends_at > SYSTIMESTAMP ORDER BY v.report_id DESC""").param(user)
-            .query((row, n) -> new MyVote(row.getLong("report"), Report.Vote.valueOf(row.getString("vote")), row.getBoolean("counts"))).list();
-    }
-
-    /** Where an active report is. */
-    Optional<Spot> spot(long id) {
-        return jdbc.sql("SELECT latitude, longitude FROM report WHERE id = ? AND ends_at > SYSTIMESTAMP").param(id)
-            .query((row, n) -> new Spot(row.getDouble("latitude"), row.getDouble("longitude"))).optional();
+            .query((row, n) -> new MyVote(row.getLong("report"), Report.Vote.valueOf(row.getString("vote")))).list();
     }
 
     Voted vote(long user, long id, Report.Vote choice) {

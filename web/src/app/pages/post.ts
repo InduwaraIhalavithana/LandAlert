@@ -9,7 +9,9 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { catchError, of } from 'rxjs';
 import { Account } from '../api/account';
 import { type Kind, myReports, myStanding, sendReport, sendVote } from '../api/mine';
 import { type Problem, isLost, problemOf, reasonOf } from '../api/problem';
@@ -19,7 +21,8 @@ import { Calls } from '../shared/calls';
 import { Icon } from '../shared/icon';
 import { Kept, type KeptPost, endOf } from '../shared/kept';
 import { KINDS } from '../shared/kinds';
-import { NEARBY, locateNear } from '../shared/locate';
+import { middleOf } from '../shared/middle';
+import { MyArea } from '../shared/my-area';
 import { Done } from '../shared/said';
 import { sending } from '../shared/sending';
 import { SignInForm } from '../shared/sign-in-form';
@@ -34,8 +37,10 @@ const at = ([latitude, longitude]: Spot) => ({ latitude, longitude });
 /** As exact as the server keeps it. */
 const round = (degrees: number) => Math.round(degrees * 10_000) / 10_000;
 const MINUTE = 60_000;
-/** After this long the person may have walked on, so the device is asked again. */
-const FRESH = 3 * MINUTE;
+/** The map opens at the area chosen before with all of it in view. Too far out to post, so the person must look for the place. */
+const AREA_ZOOM = 12;
+/** The map gives the same spot a little differently when it is opened again there. */
+const SAME_SPOT = 2;
 /** Two posts of one person are at least 10 minutes apart, so one from this shortly before is the same. */
 const SAME = 5 * MINUTE;
 
@@ -74,12 +79,12 @@ export class Post {
   protected readonly type = signal<Kind | undefined>(undefined);
   /** For an accident: help is on its way or not needed. */
   protected readonly helped = signal(false);
-  protected readonly me = signal<Spot | undefined>(undefined);
-  private foundAt = 0;
-  protected readonly looking = signal(false);
-  protected readonly byMap = signal(false);
+  /** Only when pressed, because OpenStreetMap then sees the visitor's internet address. */
+  protected readonly streets = signal(false);
+  protected readonly opening = signal(false);
   protected readonly pinned = signal<Spot | undefined>(undefined);
-  protected readonly goTo = signal<{ spot: Spot; zoom: number } | undefined>(undefined);
+  /** Where the map opens. It follows the pin, because the questions take the place of the map for a while. */
+  protected readonly start = signal<{ spot: Spot; zoom: number } | undefined>(undefined);
   /** The warnings to ask about, and those already answered with "something else". */
   protected readonly near = signal<readonly Report[]>([]);
   private different: number[] = [];
@@ -88,33 +93,24 @@ export class Post {
   protected readonly shownType = computed(() => this.kept.post()?.type ?? this.type());
   protected readonly helpFirst = computed(() => this.shownType() === 'ACCIDENT' && !this.helped());
   /** Without an answer the form still works: the server refuses a blocked person anyway. */
-  protected readonly blocked = computed(() => {
-    const standing = this.standing.hasValue() ? this.standing.value() : undefined;
-    return standing?.blocked ? standing : undefined;
-  });
+  protected readonly blocked = computed(
+    () => this.standing.hasValue() && this.standing.value().blocked,
+  );
   protected readonly own = computed(() =>
     this.mine.hasValue() ? this.mine.value().map((r) => r.id) : [],
   );
   protected readonly pin = computed<Spot | undefined>(() => {
     const post = this.kept.post();
     if (post) return [post.latitude, post.longitude];
-    return this.byMap() ? this.pinned() : this.me();
+    return this.pinned();
   });
-  protected readonly away = computed(() => {
-    const [me, pin] = [this.me(), this.pin()];
-    return me && pin ? metres(at(me), at(pin)) : 0;
-  });
-  protected readonly tooFar = computed(() => this.away() > NEARBY);
-  protected readonly awayText = computed(() =>
-    this.i18n.count(this.t().pinAway, Math.round(this.away() / 10) * 10),
-  );
-
   private readonly http = inject(HttpClient);
+  private readonly area = inject(MyArea);
   private readonly done = inject(Done);
   private readonly injector = inject(Injector);
   /** It is saved, and the next page comes as soon as the list was read again. */
   private readonly leaving = signal(false);
-  protected readonly busy = computed(() => this.looking() || this.send.busy() || this.leaving());
+  protected readonly busy = computed(() => this.send.busy() || this.leaving());
 
   private readonly gone = inject(DestroyRef);
 
@@ -133,51 +129,48 @@ export class Post {
     this.focus('next');
   }
 
-  protected find(): void {
-    this.locate((spot) => {
-      this.goTo.set({ spot, zoom: STREETS + 3 });
-      this.focus('found');
-    });
-  }
-
-  protected place(byMap: boolean): void {
-    this.byMap.set(byMap);
-    this.pinned.set(undefined);
-    this.askAgain();
+  /** Without the middle of the area the map opens on the whole island. */
+  protected open(): void {
+    const code = this.area.codes()[0];
+    if (!code) return this.show();
+    if (this.opening()) return;
+    this.opening.set(true);
+    middleOf(this.http, code)
+      .pipe(
+        catchError(() => of(undefined)),
+        takeUntilDestroyed(this.gone),
+      )
+      .subscribe((spot) => {
+        this.opening.set(false);
+        this.show(spot);
+      });
   }
 
   protected moved(spot: Spot | undefined): void {
+    const before = this.pinned();
+    if (spot && before && metres(at(spot), at(before)) < SAME_SPOT) return;
     this.pinned.set(spot);
+    if (spot) this.start.set({ spot, zoom: STREETS + 3 });
     this.askAgain();
   }
 
   protected post(): void {
-    const [type, me, pin] = [this.type(), this.me(), this.pin()];
-    if (this.busy() || !type || !me) return;
-    if (Date.now() - this.foundAt > FRESH) return this.locate(() => this.post());
+    const [type, pin] = [this.type(), this.pin()];
+    if (this.busy() || !type) return;
     if (!pin) return this.send.problem.set({ text: 'mapCloser' });
-    if (this.tooFar()) return this.send.problem.set({ text: 'pinFar' });
-    this.deliver(
-      {
-        type,
-        latitude: round(pin[0]),
-        longitude: round(pin[1]),
-        at: Date.now(),
-        different: this.different,
-        before: this.mine.hasValue() ? this.own() : undefined,
-      },
-      me,
-    );
+    this.deliver({
+      type,
+      latitude: round(pin[0]),
+      longitude: round(pin[1]),
+      at: Date.now(),
+      different: this.different,
+      before: this.mine.hasValue() ? this.own() : undefined,
+    });
   }
 
-  /** Still there: with a new look at where the person is, because the server only takes what is near. */
   protected late(): void {
     const post = this.kept.post();
-    if (!post) return;
-    this.locate((me) => {
-      if (this.tooFar()) return this.send.problem.set({ text: 'keptFar' });
-      this.deliver(post, me);
-    });
+    if (post && !this.busy()) this.deliver(post);
   }
 
   protected throwAway(): void {
@@ -189,10 +182,9 @@ export class Post {
 
   /** "Yes, it is this one" is a vote like any other. */
   protected yes(id: number): void {
-    const me = this.me();
-    if (!me || this.busy()) return;
+    if (this.busy()) return;
     this.send.run(
-      sendVote(this.http, id, 'SEEN', me),
+      sendVote(this.http, id, 'SEEN'),
       () => {
         this.kept.drop();
         this.leave(id, 'postJoined');
@@ -206,11 +198,10 @@ export class Post {
   }
 
   protected no(): void {
-    const me = this.me();
-    if (this.busy() || !me) return;
+    if (this.busy()) return;
     this.different = [...this.different, ...this.near().map((r) => r.id)];
     const post = this.kept.post();
-    if (post) this.deliver({ ...post, different: this.different }, me);
+    if (post) this.deliver({ ...post, different: this.different });
     else this.post();
   }
 
@@ -237,11 +228,11 @@ export class Post {
     return this.times.short(new Date(post.at).toISOString(), Date.now());
   }
 
-  private deliver(post: KeptPost, me: Spot): void {
+  private deliver(post: KeptPost): void {
     const { type, latitude, longitude, different } = post;
     this.kept.begin(post);
     this.send.run(
-      sendReport(this.http, { type, latitude, longitude, different }, me),
+      sendReport(this.http, { type, latitude, longitude, different }),
       ({ id }) => {
         this.kept.drop();
         this.leave(id, 'postDone');
@@ -307,21 +298,10 @@ export class Post {
     void this.done.next(() => (there() ? `/warnings/${id}` : '/warnings'), text);
   }
 
-  private locate(found: (spot: Spot) => void): void {
-    if (this.busy()) return;
-    this.looking.set(true);
-    this.send.problem.set(undefined);
-    locateNear()
-      .then((spot) => {
-        // Left meanwhile: then nothing is sent any more.
-        if (this.gone.destroyed) return;
-        this.me.set(spot);
-        this.foundAt = Date.now();
-        this.looking.set(false);
-        found(spot);
-      })
-      .catch((problem: Problem) => this.send.problem.set(problem))
-      .finally(() => this.looking.set(false));
+  private show(spot?: Spot): void {
+    this.start.set(spot && { spot, zoom: AREA_ZOOM });
+    this.streets.set(true);
+    this.focus('where');
   }
 
   /** The button that was pressed is often gone, so the keyboard and the screen reader go on from what came instead. */

@@ -116,9 +116,9 @@ class SampleDataTest extends ReportSteps {
         assertTrue(busy.size() < 200, "Some areas must have none, to see that page too");
         assertTrue(border >= 1);
         assertTrue(count("report WHERE sample = 1 AND ends_at < SYSTIMESTAMP AND hidden_at IS NULL") > 100);
-        assertTrue(count("report WHERE sample = 1 AND hidden_reason = 'MISTAKE'") > 5);
+        assertTrue(count("report WHERE sample = 1 AND hidden_at IS NOT NULL") > 5);
         assertTrue(count("report WHERE sample = 1 AND flagged_at IS NOT NULL AND ends_at > SYSTIMESTAMP") > 5);
-        assertEquals(1, count("(SELECT user_id FROM strike GROUP BY user_id HAVING COUNT(*) >= 3)"));
+        assertEquals(1, count("app_user WHERE sample = 1 AND blocked_at < SYSTIMESTAMP - 1"));
         assertEquals(0, count("report WHERE sample = 1 AND admin_told_at IS NULL AND hidden_at IS NULL AND (flagged_at IS NOT NULL OR disputed_at IS NOT NULL)"));
         // The next cleaning up, every hour, takes nothing of it away.
         repository.removeOld();
@@ -141,8 +141,8 @@ class SampleDataTest extends ReportSteps {
         whole = null;
         Visitor main = signedIn(SampleWorld.MAIN), newcomer = signedIn(SampleWorld.NEW), blocked = signedIn(SampleWorld.BLOCKED);
         JsonNode own = json(main.send(get(MINE)).andExpect(jsonPath("$.length()").value(1)));
-        newcomer.send(get(VOTES)).andExpect(jsonPath("$[0].counts").value(false));
-        blocked.send(get("/api/v1/me/strikes")).andExpect(jsonPath("$.blocked").value(true)).andExpect(jsonPath("$.strikes.length()").value(3));
+        newcomer.send(get(VOTES)).andExpect(jsonPath("$[0].vote").value("SEEN"));
+        blocked.send(get("/api/v1/me/standing")).andExpect(jsonPath("$.blocked").value(true));
         main.send(delete(MINE + "/" + own.get(0).get("id").asLong())).andExpect(status().isNoContent());
         // What a sample person posts by hand is a sample too, also when the account is gone.
         limits.clear("report-pause", String.valueOf(id(SampleWorld.MAIN)));
@@ -182,7 +182,7 @@ class SampleDataTest extends ReportSteps {
 
     @Test void removing_leaves_everything_real_alone() throws Exception {
         loaded();
-        Person real = voter();
+        Person real = person();
         long theirs = posted(post(real.browser(), "FLOOD", new Spot(6.4, 81.3)));
         assertFalse(seen(theirs).get("sample").asBoolean());
         remove();
@@ -207,7 +207,7 @@ class SampleDataTest extends ReportSteps {
         loaded();
         JsonNode one = samples().get(0);
         remove();
-        Person someone = voter();
+        Person someone = person();
         long there = posted(post(someone.browser(), one.get("type").asString(), new Spot(one.get("latitude").asDouble(), one.get("longitude").asDouble())));
         confirm(there, 1);
         owner().sql("DELETE FROM app_user WHERE email <> ?").param(ADMIN_EMAIL).update();   // the warning stays, without the person
@@ -217,7 +217,7 @@ class SampleDataTest extends ReportSteps {
         owner().sql("DELETE FROM report WHERE id = ?").param(there).update();
     }
 
-    /** Otherwise a hole in the site could mark real warnings as samples, or make an account look old enough to vote. */
+    /** Otherwise a hole in the site could mark real warnings as samples, or an account older than it is. */
     @Test void the_site_itself_cannot_choose_the_mark_or_the_age() {
         for (String sql : List.of("INSERT INTO app_user (email, password_hash, sample) VALUES ('x@example.com', 'x', 1)",
             "INSERT INTO app_user (email, password_hash, created_at) VALUES ('x@example.com', 'x', SYSTIMESTAMP - 9)",

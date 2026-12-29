@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { BrowserContext, Page, Route } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import { LANGUAGES, THEMES, WCAG, WIDTHS, choose, expect, test, troubles, wide } from './base';
+import { openAt, fakeTiles, setPin, zoomOf, zoomTo } from './map';
 import { HOME, type Report, fakeReports, loadedForOffline, report } from './reports';
 
 type Answer = Parameters<Route['fulfill']>[0];
@@ -10,15 +11,7 @@ const refusal = (status: number, reason: string, more: object = {}, headers = {}
   json: { reason, detail: 'English text of the server', ...more },
   headers,
 });
-const strike = (type: string, day: number) => ({
-  type,
-  postedAt: `2026-12-${day}T03:00:00Z`,
-  givenAt: `2026-12-${day}T05:00:00Z`,
-});
-const BLOCKED = {
-  blocked: true,
-  strikes: [strike('FLOOD', 20), strike('TREE', 17), strike('ROAD', 14)],
-};
+const BLOCKED = { blocked: true };
 
 /** What a signed-in person can do with warnings, in memory and in the shape of the real server. */
 async function fake(page: Page, start: Report[] = []) {
@@ -27,12 +20,11 @@ async function fake(page: Page, start: Report[] = []) {
     list,
     email: 'person@example.com' as string | undefined,
     mine: [] as number[],
-    votes: [] as { report: number; vote: string; counts: boolean }[],
+    votes: [] as { report: number; vote: string }[],
     flags: [] as number[],
-    standing: { blocked: false, strikes: [] as object[] },
+    standing: { blocked: false },
     /** Answers for the next writes, first come first served. 'lost' never reaches the server, 'silent' does but its answer is lost. */
     next: [] as (Answer | 'lost' | 'silent')[],
-    counts: true,
     delay: 0,
     sent: [] as { method: string; path: string; body: Body }[],
   };
@@ -52,7 +44,7 @@ async function fake(page: Page, start: Report[] = []) {
           '/me/reports': state.mine.map((id) => ({ id })),
           '/me/votes': state.votes,
           '/me/flags': state.flags,
-          '/me/strikes': state.standing,
+          '/me/standing': state.standing,
         }[path],
       });
     const body = (request.postDataJSON() ?? {}) as Body;
@@ -75,7 +67,7 @@ async function fake(page: Page, start: Report[] = []) {
       state.mine = state.mine.filter((m) => m !== id);
       list.reports = list.reports.filter((r) => r.id !== id);
     } else if (path.startsWith('/me/votes')) {
-      const vote = { report: id, vote: String(body['vote']), counts: state.counts };
+      const vote = { report: id, vote: String(body['vote']) };
       state.votes = [...state.votes.filter((v) => v.report !== id), vote];
       if (vote.vote === 'CLEARED' && state.mine.includes(id))
         list.reports = list.reports.map((r) => (r.id === id ? { ...r, state: 'CLEARED' } : r));
@@ -87,19 +79,14 @@ async function fake(page: Page, start: Report[] = []) {
   return state;
 }
 
-const DEGREE = 111_195;
-/** So many metres north of HOME. */
-const stand = (context: BrowserContext, metres = 0) =>
-  context.setGeolocation({ ...HOME, latitude: HOME.latitude + metres / DEGREE });
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('main').getByRole('button', { name, exact: true });
 const kept = (page: Page) => page.evaluate(() => localStorage.getItem('not-sent'));
 const bar = (page: Page) => page.locator('.kept-bar p');
 
-async function find(page: Page, type = 'Flood') {
+async function find(page: Page, type = 'Flood', zoom?: number) {
   await page.getByRole('radio', { name: type, exact: true }).check({ force: true });
-  await button(page, 'Find where I am').click();
-  await expect(page.locator('#found')).toBeFocused();
+  await setPin(page, zoom);
 }
 const post = (page: Page) => button(page, 'Post the warning').click();
 
@@ -122,9 +109,9 @@ const cutWords = (page: Page) =>
     return cut;
   });
 
-test.beforeEach(async ({ context }) => {
-  await context.grantPermissions(['geolocation']);
-  await stand(context);
+test.beforeEach(async ({ page, tiles }) => {
+  void tiles;
+  await openAt(page);
 });
 
 for (const language of LANGUAGES)
@@ -156,9 +143,7 @@ for (const language of LANGUAGES)
     test(`every state of posting is accessible and fits, ${language} ${theme}`, async ({
       page,
       context,
-      tiles,
     }) => {
-      void tiles;
       test.setTimeout(150_000);
       const problems = troubles(page);
       const server = await fake(page, [
@@ -185,13 +170,20 @@ for (const language of LANGUAGES)
       await page.reload();
       await kind(0);
       await expect(next.locator('button')).toBeVisible();
-      await check('before the location');
+      await check('before the map');
+      const pictures = 'https://tile.openstreetmap.org/**';
+      await page.route(pictures, (route) => route.fulfill({ status: 404 }));
       await next.locator('button').click();
-      await expect(page.locator('#found')).toBeVisible();
-      await check('here');
-      await page.locator('input[name=spot]').nth(1).check({ force: true });
-      await expect(page.locator('.found-me.ready')).toHaveCount(2);
-      await check('the street map');
+      await expect(next.locator('.problem')).toBeVisible();
+      await check('a map without pictures');
+      await page.unroute(pictures);
+      await fakeTiles(page);
+      await next.locator('app-street-map .link').click();
+      await expect(next.locator('.problem')).toHaveCount(0);
+      await check('too far out');
+      await zoomTo(page, 14);
+      await expect(page.locator('.found-me')).toHaveClass(/ready/);
+      await check('the pin is set');
       server.next = [refusal(409, 'SAME_NEARBY', { near: [1, 2, 3] })];
       await page.locator('.big-button').click();
       await expect(page.locator('.near-list .warning')).toHaveCount(3);
@@ -200,7 +192,7 @@ for (const language of LANGUAGES)
       await page.locator('.near-list .button.second').click();
       await expect(next.locator('.problem')).toBeVisible();
       await check('the limit');
-      expect(problems.filter((p) => !/409|429/.test(p))).toEqual([]);
+      expect(problems.filter((p) => !/409|429|tile\.openstreetmap/.test(p))).toEqual([]);
 
       server.next = ['lost'];
       await page.locator('.near-list .button.second').click();
@@ -214,7 +206,7 @@ for (const language of LANGUAGES)
       await check('the bar on another page');
       server.standing = BLOCKED;
       await page.goto('/warnings/new');
-      await expect(next.locator('.panel li')).toHaveCount(3);
+      await expect(next.locator('.panel')).toBeVisible();
       await check('blocked');
     });
 
@@ -230,7 +222,7 @@ for (const language of LANGUAGES)
         report(6, { type: 'ROAD' }),
       ]);
       server.mine = [3, 4];
-      server.votes = [{ report: 2, vote: 'SEEN', counts: false }];
+      server.votes = [{ report: 2, vote: 'SEEN' }];
       server.flags = [2];
       await choose(page, language, theme);
       const check = checker(page);
@@ -256,7 +248,7 @@ for (const language of LANGUAGES)
       await card.locator('#ask').click();
       await check('report it?');
       await open(2, '#flagged');
-      await check('reported, and a vote that does not count');
+      await check('reported, and voted before');
       await open(6, '.votes');
       await check('a road');
       await open(3, '.one-only');
@@ -298,10 +290,10 @@ for (const [name, type] of [
     if (type === 'ACCIDENT') {
       // First the numbers, before anything else can be done.
       await expect(page.locator('.help-first a')).toHaveText([/1990/, /119/]);
-      await expect(button(page, 'Find where I am')).toHaveCount(0);
+      await expect(button(page, 'Show the streets')).toHaveCount(0);
       await button(page, /Nobody is hurt/).click();
     }
-    await button(page, 'Find where I am').click();
+    await setPin(page);
     await button(page, 'Post the warning').dblclick();
     await expect(page).toHaveURL(/\/warnings\/900$/);
     await expect(page.locator('#said')).toContainText('Your warning is on the map');
@@ -313,43 +305,14 @@ for (const [name, type] of [
         path: '/me/reports',
         body: {
           type,
-          ...HOME,
-          myLatitude: HOME.latitude,
-          myLongitude: HOME.longitude,
+          latitude: expect.closeTo(HOME.latitude, 3) as unknown,
+          longitude: expect.closeTo(HOME.longitude, 3) as unknown,
           different: [],
         },
       },
     ]);
     expect(await kept(page)).toBeNull();
   });
-
-test('a pin on the map may be up to 2 km away, and one further is not sent', async ({
-  page,
-  tiles,
-}) => {
-  const server = await fake(page);
-  await page.goto('/warnings/new');
-  await find(page);
-  expect(tiles).toEqual([]);
-  await page.getByRole('radio', { name: 'Another spot near me' }).check({ force: true });
-  await expect(page.getByText('The pin is set, 0 m from you.')).toBeVisible();
-  const map = page.locator('.street-map');
-  await map.focus();
-  for (let i = 0; i < 3; i++) {
-    await page.keyboard.press('Minus');
-    await page.waitForTimeout(400);
-  }
-  for (let i = 0; i < 6; i++) {
-    await page.keyboard.press('ArrowUp');
-    await page.waitForTimeout(400);
-  }
-  await expect(page.getByText('This spot is more than 2 km from you.')).toBeVisible();
-  await post(page);
-  await expect(page.locator('app-trouble .problem')).toContainText('more than 2 km');
-  expect(server.sent).toEqual([]);
-});
-
-const zoom = (page: Page) => page.locator('.street-map').getAttribute('data-zoom');
 
 test('nothing of the street map is loaded before it is chosen, and then OpenStreetMap learns the site only', async ({
   page,
@@ -362,12 +325,13 @@ test('nothing of the street map is loaded before it is chosen, and then OpenStre
       scripts.push(r.url());
   });
   await page.goto('/warnings/new');
-  await find(page);
+  await page.getByRole('radio', { name: 'Flood' }).check({ force: true });
+  await expect(button(page, 'Show the streets')).toBeVisible();
   await page.waitForLoadState('networkidle');
   expect(tiles).toEqual([]);
   expect(scripts).toEqual([]);
   await expect(page.locator('link[href="/street-map.css"]')).toHaveCount(0);
-  await page.getByRole('radio', { name: 'Another spot near me' }).check({ force: true });
+  await button(page, 'Show the streets').click();
   await expect.poll(() => tiles.length).toBeGreaterThan(0);
   await expect.poll(() => scripts.length).toBe(1);
   for (const tile of tiles) expect(tile.referer).toBe(new URL('/', page.url()).href);
@@ -376,14 +340,10 @@ test('nothing of the street map is loaded before it is chosen, and then OpenStre
 
 test('the spot under the tip of the pin is sent, after a tap, a drag and the arrow keys', async ({
   page,
-  tiles,
 }) => {
   const server = await fake(page);
   await page.goto('/warnings/new');
-  await find(page);
-  expect(tiles).toEqual([]);
-  await page.getByRole('radio', { name: 'Another spot near me' }).check({ force: true });
-  await expect.poll(() => zoom(page)).toBe('17');
+  await find(page, 'Flood', 17);
   const street = page.locator('.street-map');
   await street.scrollIntoViewIfNeeded();
   const map = await street.boundingBox();
@@ -395,19 +355,12 @@ test('the spot under the tip of the pin is sent, after a tap, a drag and the arr
   expect(Math.abs(pin.y + (pin.height * 21) / 24 - y)).toBeLessThan(1.5);
 
   // From far away the pin is not exact, so nothing is sent.
-  const out = page.getByRole('button', { name: 'Zoom out' });
-  for (const level of ['16', '15', '14', '13']) {
-    await out.click();
-    await expect.poll(() => zoom(page)).toBe(level);
-  }
-  await expect(page.locator('.found-me').last()).toContainText('Zoom in until you see the streets');
+  await zoomTo(page, 13);
+  await expect(page.locator('.found-me')).toContainText('Zoom in until you see the streets');
   await post(page);
   await expect(page.locator('app-trouble .problem')).toBeVisible();
   expect(server.sent).toEqual([]);
-  for (const level of ['14', '15', '16', '17']) {
-    await page.getByRole('button', { name: 'Zoom in' }).click();
-    await expect.poll(() => zoom(page)).toBe(level);
-  }
+  await zoomTo(page, 17);
 
   await street.scrollIntoViewIfNeeded();
   const now = await street.boundingBox();
@@ -432,34 +385,31 @@ test('the spot under the tip of the pin is sent, after a tap, a drag and the arr
   const body = server.sent[0]?.body as { latitude: number; longitude: number };
   // What is sent is rounded to four decimals, so up to half of the last one more.
   const near = 3 * degrees + 0.00005;
+  for (const sent of [body.latitude, body.longitude]) expect(sent).toBe(Number(sent.toFixed(4)));
   expect(Math.abs(body.longitude - (HOME.longitude + 40 * degrees))).toBeLessThan(near);
   expect(Math.abs(body.latitude - (HOME.latitude - 130 * degrees * cos))).toBeLessThan(near);
 });
 
-test('a small map on a phone works with a finger, also without its pictures', async ({
-  browser,
-  baseURL,
-}) => {
+test('a small map on a phone works with a finger', async ({ browser, baseURL }) => {
   const context = await browser.newContext({
     baseURL,
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     reducedMotion: 'reduce',
-    permissions: ['geolocation'],
-    geolocation: HOME,
   });
   const page = await context.newPage();
-  await page.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ status: 404 }));
+  await fakeTiles(page);
+  await openAt(page);
   const server = await fake(page);
   await page.goto('/warnings/new');
   // The real radio button lies over the words, so this is where a finger lands.
   await page.getByRole('radio', { name: 'Flood' }).tap();
-  await button(page, 'Find where I am').tap();
-  await page.getByRole('radio', { name: 'Another spot near me' }).tap();
-  await expect.poll(() => zoom(page)).toBe('17');
+  await button(page, 'Show the streets').tap();
+  await expect.poll(() => zoomOf(page)).toBe('12');
+  // Each tap brings that spot under the pin and goes two steps closer.
   await page.locator('.street-map').tap({ position: { x: 100, y: 60 } });
-  await expect(page.locator('.found-me').last()).toHaveText(/The pin is set, [1-9]\d+ m from you/);
-  await expect(page.getByText('You can choose “Where I am now” instead.')).toBeVisible();
+  await expect.poll(() => zoomOf(page)).toBe('14');
+  await expect(page.locator('.found-me')).toHaveText('The pin is set.');
   await button(page, 'Post the warning').tap();
   await expect(page).toHaveURL(/\/warnings\/900$/);
   const body = server.sent[0]?.body as { latitude: number; longitude: number };
@@ -468,39 +418,9 @@ test('a small map on a phone works with a finger, also without its pictures', as
   await context.close();
 });
 
-for (const how of ['refused', 'rough'] as const)
-  test(`with the location ${how}, nothing is posted or voted and the page says why`, async ({
-    page,
-    context,
-  }) => {
-    const server = await fake(page, [report(1)]);
-    if (how === 'refused') await context.clearPermissions();
-    else await context.setGeolocation({ ...HOME, accuracy: 4000 });
-    const words = how === 'refused' ? /did not say where you are/ : /only roughly/;
-    await page.goto('/warnings/new');
-    await page.getByRole('radio', { name: 'Flood' }).check({ force: true });
-    await button(page, 'Find where I am').click();
-    await expect(page.locator('.problem')).toContainText(words);
-    await page.goto('/warnings/1');
-    await button(page, 'I see it too').click();
-    await expect(page.locator('.vote .problem')).toContainText(words);
-    expect(server.sent).toEqual([]);
-  });
-
-test('someone who walked on is looked for again before posting', async ({ page, context }) => {
-  await page.clock.install();
-  const server = await fake(page);
-  await page.goto('/warnings/new');
-  await find(page);
-  await stand(context, 1000);
-  await page.clock.fastForward('04:00');
-  await post(page);
-  await expect(page).toHaveURL(/\/warnings\/900$/);
-  expect(server.sent[0]?.body['myLatitude']).toBeCloseTo(HOME.latitude + 1000 / DEGREE, 4);
-  expect(server.sent[0]?.body['latitude']).toBeCloseTo(HOME.latitude + 1000 / DEGREE, 3);
-});
-
-test('"Is it this one?": yes is a vote, no posts a new one, cancel goes back', async ({ page }) => {
+test('"Is it this one?": yes is a vote, no posts a new one, cancel goes back to the same pin', async ({
+  page,
+}) => {
   const server = await fake(page, [report(1, {}, 100), report(2, {}, 200), report(3, {}, 2300)]);
   server.mine = [2];
   const near = refusal(409, 'SAME_NEARBY', { near: [1, 2, 3] });
@@ -511,13 +431,18 @@ test('"Is it this one?": yes is a vote, no posts a new one, cancel goes back', a
   await expect(page.locator('#near')).toBeFocused();
   const cards = page.locator('.near-list .warning');
   await expect(cards.nth(1)).toContainText('You posted this one.');
-  await expect(cards.nth(2)).toContainText('more than 2 km from you');
-  await expect(page.getByRole('button', { name: 'Yes, it is this one' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Yes, it is this one' })).toHaveCount(2);
   await button(page, 'Cancel').click();
   await expect(page.locator('#next')).toBeFocused();
+  // The map was made anew, and says its spot again as soon as it has a picture.
+  await expect(page.locator('.leaflet-tile-loaded').first()).toBeVisible();
+  await expect.poll(() => zoomOf(page)).toBe('17');
+  await expect(page.locator('.found-me')).toHaveText('The pin is set.');
 
   server.next = [near];
   await post(page);
+  await expect(page.locator('#near')).toBeFocused();
+  expect(server.sent[1]?.body).toEqual(server.sent[0]?.body);
   await button(page, 'No, it is something else').click();
   await expect(page).toHaveURL(/\/warnings\/901$/);
   expect(server.sent.at(-1)?.body['different']).toEqual([1, 2, 3]);
@@ -526,10 +451,35 @@ test('"Is it this one?": yes is a vote, no posts a new one, cancel goes back', a
   await find(page);
   server.next = [near];
   await post(page);
-  await button(page, 'Yes, it is this one').click();
+  await button(page, 'Yes, it is this one').first().click();
   await expect(page).toHaveURL(/\/warnings\/1$/);
   await expect(page.locator('#said')).toContainText('saved as a vote');
-  expect(server.sent.at(-1)).toMatchObject({ path: '/me/votes/1', body: { vote: 'SEEN' } });
+  expect(server.sent.at(-1)).toEqual({
+    method: 'PUT',
+    path: '/me/votes/1',
+    body: { vote: 'SEEN' },
+  });
+});
+
+test('when "Yes" is refused, the reason stays on the page and the pin where it was', async ({
+  page,
+}) => {
+  const server = await fake(page, [report(1, {}, 100)]);
+  await page.goto('/warnings/new');
+  await find(page);
+  server.next = [refusal(409, 'SAME_NEARBY', { near: [1] }), refusal(404, 'NO_REPORT')];
+  await post(page);
+  await button(page, 'Yes, it is this one').click();
+  const said = page.locator('app-trouble .problem');
+  await expect(said).toContainText('has ended or was deleted');
+  // The map comes back and says its spot again. That is no new spot, so nothing may be cleared.
+  await expect(page.locator('.leaflet-tile-loaded').first()).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(said).toContainText('has ended or was deleted');
+  await expect(page.locator('.found-me')).toHaveText('The pin is set.');
+  await post(page);
+  await expect(page).toHaveURL(/\/warnings\/900$/);
+  expect(server.sent.at(-1)?.body).toEqual(server.sent[0]?.body);
 });
 
 test('each refusal of a post is said in words, and nothing is kept', async ({ page }) => {
@@ -539,9 +489,8 @@ test('each refusal of a post is said in words, and nothing is kept', async ({ pa
   for (const [answer, words] of [
     [refusal(429, 'TOO_MANY', {}, { 'Retry-After': '61' }), 'Minutes to wait: 2'],
     [refusal(429, 'TOO_MANY', {}, { 'Retry-After': '7201' }), 'Hours to wait: 3'],
-    [refusal(403, 'BLOCKED'), 'three of your warnings were hidden as fake'],
+    [refusal(403, 'BLOCKED'), 'the admin has blocked you'],
     [refusal(400, 'OUTSIDE'), 'not in Sri Lanka'],
-    [refusal(400, 'TOO_FAR'), 'something near you'],
   ] as const) {
     server.next = [answer];
     await post(page);
@@ -572,14 +521,8 @@ test('a post that did not arrive is kept, asked about, and never sent by itself'
   await expect(bar(page)).toContainText('Is it still there now?');
   expect(server.sent).toHaveLength(1);
 
-  // It needs a new look at where the person is.
-  await stand(context, 5000);
   await bar(page).getByRole('link').click();
-  await button(page, 'Yes, send it now').click();
-  await expect(page.locator('.problem')).toContainText('You are now more than 2 km from it');
-  expect(server.sent).toHaveLength(1);
-  // Refused for another reason: it stays.
-  await stand(context, 10);
+  // Refused: it stays.
   server.next = [refusal(429, 'TOO_MANY', {}, { 'Retry-After': '61' })];
   await button(page, 'Yes, send it now').click();
   await expect(page.locator('.problem')).toContainText('Minutes to wait: 2');
@@ -687,38 +630,20 @@ test('after posting, a slow list neither allows a second post nor pulls the pers
   expect(server.sent).toHaveLength(1);
 });
 
-test('a vote is saved, can be changed, and says when it does not count', async ({ page }) => {
-  const server = await fake(page, [report(1), report(2)]);
+test('a vote is saved and can be changed', async ({ page }) => {
+  const server = await fake(page, [report(1)]);
   await page.goto('/warnings/1');
   await button(page, 'I see it too').dblclick();
   await expect(page.locator('.vote-said')).toContainText('You can change it');
   await button(page, 'Not true').click();
   await expect(button(page, 'Not true')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(page, 'I see it too')).toHaveAttribute('aria-pressed', 'false');
-  expect(server.sent.map((s) => s.body)).toEqual(
-    ['SEEN', 'NOT_TRUE'].map((vote) => ({
-      vote,
-      myLatitude: HOME.latitude,
-      myLongitude: HOME.longitude,
-    })),
-  );
-  server.counts = false;
-  await page.goto('/warnings/2');
-  await button(page, 'It’s cleared').click();
-  await expect(page.locator('.vote-said')).toContainText('does not count');
+  expect(server.sent.map((s) => s.body)).toEqual([{ vote: 'SEEN' }, { vote: 'NOT_TRUE' }]);
 });
 
-test('a vote from too far or without internet is not sent, and the page says so', async ({
-  page,
-  context,
-}) => {
+test('a vote that did not arrive is not kept, and the page says so', async ({ page }) => {
   const server = await fake(page, [report(1)]);
-  await stand(context, 5000);
   await page.goto('/warnings/1');
-  await button(page, 'I see it too').click();
-  await expect(page.locator('.vote .problem')).toContainText('You are more than 2 km from it');
-  expect(server.sent).toEqual([]);
-  await stand(context);
   server.next = ['lost'];
   await button(page, 'I see it too').click();
   await expect(page.locator('.vote .problem')).toContainText('Not sent.');
@@ -788,8 +713,8 @@ test('a blocked person is told why, can report, and gets no buttons to post or v
   server.standing = BLOCKED;
   await page.goto('/warnings/new');
   await page.getByRole('radio', { name: 'Flood' }).check({ force: true });
-  await expect(page.locator('.panel li')).toHaveText([/Flood/, /Fallen tree/, /Blocked road/]);
-  await expect(button(page, 'Find where I am')).toHaveCount(0);
+  await expect(page.locator('#next .panel')).toContainText('the admin has blocked you');
+  await expect(button(page, 'Show the streets')).toHaveCount(0);
   await page.goto('/warnings/1');
   await expect(page.locator('.vote .panel')).toBeVisible();
   await expect(page.locator('.votes')).toHaveCount(0);
@@ -817,7 +742,7 @@ test('a guest signs in on the page itself and goes on there', async ({ page }) =
   await page.goto('/warnings/new');
   await page.getByRole('radio', { name: 'Landslide' }).check({ force: true });
   await enter();
-  await expect(button(page, 'Find where I am')).toBeVisible();
+  await expect(button(page, 'Show the streets')).toBeVisible();
   await expect(page.locator('#next')).toBeFocused();
   await expect(page.getByRole('radio', { name: 'Landslide' })).toBeChecked();
 });

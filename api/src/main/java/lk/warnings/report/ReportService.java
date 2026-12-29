@@ -29,8 +29,6 @@ import java.util.Objects;
 class ReportService {
     record Spot(double latitude, double longitude) {}
 
-    /** How far a person may be from what they report. */
-    static final int NEARBY_METRES = 2000;
     static final int TRIES_AN_HOUR = 30, POSTS_A_DAY = 3, VOTES_AN_HOUR = 60, FLAGS_A_DAY = 20;
     static final Duration BETWEEN_POSTS = Duration.ofMinutes(10);
 
@@ -56,12 +54,10 @@ class ReportService {
         return reports.of(user);
     }
 
-    /** {@code me} is only compared with the pin and then forgotten. Never store, log or answer it. */
-    long post(long user, Report.Type type, Spot pin, Spot me, List<Long> different) {
+    long post(long user, Report.Type type, Spot pin, List<Long> different) {
         limits.take("report-try", String.valueOf(user), TRIES_AN_HOUR, Duration.ofHours(1));
         List<String> found = areas.at(pin.latitude(), pin.longitude());
         if (found.isEmpty()) throw new Refused(HttpStatus.BAD_REQUEST, Refused.Reason.OUTSIDE, "This spot is not in Sri Lanka.");
-        mustBeNear(pin, me);
         long id = Objects.requireNonNull(transaction.execute(t -> {
             Posted posted = reports.post(user, type, round(pin.latitude()), round(pin.longitude()), found, different);
             if (!posted.near().isEmpty()) throw sameNearby(posted.near());
@@ -80,27 +76,26 @@ class ReportService {
         return reports.votesOf(user);
     }
 
-    /** Also the "yes" to "Is it this one?". {@code me} is only compared, as in post. */
-    MyVote vote(long user, long id, Report.Vote vote, Spot me) {
+    /** Also the "yes" to "Is it this one?". */
+    MyVote vote(long user, long id, Report.Vote vote) {
         limits.take("vote-try", String.valueOf(user), VOTES_AN_HOUR, Duration.ofHours(1));
-        mustBeNear(reports.spot(id).orElseThrow(ReportService::ended), me);
         Voted voted = Objects.requireNonNull(transaction.execute(t -> reports.vote(user, id, vote)));
         switch (voted) {
-            case COUNTED, SAVED -> board.changed();
+            case COUNTED -> board.changed();
             case OWN -> throw own();
             case BLOCKED -> throw blocked();
             case CLEARED -> throw new Refused(HttpStatus.CONFLICT, Refused.Reason.REPORT_CLEARED, "This warning is already marked as over.");
             case NONE -> throw ended();
             case GONE -> throw Refused.signedOut();
         }
-        return new MyVote(id, vote, voted == Voted.COUNTED);
+        return new MyVote(id, vote);
     }
 
     List<Long> flagsOf(long user) {
         return reports.flagsOf(user);
     }
 
-    /** From anywhere, because it only asks the admin to look. A person who is blocked may still do it. */
+    /** Only asks the admin to look, so a person who is blocked may still do it. */
     void flag(long user, long id) {
         limits.take("flag", String.valueOf(user), FLAGS_A_DAY, Duration.ofDays(1));
         Flagged flagged = Objects.requireNonNull(transaction.execute(t -> reports.flag(user, id)));
@@ -138,29 +133,16 @@ class ReportService {
         reports.removeOld();
     }
 
-    /** Written so that a distance which is not a number is refused too. */
-    private static void mustBeNear(Spot pin, Spot me) {
-        if (!(metres(pin, me) <= NEARBY_METRES))
-            throw new Refused(HttpStatus.FORBIDDEN, Refused.Reason.TOO_FAR, "You can only do this for something near you.");
-    }
-
     private static Refused own() {
         return new Refused(HttpStatus.FORBIDDEN, Refused.Reason.OWN_REPORT, "You cannot confirm, dispute or flag your own warning.");
     }
 
     private static Refused blocked() {
-        return new Refused(HttpStatus.FORBIDDEN, Refused.Reason.BLOCKED, "You cannot post or vote, because three of your warnings were hidden as fake.");
+        return new Refused(HttpStatus.FORBIDDEN, Refused.Reason.BLOCKED, "You cannot post or vote, because the admin has blocked you.");
     }
 
     static Refused ended() {
         return new Refused(HttpStatus.NOT_FOUND, Refused.Reason.NO_REPORT, "There is no such warning.");
-    }
-
-    /** The same sum as metres() in report_rules. Done here, so that where a person is never reaches the database. */
-    static double metres(Spot a, Spot b) {
-        double degree = 111_195, up = (b.latitude() - a.latitude()) * degree;
-        double across = (b.longitude() - a.longitude()) * degree * Math.cos(Math.toRadians((a.latitude() + b.latitude()) / 2));
-        return Math.hypot(up, across);
     }
 
     private static BigDecimal round(double degrees) {

@@ -23,11 +23,11 @@ import java.util.stream.IntStream;
  * Everybody posts and votes in their own district, never more often than the site allows.
  */
 class SampleWorld {
-    /** The people to sign in as for a demo. NEW joined three hours ago, and BLOCKED has three strikes. */
+    /** The people to sign in as for a demo. NEW joined three hours ago, and the admin has blocked BLOCKED. */
     static final String MAIN = "nimal@example.com", NEW = "newcomer@example.com", BLOCKED = "blocked@example.com";
     static final int PEOPLE = 300;
 
-    enum What { SEEN, NOT_TRUE, CLEARED, FLAG, FAKE, MISTAKE }
+    enum What { SEEN, NOT_TRUE, CLEARED, FLAG, HIDE }
 
     record Person(String email, int hoursOld) {}
 
@@ -85,14 +85,14 @@ class SampleWorld {
         stories.add(new Story(Type.ROAD, away(middle, 3050, 0), kandy.get(1), 95, votes(What.SEEN, kandy.subList(2, 6), 10, 12)));
         // One confirmation is missing: the main person can give it.
         stories.add(new Story(Type.BUILDING, away(middle, 0, 500), kandy.get(2), 50, votes(What.SEEN, kandy.subList(3, 5), 10, 12)));
-        // Their own, which nobody has confirmed: it can be deleted. The newcomer's vote on the next one does not count.
+        // Their own, which nobody has confirmed: it can be deleted. The newcomer's vote on the next one counts like any other.
         stories.add(new Story(Type.FLOOD, away(middle, -400, 300), main, 25, List.of()));
         stories.add(new Story(Type.POWER, away(middle, 200, -900), kandy.get(3), 40, List.of(new Event(15, What.SEEN, newcomer), new Event(20, What.SEEN, kandy.get(4)))));
         // In the overlap of Kalmunai and Kalmunai North, so it belongs to both.
         List<Person> ampara = byDistrict.get("LK-52");
         stories.add(new Story(Type.FLOOD, overlap(), ampara.get(0), 80, votes(What.SEEN, ampara.subList(1, 5), 5, 15)));
         for (int i = 0; i < 3; i++)
-            stories.add(new Story(Type.values()[i], away(middle, 1500, 700 * i), blocked, (6 + 3 * i) * DAY, List.of(new Event(20, What.FLAG, kandy.get(i)), new Event(45, What.FAKE, null))));
+            stories.add(new Story(Type.values()[i], away(middle, 1500, 700 * i), blocked, (6 + 3 * i) * DAY, List.of(new Event(20, What.FLAG, kandy.get(i)), new Event(45, What.HIDE, null))));
     }
 
     private void ordinary(int i) {
@@ -108,8 +108,7 @@ class SampleWorld {
         int age;
         if (i % 19 == 7) {           // hidden by the admin, kept for 30 days
             events.add(new Event(between(5, 20), What.FLAG, people.get(1)));
-            // Five fakes in all, by people of different districts, so nobody but BLOCKED comes near three strikes.
-            events.add(new Event(between(25, 90), i % 95 == 7 && i < 475 ? What.FAKE : What.MISTAKE, null));
+            events.add(new Event(between(25, 90), What.HIDE, null));
             age = between(2 * 60, 27 * DAY);
         } else if (i % 13 == 5) {    // disputed: it ends within the hour
             events.addAll(votes(What.SEEN, people.subList(1, 1 + i % 2), 3, 2));
@@ -148,7 +147,7 @@ class SampleWorld {
         for (int tries = 0; tries < 500; tries++) {
             Spot s = away(around, between(-metres, metres), between(-metres, metres));
             if (areas.covers(s.latitude(), s.longitude())
-                && stories.stream().noneMatch(o -> o.type() == type && ReportService.metres(o.spot(), s) <= 1100)) return s;
+                && stories.stream().noneMatch(o -> o.type() == type && metres(o.spot(), s) <= 1100)) return s;
         }
         throw new IllegalStateException("No free spot near " + around);
     }
@@ -168,6 +167,13 @@ class SampleWorld {
 
     static Spot away(Spot from, double north, double east) {
         return new Spot(from.latitude() + north / 111_195, from.longitude() + east / (111_195 * Math.cos(Math.toRadians(from.latitude()))));
+    }
+
+    /** The same sum as metres() in report_rules. */
+    static double metres(Spot a, Spot b) {
+        double degree = 111_195, up = (b.latitude() - a.latitude()) * degree;
+        double across = (b.longitude() - a.longitude()) * degree * Math.cos(Math.toRadians((a.latitude() + b.latitude()) / 2));
+        return Math.hypot(up, across);
     }
 
     private int between(int from, int to) {

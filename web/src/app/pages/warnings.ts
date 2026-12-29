@@ -1,33 +1,23 @@
 import '../shared/together';
-import { HttpClient } from '@angular/common/http';
-import { Component, type ElementRef, computed, inject, signal, viewChild } from '@angular/core';
-import { areasAt, divisionsResource, nameOf } from '../api/divisions';
-import type { Problem } from '../api/problem';
+import { Component, type ElementRef, computed, inject, viewChild } from '@angular/core';
+import { divisionsResource, nameOf } from '../api/divisions';
 import { Reports } from '../api/reports';
 import { I18n } from '../i18n/i18n';
 import { RouterLink } from '@angular/router';
 import { AreaPick } from '../shared/area-pick';
 import { Icon } from '../shared/icon';
-import { locate } from '../shared/locate';
 import { MyArea, STEP } from '../shared/my-area';
 import { OldNote } from '../shared/old-note';
 import { Said } from '../shared/said';
-import { sending } from '../shared/sending';
-import { Trouble } from '../shared/trouble';
 import { Waiting } from '../shared/waiting';
 import { WarningList } from '../shared/warning-list';
 import { WarningMap } from '../shared/warning-map';
-
-/** Here the search can take the place of a spot, so the text says that. */
-const INSTEAD: Partial<Record<Problem['text'], Problem['text']>> = {
-  outside: 'outsideSearch',
-};
 
 /** The warnings of the whole country or of one area, on a map and as a list. */
 @Component({
   selector: 'app-warnings',
   host: { class: 'wrap' },
-  imports: [AreaPick, Icon, OldNote, RouterLink, Said, Trouble, Waiting, WarningList, WarningMap],
+  imports: [AreaPick, Icon, OldNote, RouterLink, Said, Waiting, WarningList, WarningMap],
   templateUrl: './warnings.html',
 })
 export class Warnings {
@@ -36,10 +26,7 @@ export class Warnings {
   protected readonly divisions = divisionsResource();
   protected readonly reports = inject(Reports).watch();
   protected readonly area = inject(MyArea);
-  protected readonly send = sending();
-  protected readonly looking = signal(false);
 
-  private readonly http = inject(HttpClient);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly search = viewChild(AreaPick);
 
@@ -69,29 +56,6 @@ export class Warnings {
   protected choose(codes: readonly string[]): void {
     this.area.choose(codes);
     this.search()?.clear();
-    this.send.problem.set(undefined);
     this.heading().nativeElement.focus({ preventScroll: true });
-  }
-
-  protected find(): void {
-    if (this.looking() || this.send.busy()) return;
-    this.looking.set(true);
-    this.send.problem.set(undefined);
-    locate()
-      .then(([latitude, longitude]) =>
-        this.send.run(
-          areasAt(this.http, latitude, longitude),
-          (codes) => this.choose(codes),
-          () => this.searchInstead(this.send.problem()),
-        ),
-      )
-      .catch((problem: Problem) => this.searchInstead(problem))
-      .finally(() => this.looking.set(false));
-  }
-
-  private searchInstead(problem: Problem | undefined): void {
-    if (!problem) return;
-    this.send.problem.set({ ...problem, text: INSTEAD[problem.text] ?? problem.text });
-    this.search()?.focus();
   }
 }

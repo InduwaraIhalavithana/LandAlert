@@ -3,7 +3,6 @@ import { type Report, metres } from '../api/reports';
 import { I18n } from '../i18n/i18n';
 import { Icon } from '../shared/icon';
 import { KINDS, stateOf } from '../shared/kinds';
-import { NEARBY } from '../shared/locate';
 import type { Spot } from '../shared/street-map';
 import { Times } from '../shared/times';
 
@@ -35,8 +34,6 @@ import { Times } from '../shared/times';
           </p>
           @if (r.mine) {
             <p class="near-why">{{ t().nearMine }}</p>
-          } @else if (r.far) {
-            <p class="near-why">{{ t().nearFar }}</p>
           } @else {
             <button
               type="button"
@@ -64,7 +61,6 @@ export class NearList {
   /** The ones of this person, which they cannot confirm. */
   readonly own = input.required<readonly number[]>();
   readonly pin = input.required<Spot>();
-  readonly me = input.required<Spot>();
   readonly now = input.required<number>();
   readonly busy = input(false);
   readonly yes = output<number>();
@@ -81,7 +77,6 @@ export class NearList {
       ...KINDS[r.type],
       look: stateOf(r),
       mine: this.own().includes(r.id),
-      far: metres(at(this.me()), r) > NEARBY,
       away: this.i18n.count(
         this.t().nearAway,
         Math.max(10, Math.round(metres(at(this.pin()), r) / 10) * 10),

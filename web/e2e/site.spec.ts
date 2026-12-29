@@ -221,12 +221,16 @@ for (const path of ['/', '/warnings']) {
 
 const ADMIN = 'admin@landalert.example';
 const ACTIONS = [
-  'SIGNED_IN',
   'SIGNED_OUT',
   'PASSWORD_SET',
+  'UNBLOCKED',
+  'SIGNED_IN',
+  'HIDDEN',
+  'BLOCKED',
+  // Only in old lines.
   'HIDDEN_FAKE',
   'HIDDEN_MISTAKE',
-  'UNBLOCKED',
+  'FAKE_CORRECTED',
 ];
 
 /** Fake answers in the shape of the real ones: 120 lines, newest first, 50 to a page. */
@@ -247,13 +251,12 @@ async function fakeAdmin(page: Page, email: string | undefined = ADMIN) {
     const ids = Array.from({ length: Math.min(50, before - 1) }, (_, i) => before - 1 - i);
     return route.fulfill({
       json: {
-        entries: ids.map((id) => ({
-          id,
-          who: ADMIN,
-          action: id === 1 ? 'ACCOUNT_MADE' : ACTIONS[id % 6],
-          about: id > 1 && id % 6 > 2 ? id : null,
-          doneAt: new Date(Date.UTC(2026, 11, 24, 20, 0) - (120 - id) * 3_600_000).toISOString(),
-        })),
+        entries: ids.map((id) => {
+          const action = id === 1 ? 'ACCOUNT_MADE' : (ACTIONS[id % ACTIONS.length] ?? '');
+          const doneAt = new Date(Date.UTC(2026, 11, 24, 20, 0) - (120 - id) * 3_600_000);
+          const about = /HIDDEN|BLOCKED|FAKE/.test(action) ? id : null;
+          return { id, who: ADMIN, action, about, doneAt: doneAt.toISOString() };
+        }),
         more: before - 1 > 50,
       },
     });

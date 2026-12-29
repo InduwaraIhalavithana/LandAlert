@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/blocked/{account}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["block"];
+        post?: never;
+        delete: operations["unblock"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/session": {
         parameters: {
             query?: never;
@@ -126,22 +142,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["delete"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/divisions/here": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["here"];
         delete?: never;
         options?: never;
         head?: never;
@@ -212,14 +212,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/me/strikes": {
+    "/api/v1/me/standing": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["myStrikes"];
+        get: operations["myStanding"];
         put?: never;
         post?: never;
         delete?: never;
@@ -324,38 +324,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/reports/{id}/strike": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["correct"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/blocked/{account}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["unblock"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -368,21 +336,12 @@ export interface components {
         NewVote: {
             /** @enum {string} */
             vote: "SEEN" | "NOT_TRUE" | "CLEARED";
-            /** Format: double */
-            myLatitude: number;
-            /** Format: double */
-            myLongitude: number;
         };
         MyVote: {
             /** Format: int64 */
             report?: number;
             /** @enum {string} */
             vote?: "SEEN" | "NOT_TRUE" | "CLEARED";
-            counts?: boolean;
-        };
-        Hiding: {
-            /** @enum {string} */
-            reason: "FAKE" | "MISTAKE";
         };
         SignIn: {
             email: string;
@@ -405,10 +364,6 @@ export interface components {
             latitude: number;
             /** Format: double */
             longitude: number;
-            /** Format: double */
-            myLatitude: number;
-            /** Format: double */
-            myLongitude: number;
             different?: number[];
         };
         MyReport: {
@@ -417,12 +372,6 @@ export interface components {
         };
         Deletion: {
             password: string;
-        };
-        Here: {
-            /** Format: double */
-            latitude: number;
-            /** Format: double */
-            longitude: number;
         };
         Report: {
             /** Format: int64 */
@@ -454,15 +403,6 @@ export interface components {
         };
         Standing: {
             blocked?: boolean;
-            strikes?: components["schemas"]["Strike"][];
-        };
-        Strike: {
-            /** @enum {string} */
-            type?: "FLOOD" | "LANDSLIDE" | "ROAD" | "ACCIDENT" | "TREE" | "BUILDING" | "POWER";
-            /** Format: date-time */
-            postedAt?: string;
-            /** Format: date-time */
-            givenAt?: string;
         };
         Division: {
             code?: string;
@@ -497,24 +437,23 @@ export interface components {
             disputedAt?: string;
             /** Format: date-time */
             hiddenAt?: string;
-            /** @enum {string} */
-            hiddenReason?: "FAKE" | "MISTAKE";
             /** Format: int64 */
             account?: number;
-            /** Format: int32 */
-            strikes?: number;
+            blocked?: boolean;
             sample?: boolean;
         };
         ReviewPage: {
             reports?: components["schemas"]["Review"][];
             more?: boolean;
+            /** Format: int64 */
+            me?: number;
         };
         LogEntry: {
             /** Format: int64 */
             id?: number;
             who?: string;
             /** @enum {string} */
-            action?: "ACCOUNT_MADE" | "PASSWORD_SET" | "SIGNED_IN" | "SIGNED_OUT" | "HIDDEN_FAKE" | "HIDDEN_MISTAKE" | "FAKE_CORRECTED" | "UNBLOCKED" | "PUSH_APPROVED";
+            action?: "ACCOUNT_MADE" | "PASSWORD_SET" | "SIGNED_IN" | "SIGNED_OUT" | "HIDDEN" | "BLOCKED" | "UNBLOCKED" | "HIDDEN_FAKE" | "HIDDEN_MISTAKE" | "FAKE_CORRECTED" | "PUSH_APPROVED";
             /** Format: int64 */
             about?: number;
             /** Format: date-time */
@@ -527,8 +466,6 @@ export interface components {
         Blocked: {
             /** Format: int64 */
             account?: number;
-            /** Format: int32 */
-            strikes?: number;
             /** Format: date-time */
             since?: string;
         };
@@ -618,11 +555,47 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Hiding"];
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
+    };
+    block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unblock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {
@@ -783,30 +756,6 @@ export interface operations {
             };
         };
     };
-    here: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Here"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string[];
-                };
-            };
-        };
-    };
     signUp: {
         parameters: {
             query?: never;
@@ -893,7 +842,7 @@ export interface operations {
             };
         };
     };
-    myStrikes: {
+    myStanding: {
         parameters: {
             query?: never;
             header?: never;
@@ -1024,46 +973,6 @@ export interface operations {
             header?: never;
             path: {
                 id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    correct: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    unblock: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                account: number;
             };
             cookie?: never;
         };

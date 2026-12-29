@@ -19,15 +19,15 @@ export const REASONS: Record<string, Problem> = {
   NOT_ADMIN: { text: 'adminOnly' },
   ADMIN_STAYS: { text: 'adminStays' },
   OUTSIDE: { text: 'outside' },
-  TOO_FAR: { text: 'tooFar' },
   SAME_NEARBY: { text: 'sameNearby' },
   NO_REPORT: { text: 'noReport' },
   REPORT_STAYS: { text: 'reportStays' },
   OWN_REPORT: { text: 'ownReport' },
   REPORT_CLEARED: { text: 'reportCleared' },
   BLOCKED: { text: 'blocked' },
-  REPORT_HIDDEN: { text: 'reportHidden' },
   NOT_BLOCKED: { text: 'notBlocked' },
+  ADMIN_NOT_BLOCKED: { text: 'adminNotBlocked' },
+  NO_ACCOUNT: { text: 'noAccount' },
 };
 
 export function reasonOf(error: unknown): string | undefined {

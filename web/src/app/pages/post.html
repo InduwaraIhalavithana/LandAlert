@@ -52,16 +52,15 @@
     } @else if (shownType()) {
       <div class="next" id="next" tabindex="-1">
         <app-waiting [on]="account.session" />
-        @if (blocked(); as standing) {
-          <app-blocked-note [standing]="standing" />
+        @if (blocked()) {
+          <app-blocked-note />
         } @else if (account.who()) {
-          @if (near().length && me() && pin()) {
+          @if (near().length && pin()) {
             <section class="near-list" aria-labelledby="near">
               <app-near-list
                 [reports]="near()"
                 [own]="own()"
                 [pin]="pin()!"
-                [me]="me()!"
                 [now]="reports.now()"
                 [busy]="busy()"
                 (yes)="yes($event)"
@@ -75,9 +74,7 @@
             <app-trouble [text]="send.problemText()" />
             <div class="buttons">
               <button type="button" class="button" [attr.aria-disabled]="busy()" (click)="late()">
-                <app-icon name="check" />{{
-                  looking() ? t().hereFinding : busy() ? t().wait : t().keptYes
-                }}
+                <app-icon name="check" />{{ busy() ? t().wait : t().keptYes }}
               </button>
               <button
                 type="button"
@@ -88,45 +85,25 @@
                 <app-icon name="bin" />{{ t().keptNo }}
               </button>
             </div>
-            <p class="hint">{{ t().postNear }}</p>
           } @else {
-            <h2>{{ t().where }}</h2>
-            @if (!me()) {
-              <p class="hint">{{ t().postNear }}</p>
+            <h2 id="where" tabindex="-1">{{ t().where }}</h2>
+            @if (!streets()) {
+              <p class="hint">{{ t().streetsNotice }}</p>
               <button
                 type="button"
                 class="button"
-                [attr.aria-disabled]="looking()"
-                (click)="find()"
+                [attr.aria-disabled]="opening()"
+                (click)="open()"
               >
-                <app-icon name="target" />{{ looking() ? t().hereFinding : t().hereFind }}
+                <app-icon name="map" />{{ opening() ? t().wait : t().streetsShow }}
               </button>
-              <app-trouble [text]="send.problemText()" />
             } @else {
-              <p class="found-me ready" id="found" tabindex="-1">
-                <app-icon name="check" />{{ t().postFound }}
+              <p class="hint">{{ t().mapHow }}</p>
+              <app-street-map [start]="start()" (spot)="moved($event)" />
+              <p class="found-me" role="status" [class.ready]="pin()">
+                <app-icon [name]="pin() ? 'check' : 'search'" />
+                {{ pin() ? t().pinSet : t().mapCloser }}
               </p>
-              <fieldset class="pick">
-                <legend class="hidden">{{ t().where }}</legend>
-                <div class="ways two">
-                  <label>
-                    <input type="radio" name="spot" [checked]="!byMap()" (change)="place(false)" />
-                    <span><app-icon name="target" />{{ t().whereHere }}</span>
-                  </label>
-                  <label>
-                    <input type="radio" name="spot" [checked]="byMap()" (change)="place(true)" />
-                    <span><app-icon name="map" />{{ t().pinOther }}</span>
-                  </label>
-                </div>
-              </fieldset>
-              @if (byMap()) {
-                <p class="hint">{{ t().mapHow }}</p>
-                <app-street-map [goTo]="goTo()" (spot)="moved($event)" />
-                <p class="found-me" role="status" [class.ready]="pin() && !tooFar()">
-                  <app-icon [name]="!pin() ? 'search' : tooFar() ? 'alert' : 'check'" />
-                  {{ !pin() ? t().mapCloser : tooFar() ? t().pinFar : awayText() }}
-                </p>
-              }
               <p class="public"><app-icon name="eye" />{{ t().pinPublic }}</p>
               <app-trouble [text]="send.problemText()" />
               <button
@@ -135,11 +112,8 @@
                 [attr.aria-disabled]="busy()"
                 (click)="post()"
               >
-                {{ looking() ? t().hereFinding : busy() ? t().wait : t().postSend }}
+                {{ busy() ? t().wait : t().postSend }}
               </button>
-              @if (!byMap()) {
-                <p class="hint">{{ t().streetsNotice }}</p>
-              }
             }
           }
         } @else if (account.session.hasValue()) {

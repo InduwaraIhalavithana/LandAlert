@@ -5,6 +5,8 @@ import { type Report, TYPES, fakeReports, report } from './reports';
 
 /** The admin's four views with a made-up server. The same on the real one: review-real.spec.ts. */
 const ADMIN = 'admin@landalert.example';
+/** The admin's own account, as the list says it. */
+const ME = 1;
 const HOUR = 3_600_000;
 const ago = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString();
 
@@ -14,7 +16,6 @@ interface Review extends Omit<Report, 'state' | 'lastConfirmedAt'> {
   flaggedAt: string | null;
   disputedAt: string | null;
   hiddenAt: string | null;
-  hiddenReason: 'FAKE' | 'MISTAKE' | null;
   account: number | null;
 }
 
@@ -23,15 +24,16 @@ function review(id: number, more: Partial<Review> = {}): Review {
   return {
     ...{ id: n, type, latitude, longitude, areas, postedAt, endsAt, sample },
     ...{ confirmations: 1, notTrue: 0, flags: 2, flaggedAt: ago(0.1), disputedAt: null },
-    ...{ hiddenAt: null, hiddenReason: null, account: 41, ...more },
+    ...{ hiddenAt: null, account: 41, ...more },
   };
 }
 
-/** Keeps strikes as the server does: one for each fake, and none after an unblocking. */
+/** Keeps in memory who is blocked, as the server does. */
 async function fake(page: Page, all: Review[] = []) {
   const state = {
     all,
-    strikes: new Map<number, number[]>(),
+    /** Since when each account is blocked. */
+    blocked: new Map<number, string>(),
     email: ADMIN as string | undefined,
     sent: [] as string[],
     read: [] as string[],
@@ -40,7 +42,6 @@ async function fake(page: Page, all: Review[] = []) {
     slow: 0,
     down: false,
   };
-  const count = (account: number | null) => state.strikes.get(account ?? 0)?.length ?? 0;
   const list = await fakeReports(page, []);
   await page.route('**/api/v1/session', (route) => {
     if (route.request().method() === 'DELETE') state.email = undefined;
@@ -48,7 +49,7 @@ async function fake(page: Page, all: Review[] = []) {
   });
   // What the page of a warning asks about the person.
   await page.route('**/api/v1/me/*', (route) =>
-    route.fulfill({ json: route.request().url().endsWith('strikes') ? { blocked: false } : [] }),
+    route.fulfill({ json: route.request().url().endsWith('standing') ? { blocked: false } : [] }),
   );
   await page.route('**/api/v1/admin/**', async (route) => {
     const url = new URL(route.request().url());
@@ -60,9 +61,8 @@ async function fake(page: Page, all: Review[] = []) {
       if (state.down) return route.fulfill({ status: 503 });
       if (path === 'log') return route.fulfill({ json: { entries: [], more: false } });
       if (path === 'blocked') {
-        const blocked = [...state.strikes].filter(([, s]) => s.length >= 3);
         return route.fulfill({
-          json: blocked.map(([account, s]) => ({ account, strikes: s.length, since: ago(1) })),
+          json: [...state.blocked].map(([account, since]) => ({ account, since })),
         });
       }
       const hidden = url.searchParams.get('hidden') === 'true';
@@ -72,8 +72,11 @@ async function fake(page: Page, all: Review[] = []) {
         .sort((a, b) => b.id - a.id);
       return route.fulfill({
         json: {
-          reports: found.slice(0, 50).map((r) => ({ ...r, strikes: count(r.account) })),
+          reports: found
+            .slice(0, 50)
+            .map((r) => ({ ...r, blocked: state.blocked.has(r.account ?? 0) })),
           more: found.length > 50,
+          me: ME,
         },
       });
     }
@@ -83,24 +86,14 @@ async function fake(page: Page, all: Review[] = []) {
     state.refuse = undefined;
     if (refused) return route.fulfill({ status: refused.status, json: { reason: refused.reason } });
     const [kind, id] = [path.split('/')[0], Number(path.split('/')[1])];
-    if (kind === 'blocked') state.strikes.delete(id);
-    else {
+    if (kind === 'blocked') {
+      if (method === 'DELETE') state.blocked.delete(id);
+      else state.blocked.set(id, ago(0));
+    } else {
       const r = state.all.find((one) => one.id === id);
       if (!r) return route.fulfill({ status: 404, json: { reason: 'NO_REPORT' } });
-      const theirs = state.strikes.get(r.account ?? 0) ?? [];
-      if (method === 'DELETE') {
-        r.hiddenReason = 'MISTAKE';
-        if (r.account)
-          state.strikes.set(
-            r.account,
-            theirs.filter((s) => s !== id),
-          );
-      } else {
-        const { reason } = route.request().postDataJSON() as { reason: 'FAKE' | 'MISTAKE' };
-        Object.assign(r, { hiddenAt: ago(0), hiddenReason: reason });
-        if (r.account && reason === 'FAKE') state.strikes.set(r.account, [...theirs, id]);
-        list.reports = list.reports.filter((one) => one.id !== id);
-      }
+      r.hiddenAt = ago(0);
+      list.reports = list.reports.filter((one) => one.id !== id);
     }
     return route.fulfill({ status: 204 });
   });
@@ -109,8 +102,7 @@ async function fake(page: Page, all: Review[] = []) {
 
 const card = (page: Page, id: number) =>
   page.locator('.adm-card').filter({ has: page.locator(`#card-${id}`) });
-const press = (page: Page, id: number, name: string) =>
-  card(page, id).getByRole('button', { name }).click();
+const step = (page: Page, id: number, what: 'HIDE' | 'BLOCK') => page.locator(`#ask-${id}-${what}`);
 /** The button in the question. It has the name of the one before it, so wait for the question: on a slow computer the old one is pressed twice. */
 const sureButton = async (page: Page, id: number) => {
   await expect(page.locator('#sure')).toBeFocused();
@@ -141,7 +133,7 @@ async function cutWords(page: Page) {
         const tops = [...range.getClientRects()].map((r) => r.top);
         if (Math.max(...tops) - Math.min(...tops) > 8) cut.push(`cut: ${word[0]}`);
       }
-      // "3:55" with "AM" in the next line, or "Strikes:" with its number there.
+      // "3:55" with "AM" in the next line, or "Reports:" with its number there.
       for (const pair of text.data.matchAll(/\d\s[AP]M|:\s\d+$/g)) {
         const range = document.createRange();
         range.setStart(text, pair.index);
@@ -174,11 +166,11 @@ for (const language of LANGUAGES)
             areas: i ? ['LK-1109'] : ['LK-1109', 'LK-1103'],
           }),
         ),
-        review(10, { hiddenAt: ago(30), hiddenReason: 'FAKE', account: 42, sample: true }),
-        review(11, { hiddenAt: ago(1), hiddenReason: 'MISTAKE', account: null }),
-        review(12, { hiddenAt: ago(1), hiddenReason: 'FAKE', account: null }),
+        review(10, { hiddenAt: ago(30), account: 42, sample: true }),
+        review(11, { hiddenAt: ago(1), account: null }),
+        review(12, { hiddenAt: ago(1), account: 43 }),
       ]);
-      server.strikes.set(42, [1, 10]).set(43, [2, 3, 4]).set(1_234_567, [5, 6, 7, 8]);
+      server.blocked.set(43, ago(3)).set(1_234_567, ago(300));
       server.list.reports = [report(20), report(22)];
       await choose(page, language, theme);
       const check = async (what: string) => {
@@ -196,8 +188,8 @@ for (const language of LANGUAGES)
         }
         await page.setViewportSize({ width: 1280, height: 900 });
       };
-      const ask = async (id: number, step: string) => {
-        await page.locator(`#ask-${id}-${step}`).click();
+      const ask = async (id: number, what: 'HIDE' | 'BLOCK') => {
+        await step(page, id, what).click();
         await expect(page.locator('#sure')).toBeFocused();
       };
       const cancel = () => page.locator('.sure .second').click();
@@ -205,44 +197,38 @@ for (const language of LANGUAGES)
       await page.goto('/admin');
       await expect(page.locator('.adm-card')).toHaveCount(7);
       await expect(page.locator('.adm-card a')).toHaveCount(2);
+      // A deleted account, one that can be blocked, and one that is blocked already.
+      const mark = card(page, 23).locator('.adm-blocked');
+      await expect(mark).toBeVisible();
+      // The lock stands beside the word, not above it.
+      expect((await mark.boundingBox())?.height).toBeLessThan(32);
       await check('to check');
-      // Nobody, one strike more, the third, blocked already; and a mistake.
-      for (const [id, step] of [
-        [20, 'FAKE'],
-        [21, 'FAKE'],
-        [22, 'FAKE'],
-        [23, 'FAKE'],
-        [20, 'MISTAKE'],
-      ] as const) {
-        await ask(id, step);
-        await check(`hide ${id} as ${step}`);
+      for (const what of ['HIDE', 'BLOCK'] as const) {
+        await ask(21, what);
+        await check(`${what}?`);
         await cancel();
       }
-      await ask(20, 'MISTAKE');
+      await ask(20, 'HIDE');
       server.refuse = { status: 503 };
       await page.locator('.sure .button').first().click();
       await expect(card(page, 20).locator('.problem')).toBeVisible();
       await check('not sent');
-      server.refuse = { status: 409, reason: 'REPORT_HIDDEN' };
+      server.refuse = { status: 404, reason: 'NO_REPORT' };
       await page.locator('.sure .button').first().click();
       await expect(page.locator('.adm-note .problem')).toBeVisible();
       await check('refused');
+      await ask(21, 'BLOCK');
+      await page.locator('.sure .button').first().click();
+      await expect(page.locator('.adm-note .said')).toBeVisible();
+      await expect(card(page, 21).locator('.adm-blocked')).toBeVisible();
+      await check('a person is blocked');
 
       await page.goto('/admin?view=hidden');
       await expect(page.locator('.adm-card')).toHaveCount(3);
       await check('hidden');
-      for (const id of [10, 12]) {
-        await ask(id, 'CORRECT');
-        await check(`correct ${id}`);
-        await cancel();
-      }
-      await ask(10, 'CORRECT');
-      await page.locator('.sure .button').first().click();
-      await expect(page.locator('.adm-note .said')).toBeVisible();
-      await check('corrected');
 
       await page.goto('/admin?view=blocked');
-      await expect(page.locator('.adm-card')).toHaveCount(2);
+      await expect(page.locator('.adm-card')).toHaveCount(3);
       await check('blocked');
       await page.locator('#ask-43').click();
       await check('unblock');
@@ -251,13 +237,13 @@ for (const language of LANGUAGES)
       await check('unblocked');
 
       server.all = [];
-      server.strikes.clear();
+      server.blocked.clear();
       for (const view of ['check', 'hidden', 'blocked']) {
         await page.goto(`/admin?view=${view}`);
         await expect(page.locator('.adm-none')).toBeVisible();
         await check(`${view}, nothing there`);
       }
-      expect(problems.filter((p) => !/503|409/.test(p))).toEqual([]);
+      expect(problems.filter((p) => !/503|404/.test(p))).toEqual([]);
     });
 
 test('a card says who, what, when and how often, and never an email address', async ({ page }) => {
@@ -265,7 +251,7 @@ test('a card says who, what, when and how often, and never an email address', as
     review(7, { flaggedAt: ago(1), disputedAt: ago(1), notTrue: 4, flags: 3, account: 58 }),
     review(6, { endsAt: ago(2), account: null, sample: true, flaggedAt: null, disputedAt: ago(1) }),
   ]);
-  server.strikes.set(58, [1, 2]);
+  server.blocked.set(58, ago(1));
   server.list.reports = [report(7)];
   await page.goto('/admin');
   const first = card(page, 7);
@@ -276,7 +262,7 @@ test('a card says who, what, when and how often, and never an email address', as
     ['Confirmed by', '1'],
     ['Not true', '4'],
     ['Reports', '3'],
-    ['Account', '58 Strikes: 2'],
+    ['Account', '58 Blocked'],
   ] as const)
     await expect(first.locator('dl div').filter({ hasText: name }).locator('dd')).toHaveText(value);
   await expect(first.getByRole('link', { name: 'See the warning' })).toHaveAttribute(
@@ -299,24 +285,21 @@ test('without the names of the areas their codes are shown', async ({ page }) =>
   await expect(card(page, 7)).toContainText('LK-1109');
 });
 
-test('hiding as fake asks first, is sent once and counts the strike on the other cards', async ({
-  page,
-}) => {
-  const server = await fake(page, [review(9), review(8), review(7, { account: 50 }), review(6)]);
-  server.strikes.set(41, [1]);
+test('hiding asks first, is sent once, and says nothing about the person', async ({ page }) => {
+  const server = await fake(page, [review(9), review(8), review(7, { account: 50 })]);
   server.list.reports = [report(8)];
   server.slow = 300;
   await page.goto('/admin');
   await expect(card(page, 8).getByRole('link')).toBeVisible();
-  await press(page, 8, 'Hide as fake');
+  await expect(step(page, 8, 'HIDE')).toHaveAccessibleName('Hide: Flood 8');
+  await step(page, 8, 'HIDE').click();
   const sure = page.locator('#sure');
   await expect(sure).toBeFocused();
   await expect(sure).toContainText('cannot be shown again');
-  await expect(sure).toContainText('gets a strike');
   expect(server.sent).toEqual([]);
   await card(page, 8).getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.locator('#ask-8-FAKE')).toBeFocused();
-  await press(page, 8, 'Hide as fake');
+  await expect(step(page, 8, 'HIDE')).toBeFocused();
+  await step(page, 8, 'HIDE').click();
   const asked = server.list.asked;
   // Pressed twice from script, faster than a person can.
   await (
@@ -325,90 +308,100 @@ test('hiding as fake asks first, is sent once and counts the strike on the other
     b.click();
     b.click();
   });
-  await expect(page.locator('.adm-note')).toContainText('Hidden as fake.');
+  await expect(page.locator('.adm-note')).toContainText('The warning is hidden.');
   await expect(card(page, 8)).toHaveCount(0);
   await expect(page.locator('#card-7')).toBeFocused();
-  expect(server.sent).toEqual(['PUT reports/8/hidden {"reason":"FAKE"}']);
-  await expect(card(page, 9)).toContainText('Strikes: 2');
-  await expect(card(page, 6)).toContainText('Strikes: 2');
-  await expect(card(page, 7)).toContainText('Strikes: 0');
+  expect(server.sent).toEqual(['PUT reports/8/hidden {}']);
+  await expect(page.locator('.adm-blocked')).toHaveCount(0);
   // The public list is read again at once, not half a minute later.
   await expect.poll(() => server.list.asked).toBeGreaterThan(asked);
-  await press(page, 9, 'Hide as fake');
-  await expect(sure).toContainText('third strike');
 });
 
-for (const [who, more, strikes, text] of [
-  ['an account with three strikes', {}, 3, 'blocked already'],
-  ['a deleted account', { account: null }, 0, 'nobody gets a strike'],
-] as const)
-  test(`the question about a fake of ${who} says what happens`, async ({ page }) => {
-    const server = await fake(page, [review(9, more)]);
-    if (strikes) server.strikes.set(41, [1, 2, 3]);
-    await page.goto('/admin');
-    await press(page, 9, 'Hide as fake');
-    await expect(page.locator('#sure')).toContainText(text);
-  });
-
-test('hiding as a mistake gives no strike, and the last card leaves an empty list', async ({
-  page,
-}) => {
-  const server = await fake(page, [review(9)]);
+test('hiding the last card leaves an empty list', async ({ page }) => {
+  await fake(page, [review(9)]);
   await page.goto('/admin');
-  await press(page, 9, 'Hide as a mistake');
-  await expect(page.locator('#sure')).toContainText('Nobody gets a strike.');
+  await step(page, 9, 'HIDE').click();
   await agree(page, 9);
   await expect(page.locator('.adm-none')).toHaveText('Nothing to check');
   await expect(page.locator('.adm-none')).toBeFocused();
-  expect(server.sent).toEqual(['PUT reports/9/hidden {"reason":"MISTAKE"}']);
 });
 
-test('a fake can be changed to a mistake once, never back', async ({ page }) => {
-  const hidden = { hiddenAt: ago(1), hiddenReason: 'FAKE' } as const;
-  const server = await fake(page, [
-    review(9, hidden),
-    review(8, { ...hidden, hiddenReason: 'MISTAKE' }),
-    review(7, hidden),
-  ]);
-  // The person was unblocked after 9 was hidden, so its strike is gone already.
-  server.strikes.set(41, [7]);
-  await page.goto('/admin?view=hidden');
-  await expect(card(page, 9)).toContainText('Strikes: 1');
-  await expect(card(page, 8).getByRole('button')).toHaveCount(0);
-  await press(page, 9, 'It was a mistake');
-  await expect(page.locator('#sure')).toContainText('It stays hidden');
-  await expect(page.locator('#sure')).toContainText('If its strike still counts');
+for (const view of ['check', 'hidden'])
+  test(`blocking marks every card of that person and hides no warning, ${view}`, async ({
+    page,
+  }) => {
+    const hiddenAt = view === 'hidden' ? ago(1) : null;
+    const server = await fake(page, [
+      review(9, { hiddenAt }),
+      review(8, { hiddenAt, account: 50 }),
+      review(7, { hiddenAt }),
+    ]);
+    await page.goto(`/admin?view=${view}`);
+    await expect(step(page, 9, 'BLOCK')).toHaveAccessibleName('Block: Account 41');
+    await step(page, 9, 'BLOCK').click();
+    await expect(page.locator('#sure')).toContainText('not post or vote');
+    expect(server.sent).toEqual([]);
+    await agree(page, 9);
+    await expect(page.locator('.adm-note')).toContainText('The person is blocked.');
+    await expect(page.locator('#card-9')).toBeFocused();
+    expect(server.sent).toEqual(['PUT blocked/41 {}']);
+    await expect(page.locator('.adm-card')).toHaveCount(3);
+    for (const id of [9, 7]) {
+      await expect(card(page, id).locator('.adm-blocked')).toHaveText('Blocked');
+      await expect(step(page, id, 'BLOCK')).toHaveCount(0);
+    }
+    await expect(card(page, 8).locator('.adm-blocked')).toHaveCount(0);
+    await expect(step(page, 8, 'BLOCK')).toBeVisible();
+    // What is hidden stays hidden: there is no way back.
+    await expect(page.locator('[id$=-HIDE]')).toHaveCount(view === 'hidden' ? 0 : 3);
+  });
+
+test('blocking an account that is gone says so and keeps its warnings', async ({ page }) => {
+  const server = await fake(page, [review(9), review(8)]);
+  await page.goto('/admin');
+  server.refuse = { status: 404, reason: 'NO_ACCOUNT' };
+  await step(page, 9, 'BLOCK').click();
   await agree(page, 9);
-  await expect(page.locator('.adm-note')).toContainText('Changed to a mistake.');
-  await expect(page.locator('#card-9')).toBeFocused();
-  await expect(card(page, 9).locator('.state').first()).toHaveText('A mistake');
-  await expect(card(page, 9).getByRole('button')).toHaveCount(0);
-  expect(server.sent).toEqual(['DELETE reports/9/strike']);
-  // Asked for again, not worked out: none was taken away.
-  await expect.poll(() => server.read).toContain('reports?hidden=true&before=10');
-  await expect(card(page, 7)).toContainText('Strikes: 1');
-  await press(page, 7, 'It was a mistake');
-  await agree(page, 7);
-  await expect(card(page, 9)).toContainText('Strikes: 0');
+  await expect(page.locator('.adm-note .problem')).toContainText('This account was deleted.');
+  await expect(page.locator('.adm-card')).toHaveCount(2);
+  for (const id of [9, 8]) {
+    await expect(card(page, id)).toContainText('Deleted');
+    await expect(step(page, id, 'BLOCK')).toHaveCount(0);
+    await expect(step(page, id, 'HIDE')).toBeVisible();
+  }
+});
+
+test('nobody can be blocked for a warning of the admin or of a deleted account', async ({
+  page,
+}) => {
+  await fake(page, [review(9, { account: ME }), review(8, { account: null }), review(7)]);
+  await page.goto('/admin');
+  await expect(step(page, 7, 'BLOCK')).toBeVisible();
+  for (const id of [9, 8]) {
+    await expect(step(page, id, 'HIDE')).toBeVisible();
+    await expect(step(page, id, 'BLOCK')).toHaveCount(0);
+  }
 });
 
 test('a blocked person is a number, and is unblocked after a question', async ({ page }) => {
   const server = await fake(page);
-  server.strikes.set(41, [1, 2, 3]).set(42, [4, 5, 6, 7]).set(43, [8]);
+  server.blocked.set(41, ago(1)).set(42, ago(50));
   await page.goto('/admin?view=blocked');
   await expect(page.locator('.adm-card h3')).toHaveText(['Account 41', 'Account 42']);
   expect(await page.locator('.adm-cards').innerText()).not.toContain('@');
-  await press(page, 41, 'Unblock');
+  const unblock = (account: number) =>
+    card(page, account).getByRole('button', { name: 'Unblock' }).click();
+  await unblock(41);
   await expect(page.locator('#sure')).toBeFocused();
-  await expect(page.locator('#sure')).toContainText('All their strikes are taken away');
+  await expect(page.locator('#sure')).toContainText('Let this person post and vote again?');
   await card(page, 41).getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('#ask-41')).toBeFocused();
-  await press(page, 41, 'Unblock');
+  await unblock(41);
   await (await sureButton(page, 41)).dblclick();
   await expect(page.locator('.adm-note')).toContainText('can post and vote again');
   await expect(page.locator('#card-42')).toBeFocused();
   server.refuse = { status: 404, reason: 'NOT_BLOCKED' };
-  await press(page, 42, 'Unblock');
+  await unblock(42);
   await agree(page, 42);
   await expect(page.locator('.adm-note')).toContainText('This person is not blocked.');
   await expect(page.locator('.adm-none')).toHaveText('Nobody is blocked');
@@ -423,7 +416,7 @@ test('older ones come page by page, also when the last card shown is gone', asyn
   await page.goto('/admin');
   await expect(page.locator('.adm-card')).toHaveCount(50);
   // 71 is the last one shown. Asking after 72 would bring 71 back.
-  await press(page, 71, 'Hide as a mistake');
+  await step(page, 71, 'HIDE').click();
   await agree(page, 71);
   await expect(page.locator('#card-72')).toBeFocused();
   const older = page.getByRole('button', { name: 'Show older ones' });
@@ -451,11 +444,12 @@ test('when the shown cards are all done, the older ones come by themselves', asy
   // A first page with one card, as after hiding the other 49.
   await page.route(
     '**/api/v1/admin/reports?hidden=false',
-    (route) => route.fulfill({ json: { reports: [{ ...review(60), strikes: 0 }], more: true } }),
+    (route) =>
+      route.fulfill({ json: { reports: [{ ...review(60), blocked: false }], more: true, me: ME } }),
     { times: 1 },
   );
   await page.goto('/admin');
-  await press(page, 60, 'Hide as a mistake');
+  await step(page, 60, 'HIDE').click();
   await agree(page, 60);
   await expect(page.locator('.adm-card')).toHaveCount(2);
   await expect(page.locator('.adm-none')).toHaveCount(0);
@@ -464,29 +458,24 @@ test('when the shown cards are all done, the older ones come by themselves', asy
 });
 
 test('a refused hiding says why and takes the old card away', async ({ page }) => {
-  const server = await fake(page, [review(9), review(8), review(7)]);
+  const server = await fake(page, [review(9), review(7)]);
   await page.goto('/admin');
-  for (const [id, status, reason, text] of [
-    [9, 409, 'REPORT_HIDDEN', 'already hidden for the other reason'],
-    [8, 404, 'NO_REPORT', 'has ended or was deleted'],
-  ] as const) {
-    server.refuse = { status, reason };
-    await press(page, id, 'Hide as fake');
-    await agree(page, id);
-    await expect(page.locator('.adm-note .problem')).toContainText(text);
-    await expect(card(page, id)).toHaveCount(0);
-  }
+  server.refuse = { status: 404, reason: 'NO_REPORT' };
+  await step(page, 9, 'HIDE').click();
+  await agree(page, 9);
+  await expect(page.locator('.adm-note .problem')).toContainText('has ended or was deleted');
+  await expect(card(page, 9)).toHaveCount(0);
   await expect(page.locator('#card-7')).toBeFocused();
 });
 
 test('a hiding whose answer is lost keeps the question and can be sent again', async ({ page }) => {
   const server = await fake(page, [review(9)]);
   await page.goto('/admin');
-  await press(page, 9, 'Hide as fake');
+  await step(page, 9, 'HIDE').click();
   server.refuse = { status: 504 };
   await agree(page, 9);
   await expect(card(page, 9).locator('.problem')).toHaveText('The server is not answering');
-  await press(page, 9, 'Hide as fake');
+  await card(page, 9).locator('.sure .button').first().click();
   await expect(page.locator('.adm-none')).toBeVisible();
   expect(server.sent).toHaveLength(2);
 });
@@ -494,7 +483,7 @@ test('a hiding whose answer is lost keeps the question and can be sent again', a
 test('when the session has ended, nothing of the admin stays on the page', async ({ page }) => {
   const server = await fake(page, [review(9)]);
   await page.goto('/admin');
-  await press(page, 9, 'Hide as fake');
+  await step(page, 9, 'HIDE').click();
   server.email = undefined;
   await agree(page, 9);
   await expect(page.locator('.form')).toBeVisible();
@@ -527,7 +516,7 @@ test('a guest and a normal user see nothing and ask for nothing', async ({ page 
 });
 
 test('reload, the back button and another language keep the view', async ({ page }) => {
-  await fake(page, [review(9), review(8, { hiddenAt: ago(1), hiddenReason: 'FAKE' })]);
+  await fake(page, [review(9), review(8, { hiddenAt: ago(1) })]);
   await page.goto('/admin?view=nothing');
   const here = page.locator('.adm-views [aria-current="page"]');
   await expect(here).toHaveText('To check');
@@ -564,12 +553,12 @@ test('with the keyboard only: a view, a question, hiding', async ({ page }) => {
   await tabTo('.adm-views a');
   await page.keyboard.press('Enter');
   await expect(card(page, 9)).toBeVisible();
-  await tabTo('#ask-9-FAKE');
+  await tabTo('#ask-9-HIDE');
   await page.keyboard.press('Enter');
   await expect(page.locator('#sure')).toBeFocused();
   await tabTo('.sure .button');
   await page.keyboard.press('Enter');
   await expect(page.locator('#card-8')).toBeFocused();
-  await tabTo('#ask-8-FAKE');
-  expect(server.sent).toEqual(['PUT reports/9/hidden {"reason":"FAKE"}']);
+  await tabTo('#ask-8-HIDE');
+  expect(server.sent).toEqual(['PUT reports/9/hidden {}']);
 });

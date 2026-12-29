@@ -22,7 +22,7 @@ import java.util.Set;
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 5)   // before the filter of Spring Session
 class PublicReading extends OncePerRequestFilter {
-    private static final Set<String> ADDRESSES = Set.of("GET /api/v1/divisions", "POST /api/v1/divisions/here", "GET /api/v1/reports");
+    private static final Set<String> ADDRESSES = Set.of("GET /api/v1/divisions", "GET /api/v1/reports");
     private static final String SESSION = "SESSION";
 
     @Override

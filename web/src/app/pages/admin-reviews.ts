@@ -1,16 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, type OnInit, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import {
-  type Reason,
-  type Review,
-  STRIKES,
-  correctFake,
-  hideReport,
-  reviewPage,
-} from '../api/admin';
+import { type Review, block, hideReport, reviewPage } from '../api/admin';
 import { divisionsResource, nameOf } from '../api/divisions';
-import { isLost } from '../api/problem';
+import { reasonOf } from '../api/problem';
 import { Reports } from '../api/reports';
 import type { Messages } from '../i18n/en';
 import { I18n } from '../i18n/i18n';
@@ -23,14 +16,13 @@ import { Trouble } from '../shared/trouble';
 import { ListEnd } from './list-end';
 
 type Text = keyof Messages;
-type Whose = Pick<Review, 'id' | 'account' | 'strikes'>;
-/** Hide as fake, hide as a mistake, or "this fake was only a mistake". */
-type Step = Reason | 'CORRECT';
+type Card = Pick<Review, 'id' | 'account'>;
+/** Hide the warning, or block the person who posted it. */
+type Step = 'HIDE' | 'BLOCK';
 
-const STEPS: Record<Step, { button: Text; sure: Text; done: Text }> = {
-  FAKE: { button: 'hideFake', sure: 'hideFakeSure', done: 'hideFakeDone' },
-  MISTAKE: { button: 'hideMistake', sure: 'hideMistakeSure', done: 'hideMistakeDone' },
-  CORRECT: { button: 'correct', sure: 'correctSure', done: 'correctDone' },
+const STEPS: Record<Step, { button: Text; sure: Text; effect: Text; done: Text }> = {
+  HIDE: { button: 'hide', sure: 'hideSure', effect: 'effectHide', done: 'hideDone' },
+  BLOCK: { button: 'block', sure: 'blockSure', effect: 'effectBlock', done: 'blockDone' },
 };
 
 /** The warnings that wait for the admin, or with `hidden` the ones that were hidden. */
@@ -58,6 +50,8 @@ export class AdminReviews implements OnInit {
   protected readonly done = signal<Text | undefined>(undefined);
   /** The number of the last one the server sent. Not that of the last card, which can be gone. */
   private last: number | undefined;
+  /** The admin's own account. It comes with the list, so before the cards that are made with it. */
+  private me: number | undefined;
   private readonly http = inject(HttpClient);
   private readonly focus = focusing();
 
@@ -95,6 +89,7 @@ export class AdminReviews implements OnInit {
   protected load(): void {
     const last = this.last;
     this.send.run(reviewPage(this.http, this.hidden(), last), (page) => {
+      this.me = page.me;
       this.list.update((shown) => [...shown, ...page.reports]);
       this.last = page.reports.at(-1)?.id ?? last;
       this.more.set(page.more);
@@ -103,13 +98,8 @@ export class AdminReviews implements OnInit {
     });
   }
 
-  /** What happens then, said before it is done. */
-  protected effect(r: Whose, step: Step): Text {
-    if (step === 'MISTAKE') return 'effectNoStrike';
-    if (!r.account) return step === 'FAKE' ? 'effectNobody' : 'effectNobodyLeft';
-    if (step === 'CORRECT') return 'effectStrikeGone';
-    if (r.strikes >= STRIKES) return 'effectBlocked';
-    return r.strikes === STRIKES - 1 ? 'effectThird' : 'effectStrike';
+  protected about(r: Card & { name: string }, step: Step): string {
+    return step === 'BLOCK' ? `${this.t().account} ${r.account}` : `${r.name} ${r.id}`;
   }
 
   protected show(id: number, step: Step): void {
@@ -127,48 +117,48 @@ export class AdminReviews implements OnInit {
     this.focus(`ask-${id}-${step}`);
   }
 
-  protected go(r: Whose, step: Step): void {
+  protected go(r: Card, step: Step): void {
+    if (step === 'HIDE') this.hide(r.id);
+    else if (r.account) this.stop(r.id, r.account);
+  }
+
+  private hide(id: number): void {
     this.act.run(
-      step === 'CORRECT' ? correctFake(this.http, r.id) : hideReport(this.http, r.id, step),
+      hideReport(this.http, id),
       () => {
-        this.done.set(STEPS[step].done);
-        if (step === 'CORRECT') {
-          this.open.set(undefined);
-          this.list.update((all) =>
-            all.map((o) => (o.id === r.id ? { ...o, hiddenReason: 'MISTAKE' as const } : o)),
-          );
-          this.focus(`card-${r.id}`);
-        } else {
-          this.remove(r.id);
-          void this.reports.refresh();
-        }
-        if (step !== 'MISTAKE' && r.account) this.recount(r.id, r.account);
+        this.done.set('hideDone');
+        this.remove(id);
+        void this.reports.refresh();
       },
-      // Refused: it was hidden for the other reason, or it is gone. Lost: the question stays open, and it can be sent again.
+      // It is gone. After any other answer the question stays open, and it can be sent again.
       (error) => {
-        if (!isLost(error)) this.remove(r.id);
+        if (reasonOf(error) === 'NO_REPORT') this.remove(id);
+      },
+    );
+  }
+
+  /** The warning stays where it is: whether it is bad is another question. */
+  private stop(id: number, account: number): void {
+    const now = (change: Partial<Review>) => {
+      this.open.set(undefined);
+      this.list.update((all) => all.map((r) => (r.account === account ? { ...r, ...change } : r)));
+      this.focus(`card-${id}`);
+    };
+    this.act.run(
+      block(this.http, account),
+      () => {
+        this.done.set('blockDone');
+        now({ blocked: true });
+      },
+      (error) => {
+        if (reasonOf(error) === 'NO_ACCOUNT') now({ account: null });
       },
     );
   }
 
   private stepsOf(r: Review): readonly Step[] {
-    if (!this.hidden()) return ['FAKE', 'MISTAKE'];
-    return r.hiddenReason === 'FAKE' ? ['CORRECT'] : [];
-  }
-
-  /**
-   * The person's other cards say how many strikes there are, and only the server knows: after an unblocking a corrected fake takes none away.
-   * If this cannot be read, the old number stays until the list is opened again. The server never goes by it.
-   */
-  private recount(id: number, account: number): void {
-    reviewPage(this.http, true, id + 1).subscribe({
-      next: ({ reports }) => {
-        const strikes = reports.find((r) => r.id === id)?.strikes;
-        if (strikes === undefined) return;
-        this.list.update((all) => all.map((r) => (r.account === account ? { ...r, strikes } : r)));
-      },
-      error: () => undefined,
-    });
+    const steps: Step[] = this.hidden() ? [] : ['HIDE'];
+    return r.account && !r.blocked && r.account !== this.me ? [...steps, 'BLOCK'] : steps;
   }
 
   /** The other cards stay as they are, and the keyboard goes on from the next one. */

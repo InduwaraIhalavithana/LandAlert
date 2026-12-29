@@ -12,7 +12,7 @@ CREATE OR REPLACE PACKAGE report_rules AS
                  p_id OUT NUMBER, p_near OUT VARCHAR2, p_blocked OUT NUMBER);
 
   /* Saves or changes a person's vote (SEEN, NOT_TRUE or CLEARED) and moves the report to its new state and end time.
-     p_result: COUNTED, SAVED (a new account: it does not count), OWN (only CLEARED is possible on one's own), CLEARED (too late),
+     p_result: COUNTED, OWN (only CLEARED is possible on one's own), CLEARED (too late),
      BLOCKED (the person may not vote) or NONE (ended or never there). No answer at all: the account is gone. */
   PROCEDURE vote(p_user NUMBER, p_id NUMBER, p_vote VARCHAR2, p_result OUT VARCHAR2);
 
@@ -24,18 +24,13 @@ CREATE OR REPLACE PACKAGE report_rules AS
      No answer at all: the account is gone. */
   PROCEDURE flag(p_user NUMBER, p_id NUMBER, p_result OUT VARCHAR2);
 
-  /* For the admin: takes a report away from everyone, also one that has ended already. p_reason: FAKE gives the poster a strike,
-     MISTAKE does not. p_result: HIDDEN, SAME (it was hidden for this reason before), OTHER (for the other one) or NONE. */
-  PROCEDURE hide(p_id NUMBER, p_reason VARCHAR2, p_result OUT VARCHAR2);
+  /* For the admin: takes a report away from everyone, also one that has ended already. p_result: HIDDEN, SAME (it was hidden before) or NONE. */
+  PROCEDURE hide(p_id NUMBER, p_result OUT VARCHAR2);
 
-  /* For the admin: a report hidden as fake was only a mistake. It stays hidden, and its strike is taken away if there still is one.
-     p_result: CORRECTED, SAME (it was hidden as a mistake already) or NONE (not hidden, or gone). */
-  PROCEDURE correct(p_id NUMBER, p_result OUT VARCHAR2);
+  /* For the admin: this person may not post or vote any more. Their warnings and votes stay. p_result: BLOCKED, SAME (blocked before) or NONE (gone). */
+  PROCEDURE block(p_user NUMBER, p_result OUT VARCHAR2);
 
-  /* 1 when a person has so many strikes that they may not post or vote, otherwise 0. */
-  FUNCTION blocked(p_user NUMBER) RETURN NUMBER;
-
-  /* For the admin: takes all strikes of a blocked person away. p_result: UNBLOCKED or NONE (not blocked, or gone). */
+  /* For the admin: they may again. p_result: UNBLOCKED or NONE (not blocked, or gone). */
   PROCEDURE unblock(p_user NUMBER, p_result OUT VARCHAR2);
 
   /* Remembers that a mail to the admin counted these reports. */
@@ -45,7 +40,7 @@ CREATE OR REPLACE PACKAGE report_rules AS
      both without the person. */
   PROCEDURE forget(p_user NUMBER);
 
-  /* Deletes reports that ended more than a day ago, flagged or disputed ones after 7 days and hidden ones after 30. Strikes stay.
+  /* Deletes reports that ended more than a day ago, flagged or disputed ones after 7 days and hidden ones after 30.
      At most 5,000 each time: the API gives up after 8 seconds, and after a long pause there can be very many. */
   PROCEDURE remove_old;
 END report_rules;
@@ -77,12 +72,12 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
     RETURN SQRT(v_up * v_up + v_across * v_across);
   END metres;
 
-  FUNCTION blocked(p_user NUMBER) RETURN NUMBER IS
-    c_strikes CONSTANT NUMBER := 3;
-    v_strikes NUMBER;
+  -- Ask this after locking the person: then a block that is being given at this moment is seen.
+  FUNCTION blocked(p_user NUMBER) RETURN BOOLEAN IS
+    v_at app_user.blocked_at%TYPE;
   BEGIN
-    SELECT COUNT(*) INTO v_strikes FROM strike WHERE user_id = p_user;
-    RETURN CASE WHEN v_strikes >= c_strikes THEN 1 ELSE 0 END;
+    SELECT blocked_at INTO v_at FROM app_user WHERE id = p_user;
+    RETURN v_at IS NOT NULL;
   END blocked;
 
   PROCEDURE post(p_user NUMBER, p_type VARCHAR2, p_latitude NUMBER, p_longitude NUMBER, p_areas VARCHAR2, p_different VARCHAR2,
@@ -91,9 +86,7 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
     v_hours  report_type.hours%TYPE;
   BEGIN
     IF NOT locked(p_user) THEN RETURN; END IF;
-    -- After the lock: a strike that is being given at this moment is seen.
-    p_blocked := blocked(p_user);
-    IF p_blocked = 1 THEN RETURN; END IF;
+    IF blocked(p_user) THEN p_blocked := 1; RETURN; END IF;
     -- From here on nobody else can post this type, so nothing can appear between looking and saving.
     SELECT radius_m, hours INTO v_radius, v_hours FROM report_type WHERE code = p_type FOR UPDATE;
 
@@ -128,7 +121,7 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
     v_now      TIMESTAMP WITH TIME ZONE;
   BEGIN
     IF NOT locked(p_user) THEN RETURN; END IF;
-    IF blocked(p_user) = 1 THEN p_result := 'BLOCKED'; RETURN; END IF;
+    IF blocked(p_user) THEN p_result := 'BLOCKED'; RETURN; END IF;
     BEGIN
       -- From here on the votes on this report are counted one after the other.
       SELECT * INTO r FROM report WHERE id = p_id AND ends_at > SYSTIMESTAMP FOR UPDATE;
@@ -143,7 +136,7 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
     END;
     -- The same vote again changes nothing, and is no error: the first answer may have been lost on the way.
     IF v_mine.vote = p_vote THEN
-      p_result := CASE v_mine.counts WHEN 1 THEN 'COUNTED' ELSE 'SAVED' END;
+      p_result := 'COUNTED';
       RETURN;
     END IF;
     IF r.cleared_at IS NOT NULL THEN p_result := 'CLEARED'; RETURN; END IF;
@@ -151,21 +144,19 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
     IF v_own AND p_vote <> 'CLEARED' THEN p_result := 'OWN'; RETURN; END IF;
 
     v_now := SYSTIMESTAMP;
-    v_alone := v_own AND r.last_confirmed_at IS NULL; -- nobody else ever counted on it
+    v_alone := v_own AND r.last_confirmed_at IS NULL; -- nobody else ever confirmed it
     IF v_mine.id IS NULL THEN
-      SELECT CASE WHEN created_at <= v_now - INTERVAL '1' DAY THEN 1 ELSE 0 END INTO v_mine.counts FROM app_user WHERE id = p_user;
-      IF v_alone THEN v_mine.counts := 1; END IF; -- they could also delete it
-      INSERT INTO report_vote (report_id, user_id, vote, counts) VALUES (p_id, p_user, p_vote, v_mine.counts) RETURNING id, extended INTO v_mine.id, v_mine.extended;
+      INSERT INTO report_vote (report_id, user_id, vote) VALUES (p_id, p_user, p_vote) RETURNING id, extended INTO v_mine.id, v_mine.extended;
     ELSE
       UPDATE report_vote SET vote = p_vote WHERE id = v_mine.id;
     END IF;
-    IF p_vote = 'SEEN' AND v_mine.counts = 1 AND v_mine.extended = 0 THEN
+    IF p_vote = 'SEEN' AND v_mine.extended = 0 THEN
       UPDATE report_vote SET extended = 1 WHERE id = v_mine.id;
       r.last_confirmed_at := v_now;
     END IF;
 
     SELECT COUNT(CASE vote WHEN 'SEEN' THEN 1 END), COUNT(CASE vote WHEN 'NOT_TRUE' THEN 1 END), COUNT(CASE vote WHEN 'CLEARED' THEN 1 END)
-    INTO r.confirmations, v_not_true, v_cleared FROM report_vote WHERE report_id = p_id AND counts = 1;
+    INTO r.confirmations, v_not_true, v_cleared FROM report_vote WHERE report_id = p_id;
 
     IF v_not_true >= c_enough AND v_not_true > r.confirmations THEN
       r.disputed_at := NVL(r.disputed_at, v_now);
@@ -183,7 +174,7 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
 
     UPDATE report SET confirmations = r.confirmations, last_confirmed_at = r.last_confirmed_at, confirmed_at = r.confirmed_at,
       disputed_at = r.disputed_at, cleared_at = r.cleared_at, ends_at = r.ends_at WHERE id = p_id;
-    p_result := CASE v_mine.counts WHEN 1 THEN 'COUNTED' ELSE 'SAVED' END;
+    p_result := 'COUNTED';
   END vote;
 
   PROCEDURE withdraw(p_user NUMBER, p_id NUMBER, p_result OUT VARCHAR2) IS
@@ -224,54 +215,34 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
     p_result := 'FLAGGED';
   END flag;
 
-  PROCEDURE hide(p_id NUMBER, p_reason VARCHAR2, p_result OUT VARCHAR2) IS
-    r        report%ROWTYPE;
-    v_poster report.user_id%TYPE;
+  PROCEDURE hide(p_id NUMBER, p_result OUT VARCHAR2) IS
+    r report%ROWTYPE;
   BEGIN
-    -- The person is locked before the report, as everywhere. If their account goes meanwhile, the report has no person below.
-    SELECT user_id INTO v_poster FROM report WHERE id = p_id;
-    IF v_poster IS NOT NULL AND NOT locked(v_poster) THEN v_poster := NULL; END IF;
     SELECT * INTO r FROM report WHERE id = p_id FOR UPDATE;
-    IF r.hidden_at IS NOT NULL THEN
-      p_result := CASE r.hidden_reason WHEN p_reason THEN 'SAME' ELSE 'OTHER' END;
-      RETURN;
-    END IF;
+    IF r.hidden_at IS NOT NULL THEN p_result := 'SAME'; RETURN; END IF;
     -- It ends now, so everything that looks for active reports leaves it out.
-    UPDATE report SET hidden_at = SYSTIMESTAMP, hidden_reason = p_reason, ends_at = LEAST(ends_at, SYSTIMESTAMP) WHERE id = p_id;
-    IF p_reason = 'FAKE' AND r.user_id IS NOT NULL THEN
-      INSERT INTO strike (user_id, report_id, type_code, posted_at) VALUES (r.user_id, p_id, r.type_code, r.posted_at);
-    END IF;
+    UPDATE report SET hidden_at = SYSTIMESTAMP, ends_at = LEAST(ends_at, SYSTIMESTAMP) WHERE id = p_id;
     p_result := 'HIDDEN';
   EXCEPTION
     WHEN NO_DATA_FOUND THEN p_result := 'NONE';
   END hide;
 
-  PROCEDURE correct(p_id NUMBER, p_result OUT VARCHAR2) IS
-    r        report%ROWTYPE;
-    v_poster report.user_id%TYPE;
+  PROCEDURE block(p_user NUMBER, p_result OUT VARCHAR2) IS
   BEGIN
-    -- The person first, as in hide: whoever counts their strikes at this moment waits for this one to go.
-    SELECT user_id INTO v_poster FROM report WHERE id = p_id;
-    IF v_poster IS NOT NULL AND NOT locked(v_poster) THEN v_poster := NULL; END IF;
-    SELECT * INTO r FROM report WHERE id = p_id FOR UPDATE;
-    IF r.hidden_at IS NULL THEN
+    IF NOT locked(p_user) THEN
       p_result := 'NONE';
-    ELSIF r.hidden_reason = 'MISTAKE' THEN
+    ELSIF blocked(p_user) THEN
       p_result := 'SAME';
     ELSE
-      -- Not hidden_at: how long the report is kept counts from there.
-      UPDATE report SET hidden_reason = 'MISTAKE' WHERE id = p_id;
-      DELETE FROM strike WHERE report_id = p_id;
-      p_result := 'CORRECTED';
+      UPDATE app_user SET blocked_at = SYSTIMESTAMP WHERE id = p_user;
+      p_result := 'BLOCKED';
     END IF;
-  EXCEPTION
-    WHEN NO_DATA_FOUND THEN p_result := 'NONE';
-  END correct;
+  END block;
 
   PROCEDURE unblock(p_user NUMBER, p_result OUT VARCHAR2) IS
   BEGIN
-    IF locked(p_user) AND blocked(p_user) = 1 THEN
-      DELETE FROM strike WHERE user_id = p_user;
+    IF locked(p_user) AND blocked(p_user) THEN
+      UPDATE app_user SET blocked_at = NULL WHERE id = p_user;
       p_result := 'UNBLOCKED';
     ELSE
       p_result := 'NONE';

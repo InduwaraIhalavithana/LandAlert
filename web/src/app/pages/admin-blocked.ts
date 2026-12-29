@@ -11,7 +11,7 @@ import { Times } from '../shared/times';
 import { Trouble } from '../shared/trouble';
 import { ListEnd } from './list-end';
 
-/** People with too many strikes. The admin sees them as a number only. */
+/** The people the admin blocked. The admin sees them as a number only. */
 @Component({
   selector: 'app-admin-blocked',
   imports: [Icon, ListEnd, Trouble],
@@ -36,11 +36,7 @@ import { ListEnd } from './list-end';
           </h3>
           <dl>
             <div>
-              <dt>{{ t().strikes }}</dt>
-              <dd>{{ i18n.count('{count}', person.strikes) }}</dd>
-            </div>
-            <div>
-              <dt>{{ t().lastStrike }}</dt>
+              <dt>{{ t().blockedSince }}</dt>
               <dd>
                 <time [attr.datetime]="person.since">{{
                   times.short(person.since, reports.now())
@@ -51,7 +47,7 @@ import { ListEnd } from './list-end';
           @if (open() === person.account) {
             <div class="sure">
               <p id="sure" tabindex="-1">
-                <strong>{{ t().unblockSure }}</strong> {{ t().unblockText }}
+                <strong>{{ t().unblockSure }}</strong>
               </p>
               <app-trouble [text]="act.problemText()" />
               <div class="buttons">
@@ -93,8 +89,7 @@ import { ListEnd } from './list-end';
   `,
 })
 export class AdminBlocked {
-  protected readonly i18n = inject(I18n);
-  protected readonly t = this.i18n.t;
+  protected readonly t = inject(I18n).t;
   protected readonly times = inject(Times);
   protected readonly reports = inject(Reports).watch();
   protected readonly send = sending();

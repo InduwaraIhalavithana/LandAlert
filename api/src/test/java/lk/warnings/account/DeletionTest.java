@@ -28,10 +28,9 @@ class DeletionTest extends OracleTest {
         Map.entry("REPORT_FLAG", "user_id = :id"),
         Map.entry("REPORT_VOTE", "user_id = :id"),
         Map.entry("SPRING_SESSION", "principal_name = TO_CHAR(:id)"),
-        Map.entry("SPRING_SESSION_ATTRIBUTES", "session_primary_id IN (:sessions)"),
-        Map.entry("STRIKE", "user_id = :id"));
+        Map.entry("SPRING_SESSION_ATTRIBUTES", "session_primary_id IN (:sessions)"));
     /** RATE_LIMIT holds only hashes, which are removed when their time is over. ADMIN_LOG is about the admin, who cannot be deleted, and has
-     *  the bare number of an unblocked account, which leads nowhere once that is gone. */
+     *  the bare number of a blocked account, which leads nowhere once that is gone. */
     private static final Set<String> NOT_PERSONAL = Set.of("DIVISION", "DIVISION_ALIAS", "REPORT_TYPE", "RATE_LIMIT", "ADMIN_LOG");
 
     @Autowired MockMvc mvc;
@@ -45,19 +44,17 @@ class DeletionTest extends OracleTest {
 
         String email = Visitor.newEmail();
         Visitor v = Visitor.signedUp(mvc, MAIL, email);
-        v.send(post("/api/v1/me/reports"), "type", "FLOOD", "latitude", 6.05, "longitude", 80.55, "myLatitude", 6.05, "myLongitude", 80.55)
+        v.send(post("/api/v1/me/reports"), "type", "FLOOD", "latitude", 6.05, "longitude", 80.55)
             .andExpect(status().isCreated());
-        Visitor.signedUp(mvc, MAIL, Visitor.newEmail()).send(post("/api/v1/me/reports"), "type", "TREE", "latitude", 6.05, "longitude", 80.55,
-            "myLatitude", 6.05, "myLongitude", 80.55).andExpect(status().isCreated());
+        Visitor.signedUp(mvc, MAIL, Visitor.newEmail()).send(post("/api/v1/me/reports"), "type", "TREE", "latitude", 6.05, "longitude", 80.55).andExpect(status().isCreated());
         long other = jdbc.sql("SELECT MAX(id) FROM report").query(Long.class).single();
-        v.send(put("/api/v1/me/votes/" + other), "vote", "SEEN", "myLatitude", 6.05, "myLongitude", 80.55).andExpect(status().isOk());
+        v.send(put("/api/v1/me/votes/" + other), "vote", "SEEN").andExpect(status().isOk());
         v.send(put("/api/v1/me/flags/" + other)).andExpect(status().isNoContent());
         v.send(post("/api/v1/password/code"), "email", email, "language", "en").andExpect(status().isAccepted());
         Visitor.mail(MAIL, email, 1);
         // On a second device: signing out the one that asks would hide that the other stays signed in.
         new Visitor(mvc).send(post("/api/v1/session"), "email", email, "password", Visitor.PASSWORD).andExpect(status().isOk());
         long id = jdbc.sql("SELECT id FROM app_user WHERE email = ?").param(email).query(Long.class).single();
-        owner().sql("INSERT INTO strike (user_id, type_code, posted_at) VALUES (?, 'FLOOD', SYSTIMESTAMP)").param(id).update();
         Map<String, Object> person = Map.of("id", id, "email", email,
             "report", jdbc.sql("SELECT id FROM report WHERE user_id = ?").param(id).query(Long.class).single(),
             "sessions", jdbc.sql("SELECT primary_id FROM spring_session WHERE principal_name = ?").param(String.valueOf(id)).query(String.class).list());

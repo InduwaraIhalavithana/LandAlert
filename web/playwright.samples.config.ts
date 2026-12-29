@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 import site from './playwright.config';
 
-/** Needs sample data that was loaded just before (load-sample-data.bat): only votes of accounts older than a day count. */
+/** Needs sample data that was loaded just before (load-sample-data.bat): it uses the sample people, and unblocks the one who is blocked. */
 export default defineConfig(site, {
   testDir: 'e2e/samples',
   testIgnore: [],

@@ -20,13 +20,12 @@ import {
   sendFlag,
   sendVote,
 } from '../api/mine';
-import { type Problem, isLost } from '../api/problem';
-import { type Report, Reports, metres } from '../api/reports';
+import { isLost } from '../api/problem';
+import { type Report, Reports } from '../api/reports';
 import type { Messages } from '../i18n/en';
 import { I18n } from '../i18n/i18n';
 import { Icon } from '../shared/icon';
 import { overOf } from '../shared/kinds';
-import { NEARBY, locateNear } from '../shared/locate';
 import { Done } from '../shared/said';
 import { sending } from '../shared/sending';
 import { SignInForm } from '../shared/sign-in-form';
@@ -47,7 +46,6 @@ export class WarningVote {
   protected readonly account = inject(Account);
   protected readonly reports = inject(Reports);
   protected readonly send = sending();
-  protected readonly looking = signal(false);
   /** The question that is open now. Another warning starts without one. */
   protected readonly open = linkedSignal<number, 'signIn' | 'delete' | 'flag' | undefined>({
     source: () => this.report().id,
@@ -71,10 +69,9 @@ export class WarningVote {
   protected readonly flagged = computed(
     () => this.flags.hasValue() && this.flags.value().includes(this.report().id),
   );
-  protected readonly blocked = computed(() => {
-    const standing = this.standing.hasValue() ? this.standing.value() : undefined;
-    return standing?.blocked ? standing : undefined;
-  });
+  protected readonly blocked = computed(
+    () => this.standing.hasValue() && this.standing.value().blocked,
+  );
   /** Whose warning it is and what was voted must be known first, or the wrong buttons would show for a moment. */
   protected readonly known = computed(() => this.mine.hasValue() && this.votes.hasValue());
   protected readonly choices = computed(() => {
@@ -86,7 +83,7 @@ export class WarningVote {
     return this.own() ? all.slice(2) : all;
   });
   private readonly leaving = signal(false);
-  protected readonly busy = computed(() => this.looking() || this.send.busy() || this.leaving());
+  protected readonly busy = computed(() => this.send.busy() || this.leaving());
 
   private readonly http = inject(HttpClient);
   private readonly done = inject(Done);
@@ -100,26 +97,17 @@ export class WarningVote {
 
   protected say(vote: Vote): void {
     if (this.busy()) return;
-    this.looking.set(true);
     this.open.set(undefined);
-    this.send.problem.set(undefined);
     this.done.text.set(undefined);
-    const { id, latitude, longitude } = this.report();
-    locateNear()
-      .then((me) => {
-        if (metres({ latitude: me[0], longitude: me[1] }, { latitude, longitude }) > NEARBY)
-          return this.send.problem.set({ text: 'voteFar' });
-        this.send.run(
-          sendVote(this.http, id, vote, me),
-          (saved) => {
-            this.votes.update((all) => [...(all ?? []).filter((v) => v.report !== id), saved]);
-            void this.reports.refresh().then(() => this.catch());
-          },
-          (error) => this.failed(error),
-        );
-      })
-      .catch((problem: Problem) => this.send.problem.set(problem))
-      .finally(() => this.looking.set(false));
+    const { id } = this.report();
+    this.send.run(
+      sendVote(this.http, id, vote),
+      (saved) => {
+        this.votes.update((all) => [...(all ?? []).filter((v) => v.report !== id), saved]);
+        void this.reports.refresh().then(() => this.catch());
+      },
+      (error) => this.failed(error),
+    );
   }
 
   protected remove(): void {

@@ -45,24 +45,8 @@ abstract class ReportSteps extends OracleTest {
         return new Person(v, jdbc.sql("SELECT id FROM app_user WHERE email = ?").param(email).query(Long.class).single());
     }
 
-    /** Someone whose account is older than a day, so their votes count. */
-    Person voter() throws Exception {
-        Person p = person();
-        aged(p, 25);
-        return p;
-    }
-
-    void aged(Person p, int hours) {
-        assertEquals(1, owner().sql("UPDATE app_user SET created_at = SYSTIMESTAMP - NUMTODSINTERVAL(?, 'HOUR') WHERE id = ?").params(hours, p.id()).update());
-    }
-
-    ResultActions vote(Person p, long id, String vote, Spot me) throws Exception {
-        return p.browser().send(put(VOTES + "/" + id), "vote", vote, "myLatitude", me.latitude(), "myLongitude", me.longitude());
-    }
-
-    /** Standing at the thing itself. */
-    ResultActions vote(Person p, long id, String vote) throws Exception {
-        return vote(p, id, vote, repository.spot(id).orElse(new Spot(7.2, 80.3)));
+    static ResultActions vote(Person p, long id, String vote) throws Exception {
+        return p.browser().send(put(VOTES + "/" + id), "vote", vote);
     }
 
     /** A place inland, more than 3 km from that of every other test, because all of them share one database. */
@@ -75,13 +59,8 @@ abstract class ReportSteps extends OracleTest {
         return new Spot(from.latitude() + metres / DEGREE, from.longitude());
     }
 
-    static ResultActions post(Visitor v, String type, Spot pin, Spot me, long... different) throws Exception {
-        return v.send(MockMvcRequestBuilders.post(MINE), "type", type, "latitude", pin.latitude(),
-            "longitude", pin.longitude(), "myLatitude", me.latitude(), "myLongitude", me.longitude(), "different", different);
-    }
-
-    static ResultActions post(Visitor v, String type, Spot pin) throws Exception {
-        return post(v, type, pin, pin);
+    static ResultActions post(Visitor v, String type, Spot pin, long... different) throws Exception {
+        return v.send(MockMvcRequestBuilders.post(MINE), "type", type, "latitude", pin.latitude(), "longitude", pin.longitude(), "different", different);
     }
 
     static JsonNode json(ResultActions answer) throws Exception {
@@ -109,7 +88,7 @@ abstract class ReportSteps extends OracleTest {
     }
 
     void confirm(long id, int people) throws Exception {
-        for (int i = 0; i < people; i++) vote(voter(), id, "SEEN").andExpect(status().isOk());
+        for (int i = 0; i < people; i++) vote(person(), id, "SEEN").andExpect(status().isOk());
     }
 
     void ended(long id, int hoursAgo) {
