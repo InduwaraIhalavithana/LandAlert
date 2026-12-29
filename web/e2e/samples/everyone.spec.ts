@@ -151,7 +151,7 @@ test('everyone together: posted, confirmed, reported, hidden, corrected, cleared
   // The device remembers the area.
   await next.goto('/warnings');
   await expect(next.locator('.area.lit').first()).toBeVisible();
-  await expect(next.locator('.found-count, .found .card').first()).toBeVisible();
+  await expect(next.locator('.found .card:not([role])').first()).toBeVisible();
   await expect(listed).toHaveCount(0);
   const strikes = async () => (await poster.send('GET', '/me/strikes')).json();
   expect(await strikes()).toMatchObject({ blocked: false, strikes: [{ type: 'FLOOD' }] });
