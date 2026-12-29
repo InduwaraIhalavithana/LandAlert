@@ -26,6 +26,7 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@landalert.example}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run start-services.bat, it adds it to .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SITE_ADDRESS: ${SITE_ADDRESS:-http://localhost:8300} # where people open the site: the links in emails start with it
       MAIL_HOST: mail
       MAIL_PORT: 1025
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs

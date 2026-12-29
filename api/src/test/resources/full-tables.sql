@@ -29,6 +29,10 @@ BEGIN
   INSERT INTO report_comment (report_id, user_id, member_no, text, posted_at, flagged_at)
   SELECT v.report_id, v.user_id, ROW_NUMBER() OVER (PARTITION BY v.report_id ORDER BY v.id), RPAD('Comment ' || v.id || ' ', 100, 'x'), SYSTIMESTAMP, CASE WHEN MOD(v.id, 50) = 0 THEN SYSTIMESTAMP END
   FROM report_vote v JOIN report r ON r.id = v.report_id WHERE r.sample = 1;
+  -- Everyone who voted on an active one wants emails; one in ten does not know yet that it was confirmed.
+  INSERT INTO report_follow (report_id, user_id, language, told)
+  SELECT v.report_id, v.user_id, 'si', CASE WHEN MOD(v.id, 10) = 0 THEN 'NEW' ELSE 'CONFIRMED' END
+  FROM report_vote v JOIN report r ON r.id = v.report_id WHERE r.sample = 1 AND r.ends_at > SYSTIMESTAMP;
   UPDATE report SET members = 3 WHERE sample = 1;
   INSERT INTO comment_flag (comment_id, user_id)
   SELECT c.id, (SELECT MIN(id) FROM app_user WHERE email LIKE 'load%') + MOD(c.id, 100) FROM report_comment c JOIN report r ON r.id = c.report_id

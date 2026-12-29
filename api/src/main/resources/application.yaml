@@ -60,6 +60,8 @@ app:
   admin-email: ${ADMIN_EMAIL} # nobody can sign up with it, reset its password or delete it
   admin-password: ${ADMIN_PASSWORD} # the account gets it at each start, see AdminAccount
   admin-news-every: PT1M # how often to look for flagged and disputed warnings to mail the admin about; a mail goes every 10 minutes at most
+  follow-news-every: PT1M # how often to look for warnings that changed, for "Notify me"
+  site-address: ${SITE_ADDRESS} # for the links in emails; never taken from a request, which could name another site
   mail-from: LandAlert <no-reply@landalert.example>
 management:
   health:

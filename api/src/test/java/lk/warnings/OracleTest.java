@@ -54,6 +54,8 @@ public abstract class OracleTest {
     @DynamicPropertySource
     static void settings(DynamicPropertyRegistry r) {
         r.add("app.admin-news-every", () -> "PT10H");   // the tests send these mails themselves
+        r.add("app.follow-news-every", () -> "PT10H");
+        r.add("SITE_ADDRESS", () -> "https://site.example/");
         r.add("DB_URL", ORACLE::getJdbcUrl);
         r.add("APP_USER_PASSWORD", () -> OWNER_PASSWORD);
         r.add("API_DB_PASSWORD", () -> API_PASSWORD);

@@ -1,5 +1,16 @@
 # Changelog
 
+## Simpler version, step 4: "Notify me" (2026-12-29)
+
+- A button on each warning: an email when that warning is confirmed, disputed, cleared or hidden. Press it again to stop. It is off until it is pressed, also on one's
+  own warning. No email for comments, when a warning ends by itself, or when its poster deletes it.
+- The email names the type, the area, the state and the time, in the language of the page on which the button was pressed. It says that the warning is not official.
+- At least 10 minutes between two emails about one warning, always with the newest state.
+- Emails go out in the background once a minute, so voting is as fast as before. When mail is down they wait. An address that refuses is tried five times.
+- The mark is deleted with the account, with the warning, or about a day after the warning ends.
+- New setting `SITE_ADDRESS`, for the links in emails. Without it they start with `http://localhost:8300`.
+- Home on a wide screen: no empty strip above the heading any more. It was largest in Sinhala and Tamil.
+
 ## Simpler version, step 3: comments (2026-12-29)
 
 - People with an account can write short comments under a warning, up to 300 characters and 30 an hour. Everyone can read them, newest first.

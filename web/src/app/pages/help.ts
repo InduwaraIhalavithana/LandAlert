@@ -68,5 +68,6 @@ export class Help {
     { question: this.t().q13, answer: this.t().a13 },
     { question: this.t().q14, answer: this.i18n.count(this.t().a14, LONGEST) },
     { question: this.t().q15, answer: this.t().a15 },
+    { question: this.t().q16, answer: this.t().a16, privacy: true },
   ]);
 }

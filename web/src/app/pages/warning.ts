@@ -16,6 +16,7 @@ import { type Spot, StreetMap } from '../shared/street-map';
 import { Times } from '../shared/times';
 import { Waiting } from '../shared/waiting';
 import { WarningComments } from './warning-comments';
+import { WarningNotify } from './warning-notify';
 import { WarningVote } from './warning-vote';
 
 /** One warning, from the same list as the other pages, so it changes and ends here at the same moment. */
@@ -32,6 +33,7 @@ import { WarningVote } from './warning-vote';
     StreetMap,
     Waiting,
     WarningComments,
+    WarningNotify,
     WarningVote,
   ],
   templateUrl: './warning.html',

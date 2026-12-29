@@ -65,6 +65,7 @@
         <app-calls [numbers]="kind(r).calls" />
       </section>
       <app-warning-vote #vote [report]="r" />
+      <app-warning-notify [report]="r" (signIn)="vote.askSignIn()" />
     </div>
     <section class="one-map" aria-labelledby="where">
       <h2 id="where">{{ t().whereTitle }}</h2>

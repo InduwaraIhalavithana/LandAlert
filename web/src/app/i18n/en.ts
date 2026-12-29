@@ -82,7 +82,7 @@ export const en = {
   q4: 'What is a Divisional Secretariat division?',
   a4: 'A local government area, such as Kaduwela or Matale. The site uses these areas to show what is near you.',
   q5: 'What does the site remember about me?',
-  a5: 'Without an account, only your choices on this device: language, light or dark mode, and the area you chose. With an account, also your email, and what you posted, voted, commented and reported.',
+  a5: 'Without an account, only your choices on this device: language, light or dark mode, and the area you chose. With an account, also your email, and what you posted, voted, commented, reported and want emails about.',
   adminTitle: 'Admin',
   adminLead: 'Sign in to check the warnings that people reported.',
   email: 'Email',
@@ -192,7 +192,7 @@ export const en = {
   lettersHide: 'Hide the letters',
   deleteTitle: 'Delete my account',
   deleteText:
-    'Your email and password are deleted at once, and you are signed out on every device. Your comments and the warnings nobody confirmed go too. Confirmed ones and your votes stay without any link to you. This cannot be undone.',
+    'Your email and password are deleted at once, and you are signed out on every device. Your comments, what you marked with “Notify me” and the warnings nobody confirmed go too. Confirmed ones and your votes stay without any link to you. This cannot be undone.',
   deleteNow: 'Delete everything',
   accountDeleted: 'Your account is deleted.',
   deleteYes: 'Delete',
@@ -347,6 +347,12 @@ export const en = {
   privVotes: 'Votes, reports and blocks',
   privVotesText:
     'We keep your votes and reports as long as the warning. Others see only how many confirmed it. If the admin blocks you, we keep that and its time until you are unblocked or your account is deleted.',
+  notify: 'Notify me',
+  notifyHint:
+    'An email when this warning is confirmed, disputed, cleared or hidden. None for comments, or when it ends by itself or its poster deletes it.',
+  notifyGuest: 'Sign in to get an email when this warning changes.',
+  notifyOn: 'On. We email you when it changes. Press again to stop.',
+  notifyStopped: 'Off. No more emails about this warning.',
   comments: 'Comments',
   comment: 'Comment',
   commentsNone: 'No comments yet.',
@@ -385,6 +391,11 @@ export const en = {
   a14: 'Open a warning, write under “Comments” and press “Send the comment”. A comment has at most {count} characters and is not a vote. You can delete your own at any time.',
   q15: 'What if a comment is rude or false?',
   a15: 'Sign in and press “Report this comment” under it. The admin can delete it and block the person who wrote it.',
+  q16: 'Can I get an email when a warning changes?',
+  a16: 'Yes. Sign in, open the warning and press “Notify me”. An email comes when it is confirmed, disputed, cleared or hidden, with at least 10 minutes between two. Press the button again to stop.',
+  privNotify: '“Notify me”',
+  privNotifyText:
+    'We keep which warnings you marked, the language for the emails and what the last one said. Nobody else sees it. It is deleted when you press the button again, and at the latest about a day after the warning ends.',
   privComments: 'Your comments',
   privCommentsText:
     'The text and its time are public. Your email is not: others see “Member” with a number, or that you posted the warning. So they can tell which comments on one warning are from the same person. We keep it as long as the warning, and 7 days after its end if it was reported. If you delete the comment or your account, it is gone at once.',
