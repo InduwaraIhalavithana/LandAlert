@@ -1,5 +1,13 @@
 # Changelog
 
+## Simpler version, step 5: texts and the whole journey (2026-12-29)
+
+- Help, Privacy and the sign-in pages now name everything an account is for, "Notify me" too, and say what is deleted with it and what the email address is used for.
+- The site no longer says that warnings come from people "in the area": anyone with an account can post and vote from anywhere.
+- One word each in Sinhala ("minutes") and Tamil ("ambulance") is now the same everywhere.
+- New tests on the real server: the whole journey in Sinhala and in Tamil, and the emails "confirmed", "power is back" and "disputed" in the journey of everyone.
+- All browser tests also run in Edge, with nothing to change.
+
 ## Simpler version, step 4: "Notify me" (2026-12-29)
 
 - A button on each warning: an email when that warning is confirmed, disputed, cleared or hidden. Press it again to stop. It is off until it is pressed, also on one's

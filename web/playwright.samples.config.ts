@@ -6,5 +6,6 @@ export default defineConfig(site, {
   testDir: 'e2e/samples',
   testIgnore: [],
   workers: 1,
-  timeout: 120_000,
+  // The emails of "Notify me" are waited for twice, up to a minute each.
+  timeout: 300_000,
 });

@@ -1,7 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect, troubles } from '../base';
 import { openAt, setPin } from '../map';
-import { sender, setting, signInAsAdmin, test } from '../people';
+import { linkIn, mailText, sender, setting, signInAsAdmin, subjects, test } from '../people';
 
 // Nothing here is recorded, because it uses the passwords from .env.
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
@@ -72,6 +72,17 @@ test('everyone together: posted, confirmed, reported, blocked, unblocked, hidden
   await press(next, 'I see it too');
   await expect(next.locator('.vote-said')).toContainText('Your vote is saved.');
   await expect(next.locator('.one-state .big')).toHaveText('1');
+  // And wants an email when something changes, here and later about two more warnings.
+  const notify = async (report: number) => {
+    await next.goto(`/warnings/${report}`);
+    await press(next, 'Notify me');
+    await expect(next.locator('.notify-said')).toContainText('On.');
+  };
+  await notify(id);
+  const places = await next.locator('.one-area').innerText();
+  const { email } = (await (await neighbours.request.get('/api/v1/session')).json()) as {
+    email: string;
+  };
 
   // Three more. The first one votes twice, the other two at the same moment.
   const firsts = await someone();
@@ -189,6 +200,9 @@ test('everyone together: posted, confirmed, reported, blocked, unblocked, hidden
   await agree();
   await expect(card.locator('.adm-blocked')).toBeVisible();
   expect(await standing()).toEqual({ blocked: true });
+  // Before it is hidden: only the newest state is sent, and the next email about this warning comes 10 minutes later.
+  const confirmed = await mailText(neighbours, email, `Flood in ${places}: confirmed`);
+  expect(linkIn(confirmed)).toBe(`/warnings/${id}`);
   await admin.locator(`#ask-${id}-HIDE`).click();
   await agree();
   await expect(card).toHaveCount(0);
@@ -219,6 +233,7 @@ test('everyone together: posted, confirmed, reported, blocked, unblocked, hidden
       }),
     );
   const power = await post(neighbour.send, 'POWER', 0);
+  await notify(power);
   await all(power, 'CLEARED');
   await guest.goto(`/warnings/${power}`);
   await expect(state).toHaveText('Power is back');
@@ -226,6 +241,7 @@ test('everyone together: posted, confirmed, reported, blocked, unblocked, hidden
 
   // The one who was unblocked can post again. Three people say it is not true, so the admin sees it without a report.
   const tree = await post(blocked, 'TREE', 0);
+  await notify(tree);
   await all(tree, 'NOT_TRUE');
   await guest.goto(`/warnings/${tree}`);
   await expect(state).toHaveText('Disputed');
@@ -233,6 +249,16 @@ test('everyone together: posted, confirmed, reported, blocked, unblocked, hidden
   const doubted = admin.locator('.adm-card').filter({ has: admin.locator(`#card-${tree}`) });
   await expect(doubted).toContainText('Disputed');
   await expect(doubted).not.toContainText('Reported');
+
+  // The neighbour was told both, each once.
+  const restored = `Power cut in ${places}: power is back`;
+  const doubt = `Fallen tree or power line in ${places}: disputed`;
+  expect(linkIn(await mailText(neighbours, email, restored))).toBe(`/warnings/${power}`);
+  const careful = await mailText(neighbours, email, doubt);
+  expect(careful).toContain('Be careful all the same.');
+  expect(linkIn(careful)).toBe(`/warnings/${tree}`);
+  // With the code for signing up.
+  expect(await subjects(neighbours, email)).toHaveLength(4);
 
   // All of it is in the log, and nobody else can read that.
   await admin.getByRole('link', { name: 'Log' }).click();
