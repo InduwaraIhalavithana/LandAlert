@@ -15,13 +15,25 @@ import { Said } from '../shared/said';
 import { type Spot, StreetMap } from '../shared/street-map';
 import { Times } from '../shared/times';
 import { Waiting } from '../shared/waiting';
+import { WarningComments } from './warning-comments';
 import { WarningVote } from './warning-vote';
 
 /** One warning, from the same list as the other pages, so it changes and ends here at the same moment. */
 @Component({
   selector: 'app-warning',
   host: { class: 'wrap' },
-  imports: [AreaMap, Calls, Icon, OldNote, RouterLink, Said, StreetMap, Waiting, WarningVote],
+  imports: [
+    AreaMap,
+    Calls,
+    Icon,
+    OldNote,
+    RouterLink,
+    Said,
+    StreetMap,
+    Waiting,
+    WarningComments,
+    WarningVote,
+  ],
   templateUrl: './warning.html',
 })
 export class Warning {

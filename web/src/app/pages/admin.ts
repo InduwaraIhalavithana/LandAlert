@@ -13,6 +13,7 @@ import { SignInForm } from '../shared/sign-in-form';
 import { Trouble } from '../shared/trouble';
 import { Waiting } from '../shared/waiting';
 import { AdminBlocked } from './admin-blocked';
+import { AdminComments } from './admin-comments';
 import { AdminLog } from './admin-log';
 import { AdminReviews } from './admin-reviews';
 
@@ -30,6 +31,7 @@ const VIEWS: { view: string; icon: string; name: keyof Messages; title: keyof Me
   host: { class: 'wrap' },
   imports: [
     AdminBlocked,
+    AdminComments,
     AdminLog,
     AdminReviews,
     Icon,
@@ -47,6 +49,10 @@ export class Admin {
   protected readonly who = this.account.who;
   protected readonly send = sending();
   protected readonly views = VIEWS;
+  /** The other list under "To check" (AdminKinds). It has no button of its own above. */
+  protected readonly comments = toSignal(
+    inject(ActivatedRoute).queryParamMap.pipe(map((p) => p.get('view') === 'comments')),
+  );
   /** Only this one exists, so opening a view always reads it again. */
   protected readonly now = toSignal(
     inject(ActivatedRoute).queryParamMap.pipe(

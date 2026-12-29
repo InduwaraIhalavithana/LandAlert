@@ -45,7 +45,7 @@ async function fake(page: Page, start: Report[] = []) {
           '/me/votes': state.votes,
           '/me/flags': state.flags,
           '/me/standing': state.standing,
-        }[path],
+        }[path] ?? { own: [], flagged: [] }, // the comments
       });
     const body = (request.postDataJSON() ?? {}) as Body;
     state.sent.push({ method, path, body });
@@ -733,7 +733,8 @@ test('a guest signs in on the page itself and goes on there', async ({ page }) =
   };
   await page.goto('/warnings/1');
   await expect(page.locator('.votes')).toHaveCount(0);
-  await button(page, 'Sign in').press('Enter');
+  // The card for comments has one too, which leads to the same form.
+  await page.locator('.vote').getByRole('button', { name: 'Sign in' }).press('Enter');
   await expect(page.getByLabel('Email')).toBeFocused();
   await enter();
   await expect(button(page, 'I see it too')).toBeVisible();

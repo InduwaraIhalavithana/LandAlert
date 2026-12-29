@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class FullTablesTest extends ReportSteps {
     @Autowired ReviewRepository reviews;
     @Autowired Blocks blocks;
+    @Autowired CommentRepository comments;
 
     @AfterAll static void empty_again() {
         owner().sql("DELETE FROM report WHERE sample = 1").update();
@@ -42,6 +43,10 @@ class FullTablesTest extends ReportSteps {
         assertEquals(50, reviews.hidden(Long.MAX_VALUE).size() - 1);
         assertEquals(200, reviews.news().size());
         assertEquals(60, blocks.all().size());
+        assertEquals(50, comments.flagged(Long.MAX_VALUE).size() - 1);
+        assertTrue(comments.waiting() >= 1700, "Reported: " + comments.waiting());
+        assertEquals(200, comments.news().size());
+        transaction.executeWithoutResult(t -> comments.told(comments.news()));
         assertFalse(blocks.has(someone));
         repository.of(someone);
         repository.votesOf(someone);
@@ -51,6 +56,14 @@ class FullTablesTest extends ReportSteps {
         long id = posted.id();
         assertEquals(ReportRepository.Voted.COUNTED, transaction.execute(t -> repository.vote(someone, id, Report.Vote.SEEN)));
         transaction.executeWithoutResult(t -> repository.flag(someone, id));
+        long said = transaction.execute(t -> comments.say(poster, id, "It is getting worse")).id();
+        long mine = transaction.execute(t -> comments.say(someone, id, "I see it too")).id();
+        assertEquals(2, comments.of(id, Long.MAX_VALUE).size());
+        assertEquals(List.of(mine), comments.by(someone, id));
+        assertEquals(ReportRepository.Flagged.FLAGGED, transaction.execute(t -> comments.flag(someone, said)));
+        assertEquals(List.of(said), comments.flaggedBy(someone, id));
+        assertEquals(Boolean.TRUE, transaction.execute(t -> comments.unsay(someone, mine)));
+        assertEquals(Boolean.TRUE, transaction.execute(t -> comments.delete(said)));
         transaction.executeWithoutResult(t -> repository.withdraw(poster, id));
         transaction.executeWithoutResult(t -> assertEquals(ReviewRepository.Banned.BLOCKED, reviews.block(poster)));
         transaction.executeWithoutResult(t -> assertTrue(reviews.unblock(poster)));
@@ -66,13 +79,13 @@ class FullTablesTest extends ReportSteps {
             SELECT DISTINCT p.object_name || ': ' || SUBSTR(REGEXP_REPLACE(s.sql_text, '\\s+', ' '), 1, 200) FROM v$sql s
             JOIN v$sql_plan p ON p.sql_id = s.sql_id AND p.child_number = s.child_number
             WHERE s.parsing_schema_name IN ('WARNINGS', 'WARNINGS_APP') AND p.object_owner = 'WARNINGS' AND p.options LIKE ?
-              AND p.object_name IN ('REPORT', 'REPORT_AREA', 'REPORT_VOTE', 'APP_USER')
+              AND p.object_name IN ('REPORT', 'REPORT_AREA', 'REPORT_VOTE', 'APP_USER', 'REPORT_COMMENT', 'COMMENT_FLAG')
               AND s.sql_text NOT LIKE '%dbms_stats%' AND s.sql_text NOT LIKE '%OPT_DYN_SAMP%'""";
         List<String> whole = system.sql(look).param("FULL%").query(String.class).list().stream()
             // These may. The list of active reports needs a tenth of them, every 5 seconds. "Is it this one?" measures some hundred, and a
             // deleted account looks for everything it touched: both seldom, and about a tenth of a second.
             // The cleaning up looks at every one once an hour. Who is blocked is asked by the admin only, and there are few people.
-            .filter(q -> !q.contains("THEN 'CLEARED'") && !q.contains("REPORT_RULES.METRES") && !q.contains("SELECT REPORT_ID FROM REPORT_FLAG") && !q.startsWith("REPORT: DELETE FROM REPORT WHERE ROWNUM")
+            .filter(q -> !q.contains("THEN 'CLEARED'") && !q.contains("REPORT_RULES.METRES") && !q.contains("SELECT REPORT_ID FROM REPORT_FLAG") && !q.startsWith("REPORT: DELETE FROM REPORT R WHERE ROWNUM")
                 && !q.contains("FROM app_user WHERE blocked_at IS NOT NULL")).toList();
         assertEquals(List.of(), whole);
         assertTrue(system.sql(look).param("BY INDEX ROWID%").query(String.class).list().size() > 8, "The queries were not found, so this proves nothing");

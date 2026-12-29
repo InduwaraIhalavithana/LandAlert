@@ -29,12 +29,13 @@ test('a real warning is reported and hidden, and its person blocked and unblocke
     [guest.request, 401],
     [other.request, 403],
   ] as const)
-    for (const path of ['reports', 'reports?hidden=true', 'blocked', 'log'])
+    for (const path of ['reports', 'reports?hidden=true', 'comments', 'blocked', 'log'])
       expect((await who.get(`/api/v1/admin/${path}`)).status(), path).toBe(status);
   for (const [method, path] of [
     ['PUT', `/admin/reports/${id}/hidden`],
     ['PUT', '/admin/blocked/1'],
     ['DELETE', '/admin/blocked/1'],
+    ['DELETE', '/admin/comments/1'],
   ] as const)
     expect((await flagger.send(method, path)).status(), path).toBe(403);
 
@@ -87,7 +88,7 @@ test('a real warning is reported and hidden, and its person blocked and unblocke
   await admin.locator(`#ask-${account}`).click();
   await expect(admin.locator('#sure')).toBeFocused();
   await admin.locator('.sure .button').first().click();
-  await expect(admin.locator('.adm-note')).toContainText('can post and vote again');
+  await expect(admin.locator('.adm-note')).toContainText('can post, vote and comment again');
   expect(await standing()).toEqual({ blocked: false });
   // Not blocked any more: now only the limit of one post in ten minutes says no.
   expect((await another()).status()).toBe(429);

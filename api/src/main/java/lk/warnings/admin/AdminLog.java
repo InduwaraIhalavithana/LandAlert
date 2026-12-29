@@ -13,10 +13,10 @@ import java.util.List;
 public class AdminLog {
     /** A new one also needs a migration for the check in the database, and a text in the website's three languages.
      *  From HIDDEN_FAKE on they are only in old lines. */
-    public enum Action { ACCOUNT_MADE, PASSWORD_SET, SIGNED_IN, SIGNED_OUT, HIDDEN, BLOCKED, UNBLOCKED,
+    public enum Action { ACCOUNT_MADE, PASSWORD_SET, SIGNED_IN, SIGNED_OUT, HIDDEN, BLOCKED, UNBLOCKED, COMMENT_DELETED,
         HIDDEN_FAKE, HIDDEN_MISTAKE, FAKE_CORRECTED, PUSH_APPROVED }
 
-    /** {@code about}: the number of the warning, or of the account for BLOCKED and UNBLOCKED. Empty for the others. */
+    /** {@code about}: the number of the warning, of the account for BLOCKED and UNBLOCKED, or of the comment. Empty for the others. */
     record LogEntry(long id, String who, Action action, Long about, OffsetDateTime doneAt) {}
 
     record LogPage(List<LogEntry> entries, boolean more) {}

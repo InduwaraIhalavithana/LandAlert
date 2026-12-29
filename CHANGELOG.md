@@ -1,5 +1,18 @@
 # Changelog
 
+## Simpler version, step 3: comments (2026-12-29)
+
+- People with an account can write short comments under a warning, up to 300 characters and 30 an hour. Everyone can read them, newest first.
+- Nobody sees a name: others see "Member 1", "Member 2", or "Posted this warning". The number is the same for one person on one warning only, and it is never given
+  to somebody else. Each comment has its clock time and how long ago that was.
+- The writer can delete a comment at any time. Nobody can edit one. A comment is not a vote and does not make a warning last longer.
+- No comments on a warning that is over. Those of an ended or hidden warning cannot be read.
+- Anyone with an account can report a comment. "To check" has a second list with the reported ones, where the admin can delete a comment, block its writer, or both.
+  The mail to the admin counts them. No text of a comment is ever in a mail or a log.
+- A blocked person cannot comment, but can still read, report and delete their own.
+- Deleting an account deletes its comments at once. A warning with a reported comment is kept for 7 days after it ends.
+- Help, Privacy and the sample data have comments too.
+
 ## Simpler version, step 2: no location, every vote counts (2026-12-29)
 
 - The site never asks where a person is. "Where I am now" and the 2 km rule are gone, for posting, voting and finding an area.

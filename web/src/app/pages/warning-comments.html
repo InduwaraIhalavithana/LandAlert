@@ -1,0 +1,131 @@
+@let r = report();
+@let who = account.who();
+<section class="card comments" aria-labelledby="comments">
+  <h2 id="comments" tabindex="-1">{{ t().comments }}</h2>
+  @if (r.state === 'CLEARED') {
+    <p>{{ t().commentsClosed }}</p>
+  } @else if (reports.oldSince()) {
+    <p>{{ t().commentsOff }}</p>
+  } @else if (!who) {
+    @if (account.session.hasValue()) {
+      <p>{{ t().commentGuest }}</p>
+      <button type="button" class="link" (click)="signIn.emit()">{{ t().signIn }}</button>
+    }
+  } @else if (blocked()) {
+    <p>{{ t().blocked }}</p>
+  } @else {
+    <form novalidate (submit)="say(); $event.preventDefault()">
+      <label for="comment">{{ t().commentLabel }}</label>
+      <p class="hint" id="comment-hint">{{ t().commentHint }}</p>
+      <textarea
+        #box
+        id="comment"
+        rows="3"
+        dir="auto"
+        [attr.aria-invalid]="wrong() ? true : null"
+        [attr.aria-describedby]="wrong() ? 'comment-wrong' : 'comment-hint'"
+        [value]="text()"
+        (input)="typed(box.value)"
+      ></textarea>
+      @if (wrong(); as text) {
+        <p class="problem" id="comment-wrong">
+          <app-icon name="alert" />{{ i18n.count(t()[text.text], text.count ?? 0) }}
+        </p>
+      }
+      <app-trouble [text]="send.problemText()" />
+      <div class="buttons">
+        <button type="submit" class="button" [attr.aria-disabled]="send.busy()">
+          {{ send.busy() ? t().wait : t().commentSend }}
+        </button>
+        <span class="hint" [class.over]="length() > longest">{{ length() }} / {{ longest }}</span>
+      </div>
+    </form>
+  }
+  <div role="status">
+    @if (said(); as text) {
+      <p class="vote-said"><app-icon name="check" />{{ t()[text] }}</p>
+    }
+  </div>
+  <app-waiting [on]="first" />
+  @if (comments(); as all) {
+    @if (!all.length) {
+      <p class="hint">{{ t().commentsNone }}</p>
+    }
+    <ul>
+      @for (c of all; track c.id) {
+        <li [id]="'comment-' + c.id" tabindex="-1">
+          <p class="comment-who">
+            <strong>{{
+              c.member ? i18n.count(t().commentMember, c.member) : t().commentPoster
+            }}</strong>
+            @if (own().has(c.id)) {
+              <span class="state">{{ t().commentOwn }}</span>
+            }
+            <time [attr.datetime]="c.postedAt"
+              >{{ times.short(c.postedAt, reports.now()) }},
+              {{ times.ago(c.postedAt, reports.now()) }}</time
+            >
+          </p>
+          <p class="comment-text" dir="auto" [id]="'comment-text-' + c.id">{{ c.text }}</p>
+          @if (who && known()) {
+            @if (open()?.id === c.id) {
+              @let deleting = open()?.what === 'delete';
+              <div class="sure">
+                <p id="comment-sure" tabindex="-1">
+                  <strong>{{ deleting ? t().commentSure : t().commentFlagSure }}</strong>
+                </p>
+                <app-trouble [text]="act.problemText()" />
+                <div class="buttons">
+                  <button
+                    type="button"
+                    class="button"
+                    [attr.aria-disabled]="act.busy()"
+                    (click)="go(c)"
+                  >
+                    {{ act.busy() ? t().wait : deleting ? t().deleteYes : t().flagSend }}
+                  </button>
+                  <button type="button" class="button second" (click)="show(c.id, undefined)">
+                    {{ t().cancel }}
+                  </button>
+                </div>
+              </div>
+            } @else if (own().has(c.id)) {
+              <button
+                type="button"
+                class="link"
+                [id]="'comment-ask-' + c.id"
+                [attr.aria-describedby]="'comment-text-' + c.id"
+                (click)="show(c.id, 'delete')"
+              >
+                {{ t().commentDelete }}
+              </button>
+            } @else if (flagged().has(c.id)) {
+              <p class="hint">{{ t().commentFlagged }}</p>
+            } @else {
+              <button
+                type="button"
+                class="link"
+                [id]="'comment-ask-' + c.id"
+                [attr.aria-describedby]="'comment-text-' + c.id"
+                (click)="show(c.id, 'flag')"
+              >
+                {{ t().commentFlag }}
+              </button>
+            }
+          }
+        </li>
+      }
+    </ul>
+    <app-trouble [text]="olderProblem()" />
+    @if (more()) {
+      <button
+        type="button"
+        class="button second"
+        [attr.aria-disabled]="olderBusy()"
+        (click)="showMore()"
+      >
+        {{ olderBusy() ? t().wait : t().commentsMore }}
+      </button>
+    }
+  }
+</section>

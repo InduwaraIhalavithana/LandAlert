@@ -39,7 +39,7 @@ class ReportController {
     /** A report of the signed-in person. */
     record MyReport(long id) {}
 
-    /** {@code blocked}: the admin stopped this person from posting and voting. */
+    /** {@code blocked}: the admin stopped this person from posting, voting and commenting. */
     record Standing(boolean blocked) {}
 
     record NewVote(@NotNull Report.Vote vote) {}
@@ -99,7 +99,7 @@ class ReportController {
         reports.flag(SignedIn.userId(request), report);
     }
 
-    /** Whether I may post and vote. */
+    /** Whether I may post, vote and comment. */
     @GetMapping("/me/standing")
     Standing myStanding(HttpServletRequest request) {
         return new Standing(blocks.has(SignedIn.userId(request)));

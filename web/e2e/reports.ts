@@ -58,6 +58,14 @@ export const everyKind = () =>
     ),
   );
 
+export interface Comment {
+  id: number;
+  text: string;
+  postedAt: string;
+  /** Missing: written by who posted the warning. */
+  member?: number;
+}
+
 /** The list of warnings as the server would give it. Change the state and the next reading gets that. */
 export async function fakeReports(page: Page, reports: Report[] = []) {
   const state = {
@@ -66,6 +74,9 @@ export async function fakeReports(page: Page, reports: Report[] = []) {
     down: false,
     asOf: undefined as string | undefined,
     asked: 0,
+    /** Under every warning, newest first. */
+    comments: [] as Comment[],
+    myComments: { own: [] as number[], flagged: [] as number[] },
     /** How far the server's clock is from that of the device. */
     ahead: 0,
   };
@@ -78,6 +89,15 @@ export async function fakeReports(page: Page, reports: Report[] = []) {
       json: { asOf: state.asOf ?? iso(now), live: state.live, reports: state.reports },
     });
   });
+  await page.route(/\/api\/v1\/reports\/\d+\/comments/, (route) => {
+    if (state.down) return route.fulfill({ status: 503 });
+    const before = Number(new URL(route.request().url()).searchParams.get('before') ?? Infinity);
+    const found = state.comments.filter((c) => c.id < before);
+    return route.fulfill({ json: { comments: found.slice(0, 20), more: found.length > 20 } });
+  });
+  await page.route('**/api/v1/me/reports/*/comments', (route) =>
+    route.fulfill({ json: state.myComments }),
+  );
   return state;
 }
 

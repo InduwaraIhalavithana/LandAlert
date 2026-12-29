@@ -1,3 +1,6 @@
+@if (!hidden()) {
+  <app-admin-kinds [waiting]="comments()" />
+}
 <p class="under">{{ hidden() ? t().hiddenText : t().checkText }}</p>
 <div class="adm-note" id="note" tabindex="-1">
   <div role="status">

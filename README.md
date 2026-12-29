@@ -10,11 +10,11 @@ confirm, everyone can read it. A student project that runs on one computer. **Th
 In danger, call 117.**
 
 **State:** foundations, accounts, admin and community warnings are built. The site is now being made simpler: saved places, browser alerts and
-everything that needed a person's location were taken out, comments and emails about a warning come later.
+everything that needed a person's location were taken out, comments came in, and emails about a warning come later.
 The site opens in three languages with light and dark themes and shows the 340 Divisional Secretariat divisions
 from its database. A person can make an account, set a new password and delete everything again. Everyone can see the warnings on a map and as a list, for the whole
-country or one area, and people with an account can post with a pin on the street map and vote. The admin checks reported and disputed warnings, hides bad ones,
-and blocks and unblocks people.
+country or one area, and people with an account can post with a pin on the street map, vote and write comments. The admin checks reported and disputed warnings and reported comments, hides or deletes bad
+ones, and blocks and unblocks people.
 
 ## Run it (Windows)
 
@@ -70,6 +70,8 @@ Rules worth knowing:
 - **The site never asks where someone is.** The only spot it knows is the pin that a person sets, and everyone can see that. nginx also turns the browser's location off
   (`geolocation=()`), and a browser test fails if a page asks for it.
 - **Every vote counts at once, one for each person and warning.** Three confirm a warning. The admin blocks and unblocks by hand; nothing blocks by itself.
+- **Comments show a number, not a person.** "Member 2" is the same person on one warning and means nothing on another. The database package gives the number, from a
+  counter that only goes up. The account behind it never leaves the server, except to the admin for a reported comment. Comments go with their account, unlike votes.
 - **Warnings are called reports in the code.** The API's database account can only read them. Every change goes through the PL/SQL package `report_rules`
   (`R__report_rules.sql`, which Flyway runs again when it changes), because that is where two people acting at the same moment meet.
 - **Reading is for everyone and never waits for the database.** `ReportBoard` keeps the active reports in memory and reads them again every 5 seconds. When it cannot,
@@ -78,7 +80,7 @@ Rules worth knowing:
   because the one of a phone can be wrong.
 - **The public list is written and zipped once** for each reading and sent to everyone as it is. Doing it for each visitor was the first thing to become slow.
 - **Sample data** is a program of its own in the API's image (`SampleData`), which signs in as the owner of the tables. The site has no address for it. It plays
-  made-up posts and votes through `report_rules` and then moves their times back. What a sample person posts by hand is marked as a sample too.
+  made-up posts, votes and comments through `report_rules` and then moves their times back. What a sample person posts by hand is marked as a sample too.
 - **The street map** ([Leaflet](https://leafletjs.com) with pictures from OpenStreetMap) loads only when it is chosen, because OpenStreetMap then sees the
   visitor's address. It is the only other site the Content-Security-Policy allows.
   It opens on the area chosen before, or on the whole island, and gives no spot before one picture was loaded. Its free server is not for heavy use or for robots, so the browser tests use a fake one.

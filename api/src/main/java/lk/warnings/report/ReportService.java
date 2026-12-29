@@ -84,7 +84,7 @@ class ReportService {
             case COUNTED -> board.changed();
             case OWN -> throw own();
             case BLOCKED -> throw blocked();
-            case CLEARED -> throw new Refused(HttpStatus.CONFLICT, Refused.Reason.REPORT_CLEARED, "This warning is already marked as over.");
+            case CLEARED -> throw cleared();
             case NONE -> throw ended();
             case GONE -> throw Refused.signedOut();
         }
@@ -137,8 +137,12 @@ class ReportService {
         return new Refused(HttpStatus.FORBIDDEN, Refused.Reason.OWN_REPORT, "You cannot confirm, dispute or flag your own warning.");
     }
 
-    private static Refused blocked() {
-        return new Refused(HttpStatus.FORBIDDEN, Refused.Reason.BLOCKED, "You cannot post or vote, because the admin has blocked you.");
+    static Refused cleared() {
+        return new Refused(HttpStatus.CONFLICT, Refused.Reason.REPORT_CLEARED, "This warning is already marked as over.");
+    }
+
+    static Refused blocked() {
+        return new Refused(HttpStatus.FORBIDDEN, Refused.Reason.BLOCKED, "You cannot post, vote or comment, because the admin has blocked you.");
     }
 
     static Refused ended() {

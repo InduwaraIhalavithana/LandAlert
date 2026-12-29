@@ -18,7 +18,11 @@
     }
     @switch (now()?.view) {
       @case ('check') {
-        <app-admin-reviews />
+        @if (comments()) {
+          <app-admin-comments />
+        } @else {
+          <app-admin-reviews />
+        }
       }
       @case ('hidden') {
         <app-admin-reviews [hidden]="true" />

@@ -55,7 +55,8 @@ a {
   color: var(--lead);
 }
 button,
-input {
+input,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -1441,8 +1442,13 @@ main .one section {
   fill: var(--card);
 }
 @media (min-width: 60rem) {
+  /* The comments go under the map, where there would be nothing otherwise. */
   .one {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: auto 1fr;
+  }
+  .one > div {
+    grid-row: 1 / span 2;
   }
   .one-state dl {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1514,6 +1520,91 @@ main .one section {
 .sure {
   display: grid;
   gap: 0.75rem;
+}
+.comments,
+.comments form,
+.comments li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.75rem;
+}
+.comments h2 {
+  margin: 0;
+}
+.comments form {
+  gap: 0.5rem;
+}
+.comments app-waiting:not(:has(div)),
+.comments app-trouble:not(:has(p)),
+.comments > div:empty {
+  position: absolute;
+}
+.comments ul:empty {
+  display: none;
+}
+.comments form,
+.comments ul,
+.comments textarea {
+  width: 100%;
+}
+.comments label {
+  font-weight: 650;
+}
+.comments textarea {
+  display: block;
+  min-height: 6rem;
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--soft);
+  border-radius: var(--round);
+  background: var(--card);
+  resize: vertical;
+}
+.comments textarea[aria-invalid='true'] {
+  border: 2px solid var(--lead);
+  border-left-width: 0.5rem;
+}
+.comments .over {
+  color: var(--text);
+  font-weight: 650;
+}
+.comments li {
+  gap: 0.25rem;
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 1rem;
+}
+.comment-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+}
+.comment-who time {
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+/* Written by anyone: line breaks stay, a very long word breaks, and its direction turns nothing around it. */
+.comment-text {
+  max-width: 100%;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}
+.comments li .sure {
+  margin-top: 0.5rem;
+}
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2rem;
+}
+.tick input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--lead);
 }
 .vote .form {
   width: 100%;
@@ -2310,6 +2401,25 @@ app-street-map .problem {
 .adm-views a[aria-current] app-icon {
   color: inherit;
 }
+.adm-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 0.75rem;
+}
+.adm-kinds a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.5rem;
+  border-bottom: 3px solid transparent;
+  font-weight: 650;
+  text-decoration: none;
+}
+.adm-kinds a[aria-current] {
+  border-color: var(--lead);
+  color: var(--text);
+}
 .adm-view {
   margin-top: 1.5rem;
 }
@@ -2353,7 +2463,10 @@ app-street-map .problem {
   font-weight: 700;
   line-height: 1.4;
 }
-.adm-card h3 + p {
+.adm-card .comment-text {
+  grid-column: 1 / -1;
+}
+.adm-card h3 + p:not(.comment-text) {
   color: var(--soft);
 }
 .adm-chips,

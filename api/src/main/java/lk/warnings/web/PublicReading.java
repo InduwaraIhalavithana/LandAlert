@@ -13,7 +13,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * What everyone may read is the same for everyone, so here nobody is asked who they are. The session is in the database: looking at it
@@ -22,12 +22,12 @@ import java.util.Set;
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 5)   // before the filter of Spring Session
 class PublicReading extends OncePerRequestFilter {
-    private static final Set<String> ADDRESSES = Set.of("GET /api/v1/divisions", "GET /api/v1/reports");
+    private static final Pattern ADDRESSES = Pattern.compile("GET /api/v1/(divisions|reports|reports/[^/]+/comments)");
     private static final String SESSION = "SESSION";
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !ADDRESSES.contains(request.getMethod() + " " + request.getRequestURI());
+        return !ADDRESSES.matcher(request.getMethod() + " " + request.getRequestURI()).matches();
     }
 
     @Override

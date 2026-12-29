@@ -89,6 +89,11 @@ export class WarningVote {
   private readonly done = inject(Done);
   private readonly injector = inject(Injector);
 
+  /** Also from the card with the comments, which has no form of its own. */
+  askSignIn(): void {
+    this.show('signIn');
+  }
+
   protected show(what: 'signIn' | 'delete' | 'flag' | undefined): void {
     this.send.problem.set(undefined);
     this.open.set(what);

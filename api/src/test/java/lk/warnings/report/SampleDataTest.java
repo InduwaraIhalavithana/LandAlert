@@ -120,6 +120,11 @@ class SampleDataTest extends ReportSteps {
         assertTrue(count("report WHERE sample = 1 AND flagged_at IS NOT NULL AND ends_at > SYSTIMESTAMP") > 5);
         assertEquals(1, count("app_user WHERE sample = 1 AND blocked_at < SYSTIMESTAMP - 1"));
         assertEquals(0, count("report WHERE sample = 1 AND admin_told_at IS NULL AND hidden_at IS NULL AND (flagged_at IS NOT NULL OR disputed_at IS NOT NULL)"));
+        String said = "report_comment c JOIN report r ON r.id = c.report_id WHERE r.sample = 1 AND ";
+        assertTrue(count(said + "r.ends_at > SYSTIMESTAMP") > 100);
+        assertEquals(1, count(said + "c.flagged_at IS NOT NULL AND c.admin_told_at IS NOT NULL AND r.ends_at > SYSTIMESTAMP"));
+        assertEquals(0, count(said + "(c.posted_at > SYSTIMESTAMP OR c.posted_at < r.posted_at OR c.posted_at > r.ends_at OR c.flagged_at < c.posted_at OR c.flagged_at IS NOT NULL AND c.admin_told_at IS NULL)"));
+        assertEquals(0, count(said + "c.user_id IN (SELECT id FROM app_user WHERE blocked_at IS NOT NULL)"));
         // The next cleaning up, every hour, takes nothing of it away.
         repository.removeOld();
         assertEquals(loaded.warnings(), count("report WHERE sample = 1"));
@@ -187,7 +192,7 @@ class SampleDataTest extends ReportSteps {
         assertFalse(seen(theirs).get("sample").asBoolean());
         remove();
         assertEquals(0, samples().size());
-        assertEquals(0, count("app_user WHERE sample = 1") + count("report WHERE sample = 1"));
+        assertEquals(0, count("app_user WHERE sample = 1") + count("report WHERE sample = 1") + count("report_comment"));
         assertNotNull(seen(theirs));
         real.browser().send(get(MINE)).andExpect(jsonPath("$[0].id").value(theirs));
         assertEquals(1, count("app_user WHERE email = '" + ADMIN_EMAIL + "'"));

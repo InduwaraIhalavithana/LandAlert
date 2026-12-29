@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class AccessTest extends OracleTest {
     /** Adding an address here is a decision: it means anyone may use it without an account. */
-    private static final Set<String> OPEN = Set.of("GET /api/v1/divisions", "GET /api/v1/reports", "GET /api/v1/session", "POST /api/v1/session",
+    private static final Set<String> OPEN = Set.of("GET /api/v1/divisions", "GET /api/v1/reports", "GET /api/v1/reports/{report}/comments", "GET /api/v1/session", "POST /api/v1/session",
         "DELETE /api/v1/session", "POST /api/v1/account/code", "POST /api/v1/account", "POST /api/v1/password/code", "PUT /api/v1/password");
 
     @Autowired MockMvc mvc;
@@ -41,7 +41,8 @@ class AccessTest extends OracleTest {
         assertTrue(seen.containsAll(OPEN), "On the list but gone: " + OPEN);
         assertEquals(Set.of("POST /api/v1/me/delete", "GET /api/v1/me/reports", "POST /api/v1/me/reports",
             "DELETE /api/v1/me/reports/{id}", "GET /api/v1/me/votes", "PUT /api/v1/me/votes/{report}", "GET /api/v1/me/flags",
-            "PUT /api/v1/me/flags/{report}", "GET /api/v1/me/standing", "GET /api/v1/admin/log", "GET /api/v1/admin/reports",
+            "PUT /api/v1/me/flags/{report}", "GET /api/v1/me/standing", "GET /api/v1/me/reports/{report}/comments", "POST /api/v1/me/reports/{report}/comments",
+            "DELETE /api/v1/me/comments/{comment}", "PUT /api/v1/me/comment-flags/{comment}", "GET /api/v1/admin/comments", "DELETE /api/v1/admin/comments/{comment}", "GET /api/v1/admin/log", "GET /api/v1/admin/reports",
             "PUT /api/v1/admin/reports/{id}/hidden", "GET /api/v1/admin/blocked", "PUT /api/v1/admin/blocked/{account}", "DELETE /api/v1/admin/blocked/{account}"), minus(seen, OPEN), "Checked above; add new ones here");
     }
 
