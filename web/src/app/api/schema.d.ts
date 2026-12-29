@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/comment-flags/{comment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["flagComment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reports/{id}/hidden": {
         parameters: {
             query?: never;
@@ -132,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/reports/{report}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myComments"];
+        put?: never;
+        post: operations["say"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/delete": {
         parameters: {
             query?: never;
@@ -188,6 +220,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["reports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{report}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["comments"];
         put?: never;
         post?: never;
         delete?: never;
@@ -292,6 +340,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["flaggedComments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/blocked": {
         parameters: {
             query?: never;
@@ -319,6 +383,38 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["deleteReport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/comments/{comment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["unsay"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/comments/{comment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteComment"];
         options?: never;
         head?: never;
         patch?: never;
@@ -370,6 +466,13 @@ export interface components {
             /** Format: int64 */
             id?: number;
         };
+        NewComment: {
+            text: string;
+        };
+        MyComment: {
+            /** Format: int64 */
+            id?: number;
+        };
         Deletion: {
             password: string;
         };
@@ -401,8 +504,25 @@ export interface components {
             live?: boolean;
             reports?: components["schemas"]["Report"][];
         };
+        Comment: {
+            /** Format: int64 */
+            id?: number;
+            text?: string;
+            /** Format: date-time */
+            postedAt?: string;
+            /** Format: int32 */
+            member?: number;
+        };
+        CommentPage: {
+            comments?: components["schemas"]["Comment"][];
+            more?: boolean;
+        };
         Standing: {
             blocked?: boolean;
+        };
+        MyComments: {
+            own?: number[];
+            flagged?: number[];
         };
         Division: {
             code?: string;
@@ -447,13 +567,15 @@ export interface components {
             more?: boolean;
             /** Format: int64 */
             me?: number;
+            /** Format: int32 */
+            comments?: number;
         };
         LogEntry: {
             /** Format: int64 */
             id?: number;
             who?: string;
             /** @enum {string} */
-            action?: "ACCOUNT_MADE" | "PASSWORD_SET" | "SIGNED_IN" | "SIGNED_OUT" | "HIDDEN" | "BLOCKED" | "UNBLOCKED" | "HIDDEN_FAKE" | "HIDDEN_MISTAKE" | "FAKE_CORRECTED" | "PUSH_APPROVED";
+            action?: "ACCOUNT_MADE" | "PASSWORD_SET" | "SIGNED_IN" | "SIGNED_OUT" | "HIDDEN" | "BLOCKED" | "UNBLOCKED" | "COMMENT_DELETED" | "HIDDEN_FAKE" | "HIDDEN_MISTAKE" | "FAKE_CORRECTED" | "PUSH_APPROVED";
             /** Format: int64 */
             about?: number;
             /** Format: date-time */
@@ -462,6 +584,28 @@ export interface components {
         LogPage: {
             entries?: components["schemas"]["LogEntry"][];
             more?: boolean;
+        };
+        FlaggedComment: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            report?: number;
+            /** @enum {string} */
+            type?: "FLOOD" | "LANDSLIDE" | "ROAD" | "ACCIDENT" | "TREE" | "BUILDING" | "POWER";
+            text?: string;
+            /** Format: date-time */
+            postedAt?: string;
+            /** Format: int32 */
+            flags?: number;
+            /** Format: int64 */
+            account?: number;
+            blocked?: boolean;
+        };
+        FlaggedPage: {
+            comments?: components["schemas"]["FlaggedComment"][];
+            more?: boolean;
+            /** Format: int64 */
+            me?: number;
         };
         Blocked: {
             /** Format: int64 */
@@ -532,6 +676,26 @@ export interface operations {
             header?: never;
             path: {
                 report: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    flagComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comment: number;
             };
             cookie?: never;
         };
@@ -734,6 +898,54 @@ export interface operations {
             };
         };
     };
+    myComments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyComments"];
+                };
+            };
+        };
+    };
+    say: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewComment"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyComment"];
+                };
+            };
+        };
+    };
     delete: {
         parameters: {
             query?: never;
@@ -818,6 +1030,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportList"];
+                };
+            };
+        };
+    };
+    comments: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path: {
+                report: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentPage"];
                 };
             };
         };
@@ -947,6 +1183,28 @@ export interface operations {
             };
         };
     };
+    flaggedComments: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlaggedPage"];
+                };
+            };
+        };
+    };
     blocked: {
         parameters: {
             query?: never;
@@ -973,6 +1231,46 @@ export interface operations {
             header?: never;
             path: {
                 id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unsay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comment: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comment: number;
             };
             cookie?: never;
         };

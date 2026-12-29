@@ -27,12 +27,17 @@ class SampleWorld {
     static final String MAIN = "nimal@example.com", NEW = "newcomer@example.com", BLOCKED = "blocked@example.com";
     static final int PEOPLE = 300;
 
-    enum What { SEEN, NOT_TRUE, CLEARED, FLAG, HIDE }
+    /** FLAG_COMMENT: reports the last comment before it. */
+    enum What { SEEN, NOT_TRUE, CLEARED, FLAG, HIDE, COMMENT, FLAG_COMMENT }
 
     record Person(String email, int hoursOld) {}
 
-    /** {@code minute}: so long after the post. {@code who} is empty for what the admin does. */
-    record Event(int minute, What what, Person who) {}
+    /** {@code minute}: so long after the post. {@code who} is empty for what the admin does, and {@code text} for all but a comment. */
+    record Event(int minute, What what, Person who, String text) {
+        Event(int minute, What what, Person who) {
+            this(minute, what, who, null);
+        }
+    }
 
     /** {@code age}: posted so many minutes before now. */
     record Story(Type type, Spot spot, Person poster, int age, List<Event> events) {}
@@ -43,6 +48,15 @@ class SampleWorld {
     private static final String[] NAMES = {"kasun", "nadeesha", "tharindu", "sanduni", "chamara", "dilini", "ruwan", "ishara", "suresh", "priya",
         "kavitha", "arun", "meena", "rizwan", "fathima", "nuwan", "hasini", "lakmal", "anoma", "siva"};
     static final int DAY = 24 * 60;
+    /** What people write, in the language they would write it in. The first of each three comes from who posted the warning. */
+    private static final Map<Type, List<String>> TEXTS = Map.of(
+        Type.FLOOD, List.of("The water is up to the first step now", "ජලය තවමත් වැඩි වෙනවා", "வீதியில் முழங்கால் அளவு தண்ணீர்"),
+        Type.LANDSLIDE, List.of("පස් තවමත් කඩා වැටෙනවා", "The lower road is covered too", "மேல் பக்கமும் மண் சரிகிறது"),
+        Type.ROAD, List.of("Buses are turning back here", "යතුරුපැදි පමණක් යන්න පුළුවන්", "மாற்று வீதி திறந்துள்ளது"),
+        Type.ACCIDENT, List.of("පොලිසිය දැන් මෙතන", "One lane is open", "வாகனங்கள் மெதுவாகச் செல்கின்றன"),
+        Type.TREE, List.of("மின்கம்பி மீது மரம் விழுந்துள்ளது", "People are cutting it now", "පාරෙන් භාගයක් වැහිලා"),
+        Type.BUILDING, List.of("The wall fell on the pavement", "වහලයේ කොටසක් ගැලවිලා", "அருகில் நிற்க வேண்டாம்"),
+        Type.POWER, List.of("මුළු පාරටම විදුලිය නැහැ", "It went off after the thunder", "இங்கும் மின்சாரம் இல்லை"));
 
     final List<Person> people = new ArrayList<>();
     final List<Story> stories = new ArrayList<>();
@@ -84,7 +98,13 @@ class SampleWorld {
         stories.add(new Story(Type.TREE, away(middle, 2950, 0), kandy.get(0), 100, votes(What.SEEN, kandy.subList(1, 5), 10, 12)));
         stories.add(new Story(Type.ROAD, away(middle, 3050, 0), kandy.get(1), 95, votes(What.SEEN, kandy.subList(2, 6), 10, 12)));
         // One confirmation is missing: the main person can give it.
-        stories.add(new Story(Type.BUILDING, away(middle, 0, 500), kandy.get(2), 50, votes(What.SEEN, kandy.subList(3, 5), 10, 12)));
+        List<Event> building = new ArrayList<>(votes(What.SEEN, kandy.subList(3, 5), 10, 12));
+        building.add(new Event(24, What.COMMENT, kandy.get(2), TEXTS.get(Type.BUILDING).get(0)));
+        building.add(new Event(26, What.COMMENT, main, "I walked past, the other side is still standing"));
+        building.add(new Event(30, What.COMMENT, kandy.get(5), "Only fools live there"));
+        building.add(new Event(32, What.FLAG_COMMENT, kandy.get(4)));
+        building.add(new Event(35, What.COMMENT, kandy.get(3), TEXTS.get(Type.BUILDING).get(1)));
+        stories.add(new Story(Type.BUILDING, away(middle, 0, 500), kandy.get(2), 50, building));
         // Their own, which nobody has confirmed: it can be deleted. The newcomer's vote on the next one counts like any other.
         stories.add(new Story(Type.FLOOD, away(middle, -400, 300), main, 25, List.of()));
         stories.add(new Story(Type.POWER, away(middle, 200, -900), kandy.get(3), 40, List.of(new Event(15, What.SEEN, newcomer), new Event(20, What.SEEN, kandy.get(4)))));
@@ -127,13 +147,24 @@ class SampleWorld {
             events.addAll(votes(What.SEEN, people.subList(1, 1 + seen), between(3, 15), between(4, 20)));
             age = last(events) + (over ? life + between(5, 20 * 60) : between(2, life - 30));
         }
+        talk(i, type, people, events, age);
         if (flagged && i % 19 != 7) events.add(0, new Event(2, What.FLAG, people.get(7)));
         Spot spot = spot(town.spot(), type, 2000);
         List<Person> mayPost = people.stream().filter(p -> events.stream().noneMatch(e -> p.equals(e.who()) && !p.equals(people.get(0))) && maySend(p, age)).toList();
         if (mayPost.isEmpty()) return;
         Person poster = mayPost.contains(people.get(0)) ? people.get(0) : mayPost.get(0);
-        events.replaceAll(e -> people.get(0).equals(e.who()) ? new Event(e.minute(), e.what(), poster) : e);
+        events.replaceAll(e -> people.get(0).equals(e.who()) ? new Event(e.minute(), e.what(), poster, e.text()) : e);
         stories.add(new Story(type, spot, poster, age, List.copyOf(events)));
+    }
+
+    /** Comments on every third one, after the last vote and before now. Only by the poster and by who voted, so nobody else is kept from posting. */
+    private static void talk(int i, Type type, List<Person> people, List<Event> events, int age) {
+        int start = last(events) + 1;
+        boolean closed = events.stream().anyMatch(e -> e.what() == What.CLEARED || e.what() == What.HIDE);
+        if (i % 3 != 1 || closed || age < start + 3) return;
+        List<Person> voters = events.stream().map(Event::who).filter(p -> !p.equals(people.get(0))).toList();
+        events.add(new Event(start, What.COMMENT, people.get(0), TEXTS.get(type).get(0)));
+        for (int n = 1; n < 3 && n <= voters.size(); n++) events.add(new Event(start + n, What.COMMENT, voters.get(n - 1), TEXTS.get(type).get(n)));
     }
 
     /** As on the site: ten minutes between two posts, and three in a day. */

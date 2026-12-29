@@ -3,6 +3,7 @@ package lk.warnings.report;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import lk.warnings.division.AreaFinder;
+import lk.warnings.report.CommentRepository.Said;
 import lk.warnings.report.ReportRepository.Flagged;
 import lk.warnings.report.ReportRepository.Posted;
 import lk.warnings.report.ReportRepository.Voted;
@@ -53,6 +54,7 @@ public final class SampleData {
     private final JdbcClient jdbc;
     private final ReportRepository reports;
     private final ReviewRepository reviews;
+    private final CommentRepository comments;
     private final AreaFinder areas;
     private final String admin;
 
@@ -61,6 +63,7 @@ public final class SampleData {
         this.jdbc = JdbcClient.create(database);
         this.reports = new ReportRepository(jdbc, database);
         this.reviews = new ReviewRepository(jdbc, database);
+        this.comments = new CommentRepository(jdbc, database);
         this.areas = areas;
         this.admin = admin.strip().toLowerCase(Locale.ROOT);
     }
@@ -131,6 +134,7 @@ public final class SampleData {
         for (Person p : world.people) if (p.email().equals(SampleWorld.BLOCKED)) block(ids.get(p));
         // Otherwise every loading would mail the admin about all of them.
         jdbc.sql("UPDATE report SET admin_told_at = SYSTIMESTAMP WHERE sample = 1 AND (flagged_at IS NOT NULL OR disputed_at IS NOT NULL)").update();
+        jdbc.sql("UPDATE report_comment SET admin_told_at = SYSTIMESTAMP WHERE flagged_at IS NOT NULL AND report_id IN (SELECT id FROM report WHERE sample = 1)").update();
         int active = jdbc.sql("SELECT COUNT(*) FROM report WHERE sample = 1 AND ends_at > SYSTIMESTAMP").query(Integer.class).single();
         return new Loaded(ids.size(), world.stories.size(), active);
     }
@@ -165,6 +169,8 @@ public final class SampleData {
             boolean right = switch (e.what()) {
                 case SEEN, NOT_TRUE, CLEARED -> reports.vote(ids.get(e.who()), id, Report.Vote.valueOf(e.what().name())) == Voted.COUNTED;
                 case FLAG -> reports.flag(ids.get(e.who()), id) == Flagged.FLAGGED;
+                case COMMENT -> comments.say(ids.get(e.who()), id, e.text()).result() == Said.SAID;
+                case FLAG_COMMENT -> comments.flag(ids.get(e.who()), jdbc.sql("SELECT MAX(id) FROM report_comment WHERE report_id = ?").param(id).query(Long.class).single()) == Flagged.FLAGGED;
                 case HIDE -> reviews.hide(id) == Hidden.HIDDEN;
             };
             if (!right) throw new Stop("The rules refused a part of the sample data: " + e.what() + " on a " + s.type() + ".");
@@ -198,6 +204,9 @@ public final class SampleData {
               flagged_at = flagged_at - NUMTODSINTERVAL(:m, 'MINUTE'), hidden_at = hidden_at - NUMTODSINTERVAL(:m, 'MINUTE') WHERE id = :id""")
             .param("m", minutes).param("id", id).update();
         if (done.contains(What.FLAG)) jdbc.sql("UPDATE report_flag SET flagged_at = flagged_at - NUMTODSINTERVAL(:m, 'MINUTE') WHERE report_id = :id").param("m", minutes).param("id", id).update();
+        if (done.contains(What.COMMENT)) jdbc.sql("""
+            UPDATE report_comment SET posted_at = posted_at - NUMTODSINTERVAL(:m, 'MINUTE'), flagged_at = flagged_at - NUMTODSINTERVAL(:m, 'MINUTE')
+            WHERE report_id = :id""").param("m", minutes).param("id", id).update();
     }
 
     private static BigDecimal rounded(double degrees) {

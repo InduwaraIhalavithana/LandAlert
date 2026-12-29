@@ -28,6 +28,9 @@ export const REASONS: Record<string, Problem> = {
   NOT_BLOCKED: { text: 'notBlocked' },
   ADMIN_NOT_BLOCKED: { text: 'adminNotBlocked' },
   NO_ACCOUNT: { text: 'noAccount' },
+  BAD_COMMENT: { text: 'badComment' },
+  NO_COMMENT: { text: 'noComment' },
+  OWN_COMMENT: { text: 'ownComment' },
 };
 
 export function reasonOf(error: unknown): string | undefined {

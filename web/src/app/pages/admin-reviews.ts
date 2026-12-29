@@ -13,6 +13,7 @@ import { KINDS } from '../shared/kinds';
 import { sending } from '../shared/sending';
 import { Times } from '../shared/times';
 import { Trouble } from '../shared/trouble';
+import { AdminKinds } from './admin-kinds';
 import { ListEnd } from './list-end';
 
 type Text = keyof Messages;
@@ -28,7 +29,7 @@ const STEPS: Record<Step, { button: Text; sure: Text; effect: Text; done: Text }
 /** The warnings that wait for the admin, or with `hidden` the ones that were hidden. */
 @Component({
   selector: 'app-admin-reviews',
-  imports: [Icon, ListEnd, RouterLink, Trouble],
+  imports: [AdminKinds, Icon, ListEnd, RouterLink, Trouble],
   templateUrl: './admin-reviews.html',
 })
 export class AdminReviews implements OnInit {
@@ -45,6 +46,8 @@ export class AdminReviews implements OnInit {
   protected readonly act = sending();
   private readonly list = signal<Review[]>([]);
   protected readonly more = signal(false);
+  /** So many reported comments are in the other list. */
+  protected readonly comments = signal(0);
   /** The question that is open. */
   protected readonly open = signal<{ id: number; step: Step } | undefined>(undefined);
   protected readonly done = signal<Text | undefined>(undefined);
@@ -90,6 +93,7 @@ export class AdminReviews implements OnInit {
     const last = this.last;
     this.send.run(reviewPage(this.http, this.hidden(), last), (page) => {
       this.me = page.me;
+      this.comments.set(page.comments);
       this.list.update((shown) => [...shown, ...page.reports]);
       this.last = page.reports.at(-1)?.id ?? last;
       this.more.set(page.more);

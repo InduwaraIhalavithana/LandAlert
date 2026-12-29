@@ -1,6 +1,6 @@
 -- The rules that must be right when two people act at the same moment. Flyway runs this file again whenever it changes.
 -- It works with the rights of the owner, so the API needs none on the tables. Nothing here commits: the caller's transaction does.
--- Locks are always taken in this order: the person, then the type or the report.
+-- Locks are always taken in this order: the person, then the type or the report, then the comment.
 CREATE OR REPLACE PACKAGE report_rules AS
   /* Metres between two spots. Right to about 1 m within a few kilometres. */
   FUNCTION metres(p_lat1 NUMBER, p_lng1 NUMBER, p_lat2 NUMBER, p_lng2 NUMBER) RETURN NUMBER DETERMINISTIC;
@@ -27,11 +27,28 @@ CREATE OR REPLACE PACKAGE report_rules AS
   /* For the admin: takes a report away from everyone, also one that has ended already. p_result: HIDDEN, SAME (it was hidden before) or NONE. */
   PROCEDURE hide(p_id NUMBER, p_result OUT VARCHAR2);
 
-  /* For the admin: this person may not post or vote any more. Their warnings and votes stay. p_result: BLOCKED, SAME (blocked before) or NONE (gone). */
+  /* For the admin: this person may not post, vote or comment any more. What they did stays. p_result: BLOCKED, SAME (blocked before) or NONE (gone). */
   PROCEDURE block(p_user NUMBER, p_result OUT VARCHAR2);
 
   /* For the admin: they may again. p_result: UNBLOCKED or NONE (not blocked, or gone). */
   PROCEDURE unblock(p_user NUMBER, p_result OUT VARCHAR2);
+
+  /* Saves a comment, and gives its writer a number on this report with their first one. The same text by the same person within ten minutes gives the first one back: its answer may have been lost on the way.
+     p_result: SAID, SAME, CLEARED (too late), BLOCKED or NONE (the report ended or was never there). No answer at all: the account is gone. */
+  PROCEDURE say(p_user NUMBER, p_report NUMBER, p_text VARCHAR2, p_id OUT NUMBER, p_result OUT VARCHAR2);
+
+  /* Deletes a person's own comment. p_result: DELETED or NONE (not theirs, or gone). */
+  PROCEDURE unsay(p_user NUMBER, p_id NUMBER, p_result OUT VARCHAR2);
+
+  /* Asks the admin to look at a comment. Once per person; doing it again changes nothing. p_result: FLAGGED, OWN or NONE (gone, or its
+     report ended). No answer at all: the account is gone. */
+  PROCEDURE flag_comment(p_user NUMBER, p_id NUMBER, p_result OUT VARCHAR2);
+
+  /* For the admin: deletes anybody's comment. p_result: DELETED or NONE. */
+  PROCEDURE delete_comment(p_id NUMBER, p_result OUT VARCHAR2);
+
+  /* Remembers that a mail to the admin counted these comments. */
+  PROCEDURE told_comments(p_ids VARCHAR2);
 
   /* Remembers that a mail to the admin counted these reports. */
   PROCEDURE told(p_ids VARCHAR2);
@@ -40,7 +57,8 @@ CREATE OR REPLACE PACKAGE report_rules AS
      both without the person. */
   PROCEDURE forget(p_user NUMBER);
 
-  /* Deletes reports that ended more than a day ago, flagged or disputed ones after 7 days and hidden ones after 30.
+  /* Deletes reports that ended more than a day ago, flagged or disputed ones and those with a flagged comment after 7 days, and hidden
+     ones after 30. Their comments go with them.
      At most 5,000 each time: the API gives up after 8 seconds, and after a long pause there can be very many. */
   PROCEDURE remove_old;
 END report_rules;
@@ -63,6 +81,14 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
   BEGIN
     RETURN r.hidden_at IS NOT NULL OR r.ends_at <= SYSTIMESTAMP;
   END over;
+
+  -- Ask this after locking the report: nobody can then flag another one.
+  FUNCTION comment_flagged(p_report NUMBER) RETURN BOOLEAN IS
+    v_flagged NUMBER;
+  BEGIN
+    SELECT COUNT(flagged_at) INTO v_flagged FROM report_comment WHERE report_id = p_report;
+    RETURN v_flagged > 0;
+  END comment_flagged;
 
   FUNCTION metres(p_lat1 NUMBER, p_lng1 NUMBER, p_lat2 NUMBER, p_lng2 NUMBER) RETURN NUMBER DETERMINISTIC IS
     c_degree CONSTANT NUMBER := 111195;
@@ -187,7 +213,7 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
     -- Not the count: that goes down again when someone changes their vote.
     ELSIF r.last_confirmed_at IS NOT NULL THEN
       p_result := 'CONFIRMED';
-    ELSIF r.flagged_at IS NOT NULL OR r.disputed_at IS NOT NULL THEN
+    ELSIF r.flagged_at IS NOT NULL OR r.disputed_at IS NOT NULL OR comment_flagged(p_id) THEN
       UPDATE report SET ends_at = SYSTIMESTAMP WHERE id = p_id;
       p_result := 'DELETED';
     ELSE
@@ -249,6 +275,73 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
     END IF;
   END unblock;
 
+  PROCEDURE say(p_user NUMBER, p_report NUMBER, p_text VARCHAR2, p_id OUT NUMBER, p_result OUT VARCHAR2) IS
+    r        report%ROWTYPE;
+    v_member report_comment.member_no%TYPE;
+  BEGIN
+    IF NOT locked(p_user) THEN RETURN; END IF;
+    IF blocked(p_user) THEN p_result := 'BLOCKED'; RETURN; END IF;
+    BEGIN
+      SELECT * INTO r FROM report WHERE id = p_report AND ends_at > SYSTIMESTAMP FOR UPDATE;
+    EXCEPTION
+      WHEN NO_DATA_FOUND THEN p_result := 'NONE'; RETURN;
+    END;
+    IF over(r) THEN p_result := 'NONE'; RETURN; END IF;
+    -- The person is locked, so the same text sent twice at once comes here one after the other.
+    SELECT MAX(id) INTO p_id FROM report_comment
+    WHERE report_id = p_report AND user_id = p_user AND text = p_text AND posted_at > SYSTIMESTAMP - INTERVAL '10' MINUTE;
+    IF p_id IS NOT NULL THEN p_result := 'SAME'; RETURN; END IF;
+    IF r.cleared_at IS NOT NULL THEN p_result := 'CLEARED'; RETURN; END IF;
+    -- Who posted the report is shown as that and needs no number. The report is locked, so two new people get two numbers.
+    IF r.user_id = p_user THEN
+      v_member := NULL;
+    ELSE
+      SELECT MAX(member_no) INTO v_member FROM report_comment WHERE report_id = p_report AND user_id = p_user;
+      IF v_member IS NULL THEN
+        UPDATE report SET members = members + 1 WHERE id = p_report RETURNING members INTO v_member;
+      END IF;
+    END IF;
+    INSERT INTO report_comment (report_id, user_id, member_no, text) VALUES (p_report, p_user, v_member, p_text) RETURNING id INTO p_id;
+    p_result := 'SAID';
+  END say;
+
+  PROCEDURE unsay(p_user NUMBER, p_id NUMBER, p_result OUT VARCHAR2) IS
+  BEGIN
+    DELETE FROM report_comment WHERE id = p_id AND user_id = p_user;
+    p_result := CASE SQL%ROWCOUNT WHEN 0 THEN 'NONE' ELSE 'DELETED' END;
+  END unsay;
+
+  PROCEDURE flag_comment(p_user NUMBER, p_id NUMBER, p_result OUT VARCHAR2) IS
+    r report%ROWTYPE;
+    c report_comment%ROWTYPE;
+  BEGIN
+    IF NOT locked(p_user) THEN RETURN; END IF;
+    -- The report before the comment, as when a report is deleted with all its comments.
+    SELECT * INTO r FROM report WHERE id = (SELECT report_id FROM report_comment WHERE id = p_id) AND ends_at > SYSTIMESTAMP FOR UPDATE;
+    IF over(r) THEN p_result := 'NONE'; RETURN; END IF;
+    SELECT * INTO c FROM report_comment WHERE id = p_id FOR UPDATE;
+    IF c.user_id = p_user THEN p_result := 'OWN'; RETURN; END IF;
+    INSERT INTO comment_flag (comment_id, user_id)
+    SELECT p_id, p_user FROM dual WHERE NOT EXISTS (SELECT 1 FROM comment_flag WHERE comment_id = p_id AND user_id = p_user);
+    UPDATE report_comment SET flagged_at = SYSTIMESTAMP WHERE id = p_id AND flagged_at IS NULL;
+    p_result := 'FLAGGED';
+  EXCEPTION
+    WHEN NO_DATA_FOUND THEN p_result := 'NONE';
+  END flag_comment;
+
+  PROCEDURE delete_comment(p_id NUMBER, p_result OUT VARCHAR2) IS
+  BEGIN
+    DELETE FROM report_comment WHERE id = p_id;
+    p_result := CASE SQL%ROWCOUNT WHEN 0 THEN 'NONE' ELSE 'DELETED' END;
+  END delete_comment;
+
+  PROCEDURE told_comments(p_ids VARCHAR2) IS
+  BEGIN
+    FOR i IN 1 .. REGEXP_COUNT(p_ids, '[^,]+') LOOP
+      UPDATE report_comment SET admin_told_at = SYSTIMESTAMP WHERE id = TO_NUMBER(REGEXP_SUBSTR(p_ids, '[^,]+', 1, i));
+    END LOOP;
+  END told_comments;
+
   PROCEDURE told(p_ids VARCHAR2) IS
   BEGIN
     FOR i IN 1 .. REGEXP_COUNT(p_ids, '[^,]+') LOOP
@@ -264,16 +357,19 @@ CREATE OR REPLACE PACKAGE BODY report_rules AS
       -- Everything this deletion touches, always in the same order: two people who voted on each other's reports can go at once.
       SELECT id BULK COLLECT INTO v_ids FROM report
       WHERE user_id = p_user OR id IN (SELECT report_id FROM report_vote WHERE user_id = p_user)
-        OR id IN (SELECT report_id FROM report_flag WHERE user_id = p_user) ORDER BY id FOR UPDATE;
+        OR id IN (SELECT report_id FROM report_flag WHERE user_id = p_user)
+        OR id IN (SELECT report_id FROM report_comment WHERE user_id = p_user)
+        OR id IN (SELECT c.report_id FROM report_comment c JOIN comment_flag f ON f.comment_id = c.id WHERE f.user_id = p_user) ORDER BY id FOR UPDATE;
       DELETE FROM report WHERE user_id = p_user AND last_confirmed_at IS NULL;
     END IF;
   END forget;
 
   PROCEDURE remove_old IS
   BEGIN
-    DELETE FROM report WHERE ROWNUM <= 5000 AND (hidden_at < SYSTIMESTAMP - INTERVAL '30' DAY
+    DELETE FROM report r WHERE ROWNUM <= 5000 AND (hidden_at < SYSTIMESTAMP - INTERVAL '30' DAY
       OR hidden_at IS NULL AND ends_at < SYSTIMESTAMP - INTERVAL '1' DAY
-        AND (flagged_at IS NULL AND disputed_at IS NULL OR ends_at < SYSTIMESTAMP - INTERVAL '7' DAY));
+        AND (flagged_at IS NULL AND disputed_at IS NULL AND NOT EXISTS (SELECT 1 FROM report_comment c WHERE c.report_id = r.id AND c.flagged_at IS NOT NULL)
+          OR ends_at < SYSTIMESTAMP - INTERVAL '7' DAY));
   END remove_old;
 END report_rules;
 /

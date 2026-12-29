@@ -26,6 +26,8 @@ class DeletionTest extends OracleTest {
         Map.entry("REPORT", "user_id = :id"),
         Map.entry("REPORT_AREA", "report_id = :report"),
         Map.entry("REPORT_FLAG", "user_id = :id"),
+        Map.entry("REPORT_COMMENT", "user_id = :id"),
+        Map.entry("COMMENT_FLAG", "user_id = :id"),
         Map.entry("REPORT_VOTE", "user_id = :id"),
         Map.entry("SPRING_SESSION", "principal_name = TO_CHAR(:id)"),
         Map.entry("SPRING_SESSION_ATTRIBUTES", "session_primary_id IN (:sessions)"));
@@ -46,8 +48,13 @@ class DeletionTest extends OracleTest {
         Visitor v = Visitor.signedUp(mvc, MAIL, email);
         v.send(post("/api/v1/me/reports"), "type", "FLOOD", "latitude", 6.05, "longitude", 80.55)
             .andExpect(status().isCreated());
-        Visitor.signedUp(mvc, MAIL, Visitor.newEmail()).send(post("/api/v1/me/reports"), "type", "TREE", "latitude", 6.05, "longitude", 80.55).andExpect(status().isCreated());
+        Visitor another = Visitor.signedUp(mvc, MAIL, Visitor.newEmail());
+        another.send(post("/api/v1/me/reports"), "type", "TREE", "latitude", 6.05, "longitude", 80.55).andExpect(status().isCreated());
         long other = jdbc.sql("SELECT MAX(id) FROM report").query(Long.class).single();
+        another.send(post("/api/v1/me/reports/" + other + "/comments"), "text", "Mine stays").andExpect(status().isCreated());
+        long comment = jdbc.sql("SELECT MAX(id) FROM report_comment").query(Long.class).single();
+        v.send(put("/api/v1/me/comment-flags/" + comment)).andExpect(status().isNoContent());
+        v.send(post("/api/v1/me/reports/" + other + "/comments"), "text", "Call me at " + email).andExpect(status().isCreated());
         v.send(put("/api/v1/me/votes/" + other), "vote", "SEEN").andExpect(status().isOk());
         v.send(put("/api/v1/me/flags/" + other)).andExpect(status().isNoContent());
         v.send(post("/api/v1/password/code"), "email", email, "language", "en").andExpect(status().isAccepted());
@@ -60,11 +67,12 @@ class DeletionTest extends OracleTest {
             "sessions", jdbc.sql("SELECT primary_id FROM spring_session WHERE principal_name = ?").param(String.valueOf(id)).query(String.class).list());
 
         for (var table : PERSONAL.entrySet()) assertTrue(rows(table, person) > 0, table.getKey() + " has no row, so this test would prove nothing");
-        assertEquals(Set.of("APP_USER.EMAIL", "EMAIL_CODE.EMAIL"), holding(email));
+        assertEquals(Set.of("APP_USER.EMAIL", "EMAIL_CODE.EMAIL", "REPORT_COMMENT.TEXT"), holding(email));
 
         v.send(post("/api/v1/me/delete"), "password", Visitor.PASSWORD).andExpect(status().isNoContent());
         for (var table : PERSONAL.entrySet()) assertEquals(0, rows(table, person), "Left in " + table.getKey());
         assertEquals(Set.of(), holding(email));
+        assertEquals(1, jdbc.sql("SELECT COUNT(*) FROM report_comment WHERE id = ?").param(comment).query(Integer.class).single(), "Somebody else's comment went too");
     }
 
     private int rows(Map.Entry<String, String> table, Map<String, Object> person) {

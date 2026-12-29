@@ -1,0 +1,117 @@
+<app-admin-kinds [comments]="true" />
+<p class="under">{{ t().adminCommentsText }}</p>
+<div class="adm-note" id="note" tabindex="-1">
+  <div role="status">
+    @if (done(); as text) {
+      <p class="card said"><app-icon name="check" />{{ t()[text] }}</p>
+    }
+  </div>
+  @if (!open() && act.problem()) {
+    <app-trouble class="card" [text]="act.problemText()" />
+  }
+</div>
+<ul class="adm-cards">
+  @for (c of cards(); track c.id) {
+    <li class="card adm-card">
+      <app-icon class="warning-type" name="comment" />
+      <h3 tabindex="-1" [id]="'card-' + c.id">{{ t().comment }} {{ c.id }}</h3>
+      <p class="comment-text" dir="auto">{{ c.text }}</p>
+      <dl>
+        <div>
+          <dt>{{ t().factPosted }}</dt>
+          <dd>
+            <time [attr.datetime]="c.postedAt">{{ times.short(c.postedAt, reports.now()) }}</time>
+          </dd>
+        </div>
+        <div>
+          <dt>{{ t().factReports }}</dt>
+          <dd>{{ i18n.count('{count}', c.flags) }}</dd>
+        </div>
+        <div>
+          <dt>{{ t().commentOn }}</dt>
+          <dd>
+            @if (c.active) {
+              <a [routerLink]="['/warnings', c.report]">{{ c.warning }}</a>
+            } @else {
+              {{ c.warning }}
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>{{ t().account }}</dt>
+          <dd>
+            {{ c.account }}
+            @if (c.blocked) {
+              <span class="adm-blocked"><app-icon name="lock" />{{ t().chipBlocked }}</span>
+            }
+          </dd>
+        </div>
+      </dl>
+      @if (open()?.id === c.id) {
+        @let step = open()!.step;
+        <div class="sure">
+          <p id="sure" tabindex="-1">
+            <strong>{{ step === 'BLOCK' ? t().commentBlockSure : t().commentSure }}</strong>
+            {{ step === 'BLOCK' ? t().effectBlock : t().commentEffect }}
+          </p>
+          @if (step === 'DELETE' && c.canBlock) {
+            <label class="tick">
+              <input
+                #tick
+                type="checkbox"
+                [checked]="too()"
+                [disabled]="act.busy()"
+                (change)="too.set(tick.checked)"
+              />
+              {{ t().commentBlockToo }}
+            </label>
+          }
+          <app-trouble [text]="act.problemText()" />
+          <div class="buttons">
+            <button
+              type="button"
+              class="button"
+              [attr.aria-disabled]="act.busy()"
+              (click)="go(c, step)"
+            >
+              {{ act.busy() ? t().wait : step === 'BLOCK' ? t().block : t().deleteYes }}
+            </button>
+            <button type="button" class="button second" (click)="cancel(c.id, step)">
+              {{ t().cancel }}
+            </button>
+          </div>
+        </div>
+      } @else {
+        <div class="buttons">
+          <button
+            type="button"
+            class="button second"
+            [id]="'ask-' + c.id + '-DELETE'"
+            [attr.aria-label]="t().deleteYes + ': ' + t().comment + ' ' + c.id"
+            (click)="show(c.id, 'DELETE')"
+          >
+            {{ t().deleteYes }}
+          </button>
+          @if (c.canBlock) {
+            <button
+              type="button"
+              class="button second"
+              [id]="'ask-' + c.id + '-BLOCK'"
+              [attr.aria-label]="t().block + ': ' + t().account + ' ' + c.account"
+              (click)="show(c.id, 'BLOCK')"
+            >
+              {{ t().block }}
+            </button>
+          }
+        </div>
+      }
+    </li>
+  }
+</ul>
+<app-list-end
+  [send]="send"
+  [empty]="!cards().length"
+  [more]="more()"
+  [none]="t().checkNone"
+  (wanted)="load()"
+/>

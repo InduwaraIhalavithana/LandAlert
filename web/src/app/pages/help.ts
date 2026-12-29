@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CODE_MINUTES } from '../api/account';
+import { LONGEST } from '../api/comments';
 import { I18n } from '../i18n/i18n';
 
 @Component({
@@ -65,5 +66,7 @@ export class Help {
     { question: this.t().q11, answer: this.t().a11 },
     { question: this.t().q12, answer: this.t().a12 },
     { question: this.t().q13, answer: this.t().a13 },
+    { question: this.t().q14, answer: this.i18n.count(this.t().a14, LONGEST) },
+    { question: this.t().q15, answer: this.t().a15 },
   ]);
 }

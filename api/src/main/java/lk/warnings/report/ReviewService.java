@@ -16,17 +16,19 @@ import java.util.Objects;
 /** What the admin does with bad reports and the people who post them. Each change is saved together with its line in the log. */
 @Service
 class ReviewService {
-    /** {@code me}: the admin's own account, the only one that cannot be blocked. */
-    record ReviewPage(List<Review> reports, boolean more, long me) {}
+    /** {@code me}: the admin's own account, the only one that cannot be blocked. {@code comments}: so many reported comments wait in the other list. */
+    record ReviewPage(List<Review> reports, boolean more, long me, int comments) {}
 
     private final ReviewRepository reviews;
+    private final CommentRepository comments;
     private final Blocks blocks;
     private final ReportBoard board;
     private final AdminLog log;
     private final TransactionTemplate transaction;
 
-    ReviewService(ReviewRepository reviews, Blocks blocks, ReportBoard board, AdminLog log, TransactionTemplate transaction) {
+    ReviewService(ReviewRepository reviews, CommentRepository comments, Blocks blocks, ReportBoard board, AdminLog log, TransactionTemplate transaction) {
         this.reviews = reviews;
+        this.comments = comments;
         this.blocks = blocks;
         this.board = board;
         this.log = log;
@@ -35,7 +37,7 @@ class ReviewService {
 
     ReviewPage page(long admin, boolean hidden, long before) {
         List<Review> found = hidden ? reviews.hidden(before) : reviews.open(before);
-        return new ReviewPage(found.stream().limit(ReviewRepository.PAGE).toList(), found.size() > ReviewRepository.PAGE, admin);
+        return new ReviewPage(found.stream().limit(ReviewRepository.PAGE).toList(), found.size() > ReviewRepository.PAGE, admin, comments.waiting());
     }
 
     void hide(long admin, long id) {

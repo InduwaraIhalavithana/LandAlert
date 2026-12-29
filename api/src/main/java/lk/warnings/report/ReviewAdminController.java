@@ -44,7 +44,7 @@ class ReviewAdminController {
         return reviews.blocked();
     }
 
-    /** This person may read and report, but no longer post or vote. What they posted stays. */
+    /** This person may read and report, but no longer post, vote or comment. What they did stays. */
     @PutMapping("/blocked/{account}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void block(@PathVariable long account, HttpServletRequest request) {

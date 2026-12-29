@@ -53,6 +53,8 @@ export class Reports {
     const now = this.now();
     return this.known()?.list.reports.filter((r) => Date.parse(r.endsAt) > now);
   });
+  /** Changes with every answer, so what belongs to a warning can be read again together with it. */
+  readonly readAt = computed(() => this.known()?.at);
   /** When the list was read, if it is no longer kept up to date. */
   readonly oldSince = computed(() => {
     const list = this.known()?.list;

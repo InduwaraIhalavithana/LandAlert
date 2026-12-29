@@ -64,7 +64,7 @@
         <p>{{ t().rule1Text }}</p>
         <app-calls [numbers]="kind(r).calls" />
       </section>
-      <app-warning-vote [report]="r" />
+      <app-warning-vote #vote [report]="r" />
     </div>
     <section class="one-map" aria-labelledby="where">
       <h2 id="where">{{ t().whereTitle }}</h2>
@@ -78,6 +78,7 @@
         <p class="hint">{{ t().streetsNotice }}</p>
       }
     </section>
+    <app-warning-comments [report]="r" (signIn)="vote.askSignIn()" />
   </div>
 } @else if (reports.all()) {
   <h1>{{ t().warningGone }}</h1>

@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, troubles } from './base';
 import { fakeTiles, openAt, setPin, zoomOf } from './map';
 import { test } from './people';
@@ -78,6 +79,27 @@ test('two real people: one posts with the keyboard, the other joins, votes and r
   await press('Report a bad warning');
   await press('Report it');
   await expect(second.locator('#flagged')).toBeVisible();
+
+  // Both write. The page of the other one finds it by itself, and nobody sees who wrote it.
+  const say = async (who: Page, text: string) => {
+    await who.getByLabel('Your comment').fill(text);
+    await who.getByRole('button', { name: 'Send the comment' }).click();
+    await expect(who.locator('.comments .vote-said')).toContainText('Your comment is saved.');
+  };
+  await say(second, 'One lane is open');
+  await say(page, 'The police are here');
+  await expect(second.locator('.comments li')).toHaveCount(2, { timeout: 45_000 });
+  await expect(second.locator('.comments li strong')).toHaveText([
+    'Posted this warning',
+    'Member 1',
+  ]);
+  const { comments } = (await (
+    await second.request.get(`/api/v1/reports/${id}/comments`)
+  ).json()) as { comments: object[] };
+  expect(comments.map((c) => Object.keys(c).sort())).toEqual([
+    ['id', 'postedAt', 'text'],
+    ['id', 'member', 'postedAt', 'text'],
+  ]);
 
   // It was confirmed once, so the poster cannot take it back, although that vote was changed.
   await page.reload();

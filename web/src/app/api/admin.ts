@@ -13,8 +13,11 @@ type Maybe = 'flaggedAt' | 'disputedAt' | 'hiddenAt' | 'account';
 export type Review = Required<Omit<Schemas['Review'], Maybe>> & {
   [K in Maybe]?: Schemas['Review'][K] | null;
 };
-/** `me`: the admin's own account, the only one that cannot be blocked. */
-export type ReviewPage = { reports: Review[]; more: boolean; me: number };
+/** `me`: the admin's own account, the only one that cannot be blocked. `comments`: how many reported ones wait. */
+export type ReviewPage = { reports: Review[]; more: boolean; me: number; comments: number };
+/** A comment that was reported. */
+export type FlaggedComment = Required<Schemas['FlaggedComment']>;
+export type FlaggedPage = { comments: FlaggedComment[]; more: boolean; me: number };
 export type Blocked = Required<Schemas['Blocked']>;
 
 /** An action without a text here stops the build. */
@@ -26,6 +29,7 @@ export const ACTIONS: Record<LogEntry['action'], { text: keyof Messages; icon: s
   HIDDEN: { text: 'logHidden', icon: 'eye-off' },
   BLOCKED: { text: 'logBlocked', icon: 'lock' },
   UNBLOCKED: { text: 'logUnblocked', icon: 'people' },
+  COMMENT_DELETED: { text: 'logCommentDeleted', icon: 'bin' },
   // From here on only in old lines.
   HIDDEN_FAKE: { text: 'logHiddenFake', icon: 'eye-off' },
   HIDDEN_MISTAKE: { text: 'logHiddenMistake', icon: 'eye-off' },
@@ -54,6 +58,14 @@ export const reviewPage = (
 /** Doing one of these twice does no harm, so after a lost answer it can be sent again. */
 export const hideReport = (http: HttpClient, id: number) =>
   http.put(`${ADMIN}/reports/${id}/hidden`, {}).pipe(timeout(PATIENCE));
+
+export const flaggedPage = (http: HttpClient, before?: number): Observable<FlaggedPage> =>
+  http
+    .get<FlaggedPage>(`${ADMIN}/comments`, { params: before ? { before } : {} })
+    .pipe(timeout(PATIENCE));
+
+export const deleteAnyComment = (http: HttpClient, id: number) =>
+  http.delete(`${ADMIN}/comments/${id}`).pipe(timeout(PATIENCE));
 
 export const blockedPeople = (http: HttpClient): Observable<Blocked[]> =>
   http.get<Blocked[]>(`${ADMIN}/blocked`).pipe(timeout(PATIENCE));

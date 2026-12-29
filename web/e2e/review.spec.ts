@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { LANGUAGES, THEMES, WCAG, WIDTHS, choose, expect, test, troubles, wide } from './base';
-import { type Report, TYPES, fakeReports, report } from './reports';
+import { type Comment, type Report, TYPES, fakeReports, report } from './reports';
 
 /** The admin's four views with a made-up server. The same on the real one: review-real.spec.ts. */
 const ADMIN = 'admin@landalert.example';
@@ -28,10 +28,23 @@ function review(id: number, more: Partial<Review> = {}): Review {
   };
 }
 
+interface Flagged extends Omit<Comment, 'member'> {
+  report: number;
+  type: Report['type'];
+  flags: number;
+  account: number;
+}
+
+const comment = (id: number, more: Partial<Flagged> = {}): Flagged => ({
+  ...{ id, report: 20, type: 'FLOOD', text: `Rude words ${id}`, postedAt: ago(0.2) },
+  ...{ flags: 2, account: 41, ...more },
+});
+
 /** Keeps in memory who is blocked, as the server does. */
-async function fake(page: Page, all: Review[] = []) {
+async function fake(page: Page, all: Review[] = [], comments: Flagged[] = []) {
   const state = {
     all,
+    comments,
     /** Since when each account is blocked. */
     blocked: new Map<number, string>(),
     email: ADMIN as string | undefined,
@@ -65,18 +78,25 @@ async function fake(page: Page, all: Review[] = []) {
           json: [...state.blocked].map(([account, since]) => ({ account, since })),
         });
       }
-      const hidden = url.searchParams.get('hidden') === 'true';
       const before = Number(url.searchParams.get('before') ?? Infinity);
+      const mark = <T extends { account: number | null }>(all: T[]) =>
+        all.slice(0, 50).map((r) => ({ ...r, blocked: state.blocked.has(r.account ?? 0) }));
+      if (path === 'comments') {
+        const found = state.comments.filter((c) => c.id < before);
+        return route.fulfill({
+          json: { comments: mark(found), more: found.length > 50, me: ME },
+        });
+      }
+      const hidden = url.searchParams.get('hidden') === 'true';
       const found = state.all
         .filter((r) => !!r.hiddenAt === hidden && r.id < before)
         .sort((a, b) => b.id - a.id);
       return route.fulfill({
         json: {
-          reports: found
-            .slice(0, 50)
-            .map((r) => ({ ...r, blocked: state.blocked.has(r.account ?? 0) })),
+          reports: mark(found),
           more: found.length > 50,
           me: ME,
+          comments: state.comments.length,
         },
       });
     }
@@ -89,6 +109,8 @@ async function fake(page: Page, all: Review[] = []) {
     if (kind === 'blocked') {
       if (method === 'DELETE') state.blocked.delete(id);
       else state.blocked.set(id, ago(0));
+    } else if (kind === 'comments') {
+      state.comments = state.comments.filter((c) => c.id !== id);
     } else {
       const r = state.all.find((one) => one.id === id);
       if (!r) return route.fulfill({ status: 404, json: { reason: 'NO_REPORT' } });
@@ -102,7 +124,8 @@ async function fake(page: Page, all: Review[] = []) {
 
 const card = (page: Page, id: number) =>
   page.locator('.adm-card').filter({ has: page.locator(`#card-${id}`) });
-const step = (page: Page, id: number, what: 'HIDE' | 'BLOCK') => page.locator(`#ask-${id}-${what}`);
+const step = (page: Page, id: number, what: 'HIDE' | 'BLOCK' | 'DELETE') =>
+  page.locator(`#ask-${id}-${what}`);
 /** The button in the question. It has the name of the one before it, so wait for the question: on a slow computer the old one is pressed twice. */
 const sureButton = async (page: Page, id: number) => {
   await expect(page.locator('#sure')).toBeFocused();
@@ -126,6 +149,12 @@ async function cutWords(page: Page) {
     );
     while (all.nextNode()) {
       const text = all.currentNode as Text;
+      // Written by anyone: a very long word there must go on in the next line, but stay in its box.
+      const written = text.parentElement?.closest('.comment-text');
+      if (written) {
+        if (written.scrollWidth > written.clientWidth + 1) cut.push('a comment sticks out');
+        continue;
+      }
       for (const word of text.data.matchAll(/[^\s\u00a0/-]+/g)) {
         const range = document.createRange();
         range.setStart(text, word.index);
@@ -170,6 +199,11 @@ for (const language of LANGUAGES)
         review(11, { hiddenAt: ago(1), account: null }),
         review(12, { hiddenAt: ago(1), account: 43 }),
       ]);
+      server.comments = [
+        comment(9, { account: 44, text: 'w'.repeat(300) }),
+        comment(8, { account: 43, text: 'පාර වැහිලා\n\nவீதி மூடப்பட்டுள்ளது' }),
+        comment(7, { account: ME, report: 99, type: 'TREE' }),
+      ];
       server.blocked.set(43, ago(3)).set(1_234_567, ago(300));
       server.list.reports = [report(20), report(22)];
       await choose(page, language, theme);
@@ -188,7 +222,7 @@ for (const language of LANGUAGES)
         }
         await page.setViewportSize({ width: 1280, height: 900 });
       };
-      const ask = async (id: number, what: 'HIDE' | 'BLOCK') => {
+      const ask = async (id: number, what: 'HIDE' | 'BLOCK' | 'DELETE') => {
         await step(page, id, what).click();
         await expect(page.locator('#sure')).toBeFocused();
       };
@@ -223,6 +257,15 @@ for (const language of LANGUAGES)
       await expect(card(page, 21).locator('.adm-blocked')).toBeVisible();
       await check('a person is blocked');
 
+      await page.goto('/admin?view=comments');
+      await expect(page.locator('.adm-card')).toHaveCount(3);
+      await check('comments');
+      for (const what of ['BLOCK', 'DELETE'] as const) {
+        await ask(9, what);
+        await check(`comment, ${what}?`);
+        await cancel();
+      }
+
       await page.goto('/admin?view=hidden');
       await expect(page.locator('.adm-card')).toHaveCount(3);
       await check('hidden');
@@ -237,8 +280,9 @@ for (const language of LANGUAGES)
       await check('unblocked');
 
       server.all = [];
+      server.comments = [];
       server.blocked.clear();
-      for (const view of ['check', 'hidden', 'blocked']) {
+      for (const view of ['check', 'comments', 'hidden', 'blocked']) {
         await page.goto(`/admin?view=${view}`);
         await expect(page.locator('.adm-none')).toBeVisible();
         await check(`${view}, nothing there`);
@@ -339,7 +383,7 @@ for (const view of ['check', 'hidden'])
     await page.goto(`/admin?view=${view}`);
     await expect(step(page, 9, 'BLOCK')).toHaveAccessibleName('Block: Account 41');
     await step(page, 9, 'BLOCK').click();
-    await expect(page.locator('#sure')).toContainText('not post or vote');
+    await expect(page.locator('#sure')).toContainText('not post, vote or comment');
     expect(server.sent).toEqual([]);
     await agree(page, 9);
     await expect(page.locator('.adm-note')).toContainText('The person is blocked.');
@@ -393,12 +437,14 @@ test('a blocked person is a number, and is unblocked after a question', async ({
     card(page, account).getByRole('button', { name: 'Unblock' }).click();
   await unblock(41);
   await expect(page.locator('#sure')).toBeFocused();
-  await expect(page.locator('#sure')).toContainText('Let this person post and vote again?');
+  await expect(page.locator('#sure')).toContainText(
+    'Let this person post, vote and comment again?',
+  );
   await card(page, 41).getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('#ask-41')).toBeFocused();
   await unblock(41);
   await (await sureButton(page, 41)).dblclick();
-  await expect(page.locator('.adm-note')).toContainText('can post and vote again');
+  await expect(page.locator('.adm-note')).toContainText('can post, vote and comment again');
   await expect(page.locator('#card-42')).toBeFocused();
   server.refuse = { status: 404, reason: 'NOT_BLOCKED' };
   await unblock(42);
@@ -500,11 +546,98 @@ test('signing out works while a list is still loading', async ({ page }) => {
   await expect(page.locator('.form')).toBeVisible();
 });
 
+test('reported comments: seen from the list of warnings, deleted after a question, once', async ({
+  page,
+}) => {
+  const server = await fake(
+    page,
+    [review(20)],
+    [comment(9, { text: '<b>Rude</b>' }), comment(8, { account: 50, report: 99 }), comment(7)],
+  );
+  server.list.reports = [report(20)];
+  server.slow = 300;
+  await page.goto('/admin');
+  await page.getByRole('link', { name: 'Comments (3)' }).click();
+  await expect(page).toHaveURL(/view=comments$/);
+  await expect(page.locator('.adm-kinds [aria-current="page"]')).toHaveText(/^\s*Comments\s*$/);
+  await expect(page.locator('.adm-views [aria-current="page"]')).toHaveText('To check');
+  await expect(card(page, 9).locator('.comment-text')).toHaveText('<b>Rude</b>');
+  for (const [name, value] of [
+    ['Reports', '2'],
+    ['Warning', 'Flood 20'],
+    ['Account', '41'],
+  ] as const)
+    await expect(
+      card(page, 9).locator('dl div').filter({ hasText: name }).locator('dd'),
+    ).toHaveText(value);
+  await expect(card(page, 9).getByRole('link')).toHaveAttribute('href', '/warnings/20');
+  // That warning has ended, so there is no page to show.
+  await expect(card(page, 8).getByRole('link')).toHaveCount(0);
+  await expect(step(page, 9, 'DELETE')).toHaveAccessibleName('Delete: Comment 9');
+  await step(page, 9, 'DELETE').click();
+  await card(page, 9).getByRole('button', { name: 'Cancel' }).click();
+  await expect(step(page, 9, 'DELETE')).toBeFocused();
+  await step(page, 9, 'DELETE').click();
+  await expect(page.getByLabel('Also block this person')).not.toBeChecked();
+  await (
+    await sureButton(page, 9)
+  ).evaluate((b: HTMLElement) => {
+    b.click();
+    b.click();
+  });
+  await expect(page.locator('.adm-note')).toContainText('The comment is deleted.');
+  await expect(card(page, 9)).toHaveCount(0);
+  await expect(page.locator('#card-8')).toBeFocused();
+  await expect(page.locator('.adm-blocked')).toHaveCount(0);
+  expect(server.sent).toEqual(['DELETE comments/9']);
+});
+
+test('deleting a comment can also block its writer, whose other comments are then marked', async ({
+  page,
+}) => {
+  const server = await fake(
+    page,
+    [],
+    [comment(9), comment(8, { account: 50 }), comment(7), comment(6, { account: ME })],
+  );
+  await page.goto('/admin?view=comments');
+  await step(page, 9, 'DELETE').click();
+  await page.getByLabel('Also block this person').check();
+  // The first answer is lost: the question stays, and sending both again does no harm.
+  server.refuse = { status: 504 };
+  // Not agree(): the keyboard is on the box that was ticked, not on the question.
+  await card(page, 9).locator('.sure .button').first().click();
+  await expect(card(page, 9).locator('.problem')).toHaveText('The server is not answering');
+  await card(page, 9).locator('.sure .button').first().click();
+  await expect(page.locator('.adm-note')).toContainText('deleted and the person is blocked');
+  expect(server.sent).toEqual(['PUT blocked/41 {}', 'PUT blocked/41 {}', 'DELETE comments/9']);
+  await expect(card(page, 7).locator('.adm-blocked')).toBeVisible();
+  await expect(step(page, 7, 'BLOCK')).toHaveCount(0);
+  await expect(card(page, 8).locator('.adm-blocked')).toHaveCount(0);
+  // The box is not still ticked for the next person.
+  await step(page, 8, 'DELETE').click();
+  await expect(page.getByLabel('Also block this person')).not.toBeChecked();
+  await page.locator('.sure .second').click();
+  await step(page, 8, 'BLOCK').click();
+  await agree(page, 8);
+  await expect(card(page, 8).locator('.adm-blocked')).toBeVisible();
+  // The admin's own comment can be deleted, but the admin cannot be blocked.
+  await expect(step(page, 6, 'BLOCK')).toHaveCount(0);
+  await step(page, 6, 'DELETE').click();
+  await expect(page.locator('#sure')).toBeFocused();
+  await expect(page.getByLabel('Also block this person')).toHaveCount(0);
+  // Its writer was quicker.
+  server.refuse = { status: 404, reason: 'NO_COMMENT' };
+  await agree(page, 6);
+  await expect(page.locator('.adm-note .problem')).toContainText('This comment was deleted.');
+  await expect(card(page, 6)).toHaveCount(0);
+});
+
 test('a guest and a normal user see nothing and ask for nothing', async ({ page }) => {
   const server = await fake(page, [review(9)]);
   for (const email of [undefined, 'person@example.com']) {
     server.email = email;
-    for (const view of ['check', 'hidden', 'blocked', 'log']) {
+    for (const view of ['check', 'comments', 'hidden', 'blocked', 'log']) {
       await page.goto(`/admin?view=${view}`);
       await expect(
         email ? page.getByText('This page is only for the admin') : page.locator('.form'),

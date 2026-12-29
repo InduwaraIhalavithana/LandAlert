@@ -36,6 +36,9 @@ describe.each([
     expect(texts.a12).toContain(texts.keptTitle);
     expect(texts.a13).toContain(texts.voteNotTrue);
     expect(texts.a13).toContain(texts.flagOpen);
+    expect(texts.a14).toContain(texts.comments);
+    expect(texts.a14).toContain(texts.commentSend);
+    expect(texts.a15).toContain(texts.commentFlag);
     expect(texts.checkText).toContain(texts.flagOpen);
     expect(texts.stateConfirmedText).toContain(texts.voteSeen);
     expect(texts.stateConfirmedLess).toContain(texts.voteSeen);

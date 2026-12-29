@@ -91,6 +91,34 @@ test('everyone together: posted, confirmed, reported, blocked, unblocked, hidden
   await guest.reload();
   await expect(count).toHaveText('4');
   await expect(state).toHaveText('Confirmed');
+  // They talk about it. A guest reads it, and sees numbers and no names.
+  const say = async (who: Page, text: string) => {
+    await who.getByLabel('Your comment').fill(text);
+    await press(who, 'Send the comment');
+    await expect(who.locator('.comments .vote-said')).toContainText('Your comment is saved.');
+  };
+  await say(next, 'The water is up to the gate');
+  await say(voter, 'பாலம் மூடப்பட்டுள்ளது');
+  await say(next, 'It is going down now');
+  await page.reload();
+  await say(page, 'පාර තවම වැහිලා');
+  await guest.reload();
+  const comments = guest.locator('.comments li');
+  await expect(comments.locator('strong')).toHaveText([
+    'Posted this warning',
+    'Member 1',
+    'Member 2',
+    'Member 1',
+  ]);
+  await expect(comments.first().locator('.comment-text')).toHaveText('පාර තවම වැහිලා');
+  expect((await asGuest('POST', `/me/reports/${id}/comments`, { text: 'Hi' })).status()).toBe(401);
+  // The voter reports the neighbour's newest one.
+  await voter.reload();
+  const bad = voter.locator('.comments li').filter({ hasText: 'It is going down now' });
+  await bad.getByRole('button', { name: 'Report this comment' }).click();
+  await bad.getByRole('button', { name: 'Report it' }).click();
+  await expect(bad).toContainText('You reported this comment.');
+  const talk = Number((await bad.getAttribute('id'))?.replace('comment-', ''));
   // The neighbour finds it in the list of the area.
   const area = (await next.locator('.one-area').innerText()).split(', ')[0] ?? '';
   await next.goto('/warnings');
@@ -113,6 +141,9 @@ test('everyone together: posted, confirmed, reported, blocked, unblocked, hidden
   await locked.goto(`/warnings/${id}`);
   await expect(locked.locator('app-blocked-note')).toBeVisible();
   await expect(locked.getByRole('button', { name: 'I see it too' })).toHaveCount(0);
+  await expect(locked.getByLabel('Your comment')).toHaveCount(0);
+  const mute = await blocked('POST', `/me/reports/${id}/comments`, { text: 'Hello' });
+  expect([mute.status(), await mute.json()]).toMatchObject([403, { reason: 'BLOCKED' }]);
   const no = await blocked('PUT', `/me/votes/${id}`, seen);
   expect([no.status(), await no.json()]).toMatchObject([403, { reason: 'BLOCKED' }]);
   const office = await browser.newContext();
@@ -141,6 +172,18 @@ test('everyone together: posted, confirmed, reported, blocked, unblocked, hidden
   await admin.getByRole('link', { name: 'To check' }).click();
   const card = admin.locator('.adm-card').filter({ has: admin.locator(`#card-${id}`) });
   await expect(card).toContainText('Reported');
+  // First the reported comment: everyone reads it until the admin deletes it.
+  await expect(guest.locator(`#comment-${talk}`)).toBeVisible();
+  await admin.getByRole('link', { name: /^Comments \(\d+\)/ }).click();
+  await expect(
+    admin.locator('.adm-card').filter({ hasText: 'It is going down now' }),
+  ).toBeVisible();
+  await admin.locator(`#ask-${talk}-DELETE`).click();
+  await agree();
+  await expect(admin.locator(`#card-${talk}`)).toHaveCount(0);
+  await guest.reload();
+  await expect(guest.locator('.comments li')).toHaveCount(3);
+  await admin.getByRole('link', { name: 'Warnings', exact: true }).last().click();
   const standing = async () => (await poster.send('GET', '/me/standing')).json();
   await admin.locator(`#ask-${id}-BLOCK`).click();
   await agree();
@@ -195,6 +238,7 @@ test('everyone together: posted, confirmed, reported, blocked, unblocked, hidden
   await admin.getByRole('link', { name: 'Log' }).click();
   const lines = admin.locator('.adm-log strong');
   await expect(lines.filter({ hasText: `Hidden: warning ${id}` })).toHaveCount(1);
+  await expect(lines.filter({ hasText: `Deleted: comment ${talk}` })).toHaveCount(1);
   // The newest first: the poster was unblocked and before that blocked, and first of all the sample person was unblocked.
   await expect(lines.filter({ hasText: /account/ }).nth(0)).toContainText('Unblocked');
   await expect(lines.filter({ hasText: /account/ }).nth(1)).toContainText('Blocked');

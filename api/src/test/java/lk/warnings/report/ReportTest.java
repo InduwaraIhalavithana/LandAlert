@@ -254,7 +254,8 @@ class ReportTest extends ReportSteps {
         for (var mapping : requestMappingHandlerMapping.getHandlerMethods().entrySet())
             for (String path : mapping.getKey().getPatternValues()) for (var method : mapping.getKey().getMethodsCondition().getMethods()) {
                 if (!path.startsWith("/api/v1/me/") || !path.contains("{")) continue;
-                if (List.of("/api/v1/me/votes/{report}", "/api/v1/me/flags/{report}").contains(path)) continue;   // meant for what other people posted; see VoteTest and ReviewTest
+                // Meant for what other people posted or wrote; see VoteTest, ReviewTest and CommentTest.
+                if (List.of("/api/v1/me/votes/{report}", "/api/v1/me/flags/{report}", "/api/v1/me/reports/{report}/comments", "/api/v1/me/comment-flags/{comment}").contains(path)) continue;
                 List<String> answers = new ArrayList<>();
                 for (long asked : List.of(id, none)) {
                     var answer = other.send(request(HttpMethod.valueOf(method.name()), path.replaceAll("\\{[^}]+}", String.valueOf(asked)))).andExpect(status().isNotFound());

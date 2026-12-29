@@ -6,7 +6,7 @@ import org.springframework.stereotype.Repository;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-/** Reads who may not post or vote. The admin decides that, and report_rules sets it and checks it again at each post and vote. */
+/** Reads who may not post, vote or comment. The admin decides that, and report_rules sets it and checks it again each time. */
 @Repository
 class Blocks {
     /** {@code account} is only a number: the admin is never shown an email address. */

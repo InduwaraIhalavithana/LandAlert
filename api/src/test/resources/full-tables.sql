@@ -1,4 +1,4 @@
--- Fills the tables to see whether the queries stay fast: {people} people, 10 warnings each, 3 votes on each warning.
+-- Fills the tables to see whether the queries stay fast: {people} people, 10 warnings each, 3 votes and 3 comments on each warning.
 -- {active} of 100 warnings are still active. Straight into the tables and not through report_rules, so only the sizes are realistic.
 -- Everything is marked as a sample, so removing the sample data removes it. Only for a throwaway database.
 BEGIN
@@ -26,6 +26,13 @@ BEGIN
   JOIN (SELECT id, ROW_NUMBER() OVER (ORDER BY id) - 1 AS line FROM app_user WHERE email LIKE 'load%') u ON u.line = MOD(r.line * 7 + n.n * 13, {people});
   INSERT INTO report_flag (report_id, user_id)
   SELECT r.id, (SELECT MIN(id) FROM app_user WHERE email LIKE 'load%') + MOD(r.id, 100) FROM report r WHERE r.sample = 1 AND r.flagged_at IS NOT NULL;
+  INSERT INTO report_comment (report_id, user_id, member_no, text, posted_at, flagged_at)
+  SELECT v.report_id, v.user_id, ROW_NUMBER() OVER (PARTITION BY v.report_id ORDER BY v.id), RPAD('Comment ' || v.id || ' ', 100, 'x'), SYSTIMESTAMP, CASE WHEN MOD(v.id, 50) = 0 THEN SYSTIMESTAMP END
+  FROM report_vote v JOIN report r ON r.id = v.report_id WHERE r.sample = 1;
+  UPDATE report SET members = 3 WHERE sample = 1;
+  INSERT INTO comment_flag (comment_id, user_id)
+  SELECT c.id, (SELECT MIN(id) FROM app_user WHERE email LIKE 'load%') + MOD(c.id, 100) FROM report_comment c JOIN report r ON r.id = c.report_id
+  WHERE r.sample = 1 AND c.flagged_at IS NOT NULL;
   COMMIT;
   DBMS_STATS.GATHER_SCHEMA_STATS(USER);
 END;

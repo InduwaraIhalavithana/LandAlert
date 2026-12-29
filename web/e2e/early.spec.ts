@@ -3,12 +3,13 @@ import { LANGUAGES, expect, test, troubles } from './base';
 import { fakeReports, report } from './reports';
 
 const PAGES = [
-  { path: '/', shows: '.photo.on' },
-  { path: '/warnings', shows: 'app-warning-list' },
-  { path: '/warnings/1', shows: '.one' },
+  { path: '/', shows: '.photo.on', count: 4 },
+  { path: '/warnings', shows: 'app-warning-list', count: 4 },
+  // Two small parts more: the comments, which Help shares, and moving the keyboard, which the admin's page shares.
+  { path: '/warnings/1', shows: '.one', count: 6 },
 ];
 
-for (const { path, shows } of PAGES) {
+for (const { path, shows, count } of PAGES) {
   for (const language of LANGUAGES) {
     test(`${path} in ${language} asks for its files at once, and for each only once`, async ({
       page,
@@ -40,7 +41,7 @@ for (const { path, shows } of PAGES) {
         links.map((l) => new URL((l as HTMLLinkElement).href).pathname),
       );
       // The language, the page, what the pages share, and the photo or the list.
-      expect(files).toHaveLength(4);
+      expect(files).toHaveLength(count);
       go();
       await expect(page.locator(shows).first()).toBeVisible();
       await page.waitForLoadState('networkidle');
