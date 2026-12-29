@@ -1,43 +1,30 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { LANGUAGES, THEMES, WCAG, WIDTHS, choose, expect, test, troubles, wide } from './base';
-import { HOME, everyKind, fakeReports, report } from './reports';
+import { everyKind, fakeReports, report } from './reports';
 
 const cards = (page: Page) => page.locator('.warning');
 const down = (page: Page) => page.locator('main').getByText('The server is not answering');
 const none = (page: Page) => page.getByText('No community warnings.');
 
-/** Someone signed in, with these places. */
-async function fakePlaces(page: Page, reaches: string[]) {
+/** Someone signed in, who has done nothing yet. */
+async function signedIn(page: Page) {
   await page.route('**/api/v1/session', (route) =>
     route.fulfill({ json: { email: 'person@example.com', admin: false } }),
   );
   await page.route('**/api/v1/me/{reports,votes,flags}', (route) => route.fulfill({ json: [] }));
-  await page.route('**/api/v1/me/device', (route) => route.fulfill({ json: { key: 'none' } }));
   await page.route('**/api/v1/me/strikes', (route) =>
     route.fulfill({ json: { blocked: false, strikes: [] } }),
   );
-  await page.route('**/api/v1/me/places', (route) =>
-    route.fulfill({
-      json: reaches.map((reach, i) => ({
-        id: i + 1,
-        name: `Place ${i + 1}`,
-        ...HOME,
-        reach,
-        areas: ['LK-1109'],
-        off: [],
-      })),
-    }),
-  );
 }
 
-/** Checks a page in one language and theme, at every width, with the made-up warnings and three places behind it. */
+/** Checks a page in one language and theme, at every width, with the made-up warnings behind it. */
 async function pages(page: Page, language: string, theme: string) {
   // Several checks of a whole page, each at up to ten widths.
   test.setTimeout(90_000);
   const problems = troubles(page);
   const server = await fakeReports(page, everyKind());
-  await fakePlaces(page, ['3', 'AREA', '10']);
+  await signedIn(page);
   await choose(page, language, theme);
   const check = async (what: string) => {
     const result = await new AxeBuilder({ page }).withTags(WCAG).analyze();
@@ -71,7 +58,7 @@ async function oneArea(page: Page) {
   await expect(page.locator('.area.lit')).toHaveCount(1);
 }
 
-// Four short tests and not one long one: a browser that hangs then costs less time and says where.
+// Three short tests and not one long one: a browser that hangs then costs less time and says where.
 for (const language of LANGUAGES) {
   for (const theme of THEMES) {
     const name = (what: string) => `${what}: accessible and fits, ${language} ${theme}`;
@@ -98,19 +85,6 @@ for (const language of LANGUAGES) {
       await page.goto('/warnings/1');
       await expect(page.locator('h1')).toBeVisible();
       await check('a warning that has ended');
-      expect(problems).toEqual([]);
-    });
-
-    test(name('my places with warnings and with none'), async ({ page }) => {
-      const { problems, server, check } = await pages(page, language, theme);
-      await page.goto('/places');
-      await expect(page.locator('.place')).toHaveCount(3);
-      await expect(page.locator('.place').first().locator('.warning')).toHaveCount(3);
-      await check('my places');
-      server.reports = [];
-      await page.goto('/places');
-      await expect(page.locator('.place .none')).toHaveCount(3);
-      await check('my places with none');
       expect(problems).toEqual([]);
     });
 
@@ -188,14 +162,11 @@ for (const [type, name, advice, calls] of [
 
 test('only a made-up warning is marked as a sample, on every page', async ({ page }) => {
   await fakeReports(page, [report(1, { sample: true }), report(2)]);
-  await fakePlaces(page, ['3']);
-  for (const path of ['/warnings', '/places']) {
-    await page.goto(path);
-    await expect(cards(page)).toHaveCount(2);
-    await expect(cards(page).nth(0).getByText('Sample', { exact: true })).toBeVisible();
-    await expect(cards(page).nth(1).locator('.sample')).toHaveCount(0);
-  }
+  await signedIn(page);
   await page.goto('/warnings');
+  await expect(cards(page)).toHaveCount(2);
+  await expect(cards(page).nth(0).getByText('Sample', { exact: true })).toBeVisible();
+  await expect(cards(page).nth(1).locator('.sample')).toHaveCount(0);
   await expect(page.getByText('Samples, not real: 1')).toBeVisible();
   await expect(page.locator('.mark-sample')).toHaveCount(1);
   await page.goto('/warnings/1');
@@ -203,49 +174,6 @@ test('only a made-up warning is marked as a sample, on every page', async ({ pag
   await page.goto('/warnings/2');
   await expect(page.locator('.one-state')).toBeVisible();
   await expect(page.locator('.sample')).toHaveCount(0);
-});
-
-test('my places shows what is within the distance chosen, or in the area', async ({ page }) => {
-  await fakeReports(page, [
-    report(1, { type: 'TREE' }, 2950),
-    report(2, { type: 'ROAD' }, 3050),
-    report(3, { type: 'POWER', areas: ['LK-1103'] }, 400),
-    report(4, { type: 'BUILDING', areas: ['LK-1109'] }, 20_000),
-  ]);
-  await fakePlaces(page, ['3', '5', 'AREA']);
-  await page.goto('/places');
-  const at = (n: number) => page.locator('.place').nth(n);
-  await expect(at(0).locator('h3')).toHaveText(['Fallen tree or power line', 'Power cut']);
-  await expect(at(0).locator('.warning').nth(0)).toContainText('About 3 km away');
-  await expect(at(0).locator('.warning').nth(1)).toContainText('Less than 1 km away');
-  await expect(at(1).locator('h3')).toHaveText([
-    'Fallen tree or power line',
-    'Blocked road',
-    'Power cut',
-  ]);
-  await expect(at(2).locator('h3')).toHaveText([
-    'Fallen tree or power line',
-    'Blocked road',
-    'Building damage',
-  ]);
-  await expect(at(2)).not.toContainText('away');
-});
-
-test('my places never says "none" before the list is there or while it is missing', async ({
-  page,
-}) => {
-  const server = await fakeReports(page);
-  server.down = true;
-  await fakePlaces(page, ['3']);
-  await page.goto('/places');
-  await expect(page.locator('.place')).toHaveCount(1);
-  await expect(down(page)).toBeVisible();
-  await expect(none(page)).toHaveCount(0);
-  server.down = false;
-  await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(none(page)).toBeVisible();
-  await expect(page.getByText('This does not mean there is no danger.')).toBeVisible();
-  await expect(down(page)).toHaveCount(0);
 });
 
 test('when the server stops, the list stays, says how old it is, and is live again by itself', async ({
@@ -285,10 +213,10 @@ test('without a first list the page says the server is not answering, never "non
 
 test('without the names of the areas the warnings still show', async ({ page }) => {
   await fakeReports(page, [report(1)]);
-  await fakePlaces(page, ['3']);
+  await signedIn(page);
   await page.route('**/api/v1/divisions', (route) => route.fulfill({ status: 503 }));
   const problems = troubles(page);
-  for (const path of ['/warnings', '/places', '/warnings/1']) {
+  for (const path of ['/warnings', '/warnings/1']) {
     const refused = page.waitForResponse('**/api/v1/divisions');
     await page.goto(path);
     await refused;
@@ -436,7 +364,7 @@ test('ten thousand warnings open quickly, a few at a time', async ({ page }) => 
     page,
     Array.from({ length: 10_000 }, (_, i) => report(i + 1, {}, i % 2900)),
   );
-  await fakePlaces(page, ['3']);
+  await signedIn(page);
   await page.goto('/warnings');
   await expect(page.getByText('Warnings: 10,000')).toBeVisible();
   await expect(cards(page)).toHaveCount(30);
@@ -458,14 +386,11 @@ test('ten thousand warnings open quickly, a few at a time', async ({ page }) => 
   await expect(page.locator('.one-state')).toBeVisible();
   await page.goBack();
   await expect(cards(page)).toHaveCount(60);
-  await page.goto('/places');
-  await expect(cards(page)).toHaveCount(3);
-  await page.getByRole('button', { name: 'Show more: Place 1' }).click();
-  await expect(cards(page)).toHaveCount(30);
 });
 
-test('the old address of the areas page leads to the warnings', async ({ page }) => {
-  await page.goto('/areas');
-  await expect(page).toHaveURL('/warnings');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Warnings');
-});
+for (const old of ['/areas', '/places'])
+  test(`the old address ${old} leads to the warnings`, async ({ page }) => {
+    await page.goto(old);
+    await expect(page).toHaveURL('/warnings');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Warnings');
+  });

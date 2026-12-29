@@ -21,10 +21,8 @@ public abstract class OracleTest {
     static final String API_PASSWORD = "t" + UUID.randomUUID().toString().substring(0, 20);
     protected static final String ADMIN_EMAIL = "admin@landalert.example";
     protected static final String ADMIN_PASSWORD = "t" + UUID.randomUUID();
-    protected static final String PUSH_KEY = "t" + UUID.randomUUID();
     static final OracleContainer ORACLE = oracle();
     protected static final GenericContainer<?> MAIL = mail();
-    protected static final FakePush PUSH = new FakePush();
 
     @SuppressWarnings("resource")
     private static GenericContainer<?> mail() {
@@ -56,14 +54,11 @@ public abstract class OracleTest {
     @DynamicPropertySource
     static void settings(DynamicPropertyRegistry r) {
         r.add("app.admin-news-every", () -> "PT10H");   // the tests send these mails themselves
-        r.add("app.alerts-every", () -> "PT10H");   // and these alerts
         r.add("DB_URL", ORACLE::getJdbcUrl);
         r.add("APP_USER_PASSWORD", () -> OWNER_PASSWORD);
         r.add("API_DB_PASSWORD", () -> API_PASSWORD);
         r.add("ADMIN_EMAIL", () -> ADMIN_EMAIL);
         r.add("ADMIN_PASSWORD", () -> ADMIN_PASSWORD);
-        r.add("PUSH_KEY", () -> PUSH_KEY);
-        r.add("app.push-test-service", PUSH::address);
         r.add("MAIL_HOST", MAIL::getHost);
         r.add("MAIL_PORT", () -> MAIL.getMappedPort(1025));
     }

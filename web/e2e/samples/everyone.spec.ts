@@ -63,11 +63,9 @@ test('everyone together: posted, confirmed, reported, hidden, corrected, cleared
   expect((await asGuest('POST', '/me/reports', flood)).status()).toBe(401);
   expect((await asGuest('PUT', `/me/votes/${id}`, seen(0))).status()).toBe(401);
 
-  // A neighbour with a saved place: too far away first, then nearby, but the account is new.
+  // A neighbour: too far away first, then nearby, but the account is new.
   const neighbours = await someone(0.1);
   const neighbour = await person(neighbours, 'neighbour');
-  const home = { name: 'Home', ...at(0.01), reach: '3' };
-  expect((await neighbour.send('POST', '/me/places', home)).status()).toBe(201);
   const next = await neighbours.newPage();
   await next.goto(`/warnings/${id}`);
   await press(next, 'I see it too');
@@ -97,10 +95,12 @@ test('everyone together: posted, confirmed, reported, hidden, corrected, cleared
   await guest.reload();
   await expect(count).toHaveText('3');
   await expect(state).toHaveText('Confirmed');
-  await next.goto('/places');
-  const atHome = next.locator('.place .warning').filter({ has: next.locator(`[href$="/${id}"]`) });
-  await expect(atHome).toContainText('Confirmed');
-  await expect(atHome).toContainText('km away');
+  // The neighbour finds it in the list of the area.
+  await next.goto('/warnings');
+  await press(next, 'Where I am now');
+  await expect(next.locator('.area.lit').first()).toBeVisible();
+  const listed = next.locator('.warning').filter({ has: next.locator(`[href$="/${id}"]`) });
+  await expect(listed).toContainText('Confirmed');
   // Now the poster cannot take it back.
   await page.reload();
   await expect(page.getByText('You posted this')).toBeVisible();
@@ -148,10 +148,11 @@ test('everyone together: posted, confirmed, reported, hidden, corrected, cleared
   await expect(card).toHaveCount(0);
   await guest.reload();
   await expect(guest.getByRole('heading', { level: 1 })).toContainText('ended or was deleted');
-  await next.goto('/places');
-  await expect(next.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
-  await expect(next.locator('.place :is(.none, .found-count)')).toBeVisible();
-  await expect(atHome).toHaveCount(0);
+  // The device remembers the area.
+  await next.goto('/warnings');
+  await expect(next.locator('.area.lit').first()).toBeVisible();
+  await expect(next.locator('.found-count, .found .card').first()).toBeVisible();
+  await expect(listed).toHaveCount(0);
   const strikes = async () => (await poster.send('GET', '/me/strikes')).json();
   expect(await strikes()).toMatchObject({ blocked: false, strikes: [{ type: 'FLOOD' }] });
   await admin.getByRole('link', { name: 'Hidden' }).click();

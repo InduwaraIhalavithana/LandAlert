@@ -6,15 +6,14 @@
 # LandAlert
 
 Disaster warnings from people in your area of Sri Lanka, in Sinhala, Tamil and English: one person posts, others nearby
-confirm, everyone near the place is alerted. A student project that runs on one computer. **The warnings are not official.
+confirm, everyone can read it. A student project that runs on one computer. **The warnings are not official.
 In danger, call 117.**
 
-**State:** phases 1 (foundations), 2 (accounts, places and admin), 3 (warnings) and 4 (alerts) are built. The site opens in three languages with
-light and dark themes and shows the 340 Divisional Secretariat divisions from its database. A person can make an account, save up to
-five places, set a new password and delete everything again. Everyone can see the warnings on a map, as a list and for each saved
-place, and people with an account can post what is within 2 km of them and vote on it. The admin checks reported and disputed
-warnings, hides bad ones and unblocks people. When three people confirm a warning, everyone with a saved place near it who turned alerts on
-gets one in the browser, also when the site is closed. **Alerts are not yet tried with a real phone.**
+**State:** foundations, accounts, admin and community warnings are built. The site is now being made simpler: saved places and browser alerts were taken out,
+comments and emails about a warning come later. The site opens in three languages with light and dark themes and shows the 340 Divisional Secretariat divisions
+from its database. A person can make an account, set a new password and delete everything again. Everyone can see the warnings on a map and as a list, for the whole
+country or one area, and people with an account can post what is within 2 km of them and vote on it. The admin checks reported and disputed warnings, hides bad ones
+and unblocks people.
 
 ## Run it (Windows)
 
@@ -31,16 +30,13 @@ There is no reset by mail. To use another address, add `ADMIN_EMAIL=` with it to
 Every mail the site sends, such as the code for a new account, stays on this computer, in the test inbox at <http://localhost:8303>. None reaches
 a real address. The street map needs the internet, the rest does not.
 
-**Alerts** work in Chrome, Edge and Firefox on this computer, at <http://localhost:8300>. They go through the push service of the browser's maker, so both this computer
-and the browser need the internet. A phone gets them only when it opens the site over HTTPS. Nobody is ever alerted about sample data.
-
-**Sample data:** double-click `load-sample-data.bat` while the site runs. It loads 300 made-up people and 565 warnings from all 25 districts, about 300 of them
+**Sample data:** double-click `load-sample-data.bat` while the site runs. It loads 300 made-up people and 563 warnings from all 25 districts, about 300 of them
 active, with times counted back from now. They end after 3 to 6 hours like real ones, so load again shortly before a demo. Loading replaces the older samples and
 is refused when the database has any account besides the admin and the samples. The same file removes them. Each is marked "Sample" on every page.
-Sign in with the `SAMPLE_PASSWORD` in your `.env` as `nimal@example.com` (three places, one own warning, and one nearby that needs one more confirmation),
+Sign in with the `SAMPLE_PASSWORD` in your `.env` as `nimal@example.com` (one own warning in Kandy, and a damaged building near it that needs one more confirmation),
 `newcomer@example.com` (votes do not count yet) or `blocked@example.com` (three strikes).
 
-On Linux or macOS: copy `.env.example` to `.env`, fill in the six values (letters and digits, starting with a letter),
+On Linux or macOS: copy `.env.example` to `.env`, fill in the five values (letters and digits, starting with a letter),
 then `docker compose up -d --build --wait`. For the samples: `docker compose run --rm --build sample-data load` (or `remove`).
 
 ## How it fits together
@@ -70,27 +66,16 @@ Rules worth knowing:
   reset it or delete it. Everything under `/api/v1/admin` is for the admin only, checked on every request.
 - **Every admin change is logged** in `admin_log`, in the same transaction as the change (`AdminLog.add`). The API's database account can add
   a line and read the log. It cannot change or delete one, or choose its time.
-- **Alerts.** `report_rules` writes down that people must be told, in the same transaction as the vote that confirmed the warning. `AlertSender` looks every 5 seconds,
-  works out who gets it and sends it on threads of its own. Before each try it looks again whether the warning is still up. What fails is tried again, later each time, until the
-  warning ends. A lost answer can mean that it arrived, so such a person also gets the correction, and `tag` makes a second copy replace the first.
-- **The keys for alerts** are worked out from the random text `PUSH_KEY` in `.env`. After a change of it, everyone must turn alerts on again. The encryption (RFC 8291 and
-  8292) is our own small code on Java's, tested with the examples in the standards.
-- **Only four push services are accepted** (`PushServices`), because the server sends requests to an address that a browser gave it. Redirects are not followed.
-- **`web/public/sw.js` only shows alerts.** It keeps no pages, so it can never show an old warning as a new one.
-- **Places.** Every query about a place also asks whose it is, and another person's place gives the same 404 as none. The exact spot is
-  used once, to find the area, and is never stored or logged. The API's database account cannot change a spot or an area afterwards,
-  so moving a place means deleting it and adding it again.
+- **An exact spot is used once,** to find the area ("Where I am now") or to check that someone is near what they post or vote on. It is never stored or logged.
 - **Warnings are called reports in the code.** The API's database account can only read them. Every change goes through the PL/SQL package `report_rules`
   (`R__report_rules.sql`, which Flyway runs again when it changes), because that is where two people acting at the same moment meet.
 - **Reading is for everyone and never waits for the database.** `ReportBoard` keeps the active reports in memory and reads them again every 5 seconds. When it cannot,
   the answer has `live: false` and the time of the last reading. `PublicReading` hides the session cookie on these addresses, so signed-in people are treated the same.
 - **The pages share one list** (`web/src/app/api/reports.ts`), read again every 30 seconds while someone looks. It stays when the server fails, and goes by the server's clock,
-  because the one of a phone can be wrong. The browser measures distances from the saved, rounded spot with the same sum as the server.
+  because the one of a phone can be wrong. When someone posts, the browser measures the distance to the pin with the same sum as the server.
 - **The public list is written and zipped once** for each reading and sent to everyone as it is. Doing it for each visitor was the first thing to become slow.
 - **Sample data** is a program of its own in the API's image (`SampleData`), which signs in as the owner of the tables. The site has no address for it. It plays
   made-up posts and votes through `report_rules` and then moves their times back. What a sample person posts by hand is marked as a sample too.
-- **Three ways to set a place:** a pin on the street map, where the visitor is now, or an area from the list. For the list, `web/public/spots.json` holds one
-  spot in each area. After the shapes change, write it again in `api/` with `./mvnw test -Dtest=SpotsTest -Dspots.write=true`.
 - **The street map** ([Leaflet](https://leafletjs.com) with pictures from OpenStreetMap) loads only when it is chosen, because OpenStreetMap then sees the
   visitor's address. It is the only other site the Content-Security-Policy allows. Its free server is not for heavy use or for robots, so the browser tests use a fake one.
 - **With HTTPS**, set `COOKIE_SECURE=true` in `.env`.

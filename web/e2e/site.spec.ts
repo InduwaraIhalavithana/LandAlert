@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { LANGUAGES, THEMES, WCAG, WIDTHS, choose, expect, test, troubles, wide } from './base';
 
-const FORMS = ['/admin', '/account', '/places', '/sign-up', '/new-password'];
+const FORMS = ['/admin', '/account', '/sign-up', '/new-password'];
 const PAGES = ['/', '/warnings', '/help', '/privacy', ...FORMS, '/no-such-page'];
 
 async function open(page: Page, path: string, language = 'en', theme = 'light') {
@@ -511,7 +511,7 @@ test('every answer carries the security headers', async ({ request }) => {
     '/',
     '/warnings',
     '/admin',
-    '/places',
+    '/account',
     '/api/v1/divisions',
     '/api/v1/admin/log',
     '/theme.js',
@@ -524,4 +524,22 @@ test('every answer carries the security headers', async ({ request }) => {
     expect(headers['server'], path).not.toMatch(/\d/);
   }
   expect((await request.get('/actuator/health')).headers()['content-type']).toContain('text/html'); // not passed on
+});
+
+test('the last card of Help and Privacy fills its row', async ({ page }) => {
+  for (const [path, list] of [
+    ['/help', '.asks'],
+    ['/privacy', '.facts'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.locator(`${list} > *`).first()).toBeVisible();
+    for (const width of [390, 768, 1024, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const gap = await page.locator(list).evaluate((e) => {
+        const right = (x: Element | null) => x?.getBoundingClientRect().right ?? 0;
+        return Math.abs(right(e) - right(e.lastElementChild));
+      });
+      expect(gap, `${path} at ${width}`).toBeLessThan(2);
+    }
+  }
 });

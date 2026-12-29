@@ -12,7 +12,6 @@ import {
   viewChild,
 } from '@angular/core';
 import type { Map as LeafletMap } from 'leaflet';
-import type { Messages } from '../i18n/en';
 import { I18n } from '../i18n/i18n';
 import { ICONS, Icon } from './icon';
 
@@ -59,7 +58,9 @@ const ISLAND: [Spot, Spot] = [
     </div>
     <div role="alert">
       @if (broken()) {
-        <p class="problem"><app-icon name="alert" />{{ t()[marker() ? 'mapSpotDown' : down()] }}</p>
+        <p class="problem">
+          <app-icon name="alert" />{{ marker() ? t().mapSpotDown : t().mapDownPost }}
+        </p>
       }
     </div>
   `,
@@ -69,8 +70,6 @@ export class StreetMap {
   readonly goTo = input<{ spot: Spot; zoom: number }>();
   /** Set once, when the map is made. */
   readonly marker = input<Spot>();
-  /** What to do instead when the pictures do not load. */
-  readonly down = input<keyof Messages>('mapDown');
   /** The spot under the pin, or nothing while the map is too far out to be exact. */
   readonly spot = output<Spot | undefined>();
 

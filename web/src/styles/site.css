@@ -1765,12 +1765,13 @@ app-root:has(app-post) .kept-bar {
   .numbers {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  /* The first answer is open and takes the whole row, so the others stand in pairs. */
+  /* The first answer is open and takes the whole row, and the others stand in pairs. One without a partner takes its whole row too. */
   .asks {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
-  .asks > :first-child {
+  .asks > :first-child,
+  .asks > :last-child:nth-child(even) {
     grid-column: 1 / -1;
   }
 }
@@ -1940,7 +1941,7 @@ app-sign-in-form + .form-links {
   font-size: 1.125rem;
 }
 
-/* Choices: radio buttons that look like cards or pills. The real button stays for the keyboard and screen readers. */
+/* Choices: radio buttons that look like cards. The real button stays for the keyboard and screen readers. */
 .pick {
   min-width: 0;
   margin: 0;
@@ -1982,19 +1983,6 @@ app-sign-in-form + .form-links {
 }
 .pick .hint {
   margin-top: 0.625rem;
-}
-.pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-.pills span {
-  display: grid;
-  place-items: center;
-  min-height: 2.75rem;
-  padding: 0.25rem 1.125rem;
-  border-radius: 2rem;
 }
 .ways {
   display: grid;
@@ -2042,7 +2030,7 @@ app-sign-in-form + .form-links {
   }
 }
 
-/* Account and places: the work on the left, the island on the right. */
+/* Account: the work on the left, the island on the right. */
 .door {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2070,7 +2058,7 @@ app-sign-in-form + .form-links {
   .door .status {
     max-width: none;
   }
-  /* White on the coloured panel: the coast, and the areas of the saved places. */
+  /* White on the coloured panel: the coast. */
   .door > app-area-map {
     --land-lit: #fff;
     display: block;
@@ -2132,8 +2120,7 @@ app-sign-in-form + .form-links {
   margin-block: 1.25rem;
   overflow-wrap: anywhere;
 }
-.me > app-icon,
-.place > app-icon {
+.me > app-icon {
   align-self: start;
   padding: 0.625rem;
   border-radius: 0.75rem;
@@ -2205,123 +2192,20 @@ app-sign-in-form + .form-links {
   .facts {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  /* The last card fills what is left of its row. */
+  .facts li:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
+  }
+  .facts li:last-child:nth-child(3n + 2) {
+    grid-column: span 2;
+  }
 }
 
-/* My places */
-.soon {
-  max-width: 44rem;
-  margin-top: 1.25rem;
-}
-.places {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
-  max-width: 44rem;
-  margin-block: 1.25rem;
-}
-.place {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.75rem 1rem;
-  overflow-wrap: anywhere;
-}
-.place h2 {
-  margin: 0;
-}
-.place p {
-  color: var(--soft);
-}
-.place .reach {
-  color: var(--accent);
-  font-weight: 650;
-}
-.place > .buttons,
-.place > .form {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-/* The warnings of the place, on a card of its own colour so the two kinds of card stay apart. */
-.place > app-place-warnings {
-  grid-column: 1 / -1;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--line);
-}
-.place .warning {
-  background: var(--tint);
-  box-shadow: none;
-}
-.place app-place-warnings > .button {
-  margin-top: 0.75rem;
-}
-.place .none strong {
-  display: inline;
-}
-/* On a phone the long Tamil words need the whole width of both cards. */
+/* On a phone the long Tamil words need the whole width of the card. */
 @media (max-width: 40rem) {
-  .place {
-    padding: 0.875rem;
-  }
-  .place .warning {
-    padding: 0.75rem;
-  }
   .warning .warning-facts {
     grid-column: 1 / -1;
   }
-}
-/* The list can be long: the island stays beside it instead of an empty panel. */
-@media (min-width: 60rem) {
-  .door:has(.places) > app-area-map {
-    position: sticky;
-    top: 1rem;
-    align-self: start;
-  }
-}
-.place .form p {
-  color: var(--text);
-}
-@media (min-width: 40rem) {
-  .place:not(.opened) {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .place > .buttons {
-    grid-column: auto;
-  }
-}
-.place-form {
-  max-width: 44rem;
-}
-.place-form .choices {
-  margin-top: 0.625rem;
-}
-.where {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
-  gap: 0.875rem;
-}
-.where > * {
-  max-width: 100%;
-}
-.where .search {
-  width: 100%;
-  margin: 0;
-}
-.map-state,
-.map-state p {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.625rem;
-  font-weight: 650;
-}
-.map-state {
-  justify-content: space-between;
-  width: 100%;
-}
-p.map-state,
-.map-state p {
-  flex-wrap: nowrap;
-  justify-content: start;
 }
 .ready app-icon {
   color: var(--accent);
@@ -2713,49 +2597,4 @@ app-street-map {
   .r3 {
     scale: 1;
   }
-}
-
-/* Alerts on or off, above the places */
-.alerts {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0 0.875rem;
-  margin-block: 1.25rem;
-}
-.alerts > app-icon {
-  color: var(--lead);
-}
-.alerts > div {
-  display: grid;
-  gap: 0.75rem;
-  justify-items: start;
-}
-.alerts h2 {
-  margin: 0;
-  font-size: 1.25rem;
-}
-.alerts-now {
-  padding: 0.125rem 0.75rem;
-  border: 1px solid var(--panel-line);
-  border-radius: 1rem;
-  font-weight: 650;
-}
-.alerts-now.on {
-  background: var(--tint);
-}
-.alerts ol {
-  display: grid;
-  gap: 0.375rem;
-  margin: 0;
-  padding-left: 1.25rem;
-  list-style: decimal;
-}
-.alerts .buttons {
-  align-items: center;
-}
-.pills app-icon {
-  margin-right: 0.5rem;
-}
-.pills span:has(app-icon) {
-  grid-template-columns: auto minmax(0, 1fr);
 }

@@ -18,10 +18,8 @@ import { Waiting } from '../shared/waiting';
 import { WarningList } from '../shared/warning-list';
 import { WarningMap } from '../shared/warning-map';
 
-/** Without an account there is nothing to choose from but the search, so these say that. */
+/** Here the search can take the place of a spot, so the text says that. */
 const INSTEAD: Partial<Record<Problem['text'], Problem['text']>> = {
-  hereNo: 'hereNoSearch',
-  hereRough: 'hereRoughSearch',
   outside: 'outsideSearch',
 };
 

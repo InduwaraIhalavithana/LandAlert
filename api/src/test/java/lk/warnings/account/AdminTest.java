@@ -9,7 +9,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpMethod;
@@ -52,7 +51,6 @@ class AdminTest extends OracleTest {
     @Autowired Users users;
     @Autowired PasswordEncoder encoder;
     @Autowired TransactionTemplate transaction;
-    @Autowired ApplicationEventPublisher events;
     @Autowired RequestMappingHandlerMapping requestMappingHandlerMapping;
 
     // ---- small steps ----
@@ -91,7 +89,7 @@ class AdminTest extends OracleTest {
     }
 
     private void start(String email, String password, AdminLog log) {
-        new AdminAccount(users, log, encoder, transaction, events, email, password).afterSingletonsInstantiated();
+        new AdminAccount(users, log, encoder, transaction, email, password).afterSingletonsInstantiated();
     }
 
     /** Writes the line, then fails. */

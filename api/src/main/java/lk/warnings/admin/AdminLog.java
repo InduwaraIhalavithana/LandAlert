@@ -11,7 +11,7 @@ import java.util.List;
 /** Who did what, and when. The API's database account can add lines but never change or delete one. */
 @Repository
 public class AdminLog {
-    /** A new one also needs a migration for the check in the database, and a text in the website's three languages. */
+    /** A new one also needs a migration for the check in the database, and a text in the website's three languages. PUSH_APPROVED is only in old lines. */
     public enum Action { ACCOUNT_MADE, PASSWORD_SET, SIGNED_IN, SIGNED_OUT, HIDDEN_FAKE, HIDDEN_MISTAKE, FAKE_CORRECTED, UNBLOCKED, PUSH_APPROVED }
 
     /** {@code about}: the number of the warning, or of the account for UNBLOCKED. Empty for the others. */

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { LANGUAGES, THEMES, WCAG, WIDTHS, choose, expect, test, troubles, wide } from './base';
 import { type Report, TYPES, fakeReports, report } from './reports';
 
-/** The admin's five views with a made-up server. The same on the real one: review-real.spec.ts. */
+/** The admin's four views with a made-up server. The same on the real one: review-real.spec.ts. */
 const ADMIN = 'admin@landalert.example';
 const HOUR = 3_600_000;
 const ago = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString();
@@ -27,19 +27,6 @@ function review(id: number, more: Partial<Review> = {}): Review {
   };
 }
 
-const failed = (id: number, more = {}) => ({
-  ...{
-    id,
-    report: id + 200,
-    type: 'FLOOD',
-    kind: 'WARNING',
-    doneAt: ago(1),
-    tries: 1,
-    answer: 403,
-  },
-  ...more,
-});
-
 /** Keeps strikes as the server does: one for each fake, and none after an unblocking. */
 async function fake(page: Page, all: Review[] = []) {
   const state = {
@@ -52,9 +39,6 @@ async function fake(page: Page, all: Review[] = []) {
     refuse: undefined as { status: number; reason?: string } | undefined,
     slow: 0,
     down: false,
-    sends: [] as object[],
-    /** What the server says about the alert of every warning. */
-    alert: 'NOT_POSSIBLE',
   };
   const count = (account: number | null) => state.strikes.get(account ?? 0)?.length ?? 0;
   const list = await fakeReports(page, []);
@@ -75,12 +59,6 @@ async function fake(page: Page, all: Review[] = []) {
       state.read.push(path + url.search);
       if (state.down) return route.fulfill({ status: 503 });
       if (path === 'log') return route.fulfill({ json: { entries: [], more: false } });
-      if (path.endsWith('/alert')) return route.fulfill({ json: { state: state.alert } });
-      if (path === 'failed-sends') {
-        const last = Number(url.searchParams.get('before') ?? Infinity);
-        const found = (state.sends as { id: number }[]).filter((s) => s.id < last);
-        return route.fulfill({ json: { sends: found.slice(0, 50), more: found.length > 50 } });
-      }
       if (path === 'blocked') {
         const blocked = [...state.strikes].filter(([, s]) => s.length >= 3);
         return route.fulfill({
@@ -105,8 +83,7 @@ async function fake(page: Page, all: Review[] = []) {
     state.refuse = undefined;
     if (refused) return route.fulfill({ status: refused.status, json: { reason: refused.reason } });
     const [kind, id] = [path.split('/')[0], Number(path.split('/')[1])];
-    if (path.endsWith('/alert')) state.alert = 'SENT';
-    else if (kind === 'blocked') state.strikes.delete(id);
+    if (kind === 'blocked') state.strikes.delete(id);
     else {
       const r = state.all.find((one) => one.id === id);
       if (!r) return route.fulfill({ status: 404, json: { reason: 'NO_REPORT' } });
@@ -273,101 +250,15 @@ for (const language of LANGUAGES)
       await expect(page.locator('.adm-note .said')).toBeVisible();
       await check('unblocked');
 
-      server.sends = TYPES.map((type, i) => failed(30 - i, { type, answer: i % 2 ? null : 403 }));
-      await page.goto('/admin?view=sends');
-      await expect(page.locator('.adm-card')).toHaveCount(7);
-      await check('failed alerts');
-
-      server.alert = 'POSSIBLE';
-      await page.goto('/warnings/20');
-      await expect(page.locator('#push-ask')).toBeVisible();
-      await check('alert possible');
-      await page.locator('#push-ask').click();
-      await expect(page.locator('#push-sure')).toBeFocused();
-      await check('alert, sure');
-      server.refuse = { status: 409, reason: 'NO_ALERT' };
-      await page.locator('app-warning-push .sure .button').first().click();
-      await expect(page.locator('app-warning-push .problem')).toBeVisible();
-      await check('alert refused');
-      await page.locator('#push-ask').click();
-      await page.locator('app-warning-push .sure .button').first().click();
-      await expect(page.locator('app-warning-push .vote-said')).toBeVisible();
-      await check('alert sent');
-
-      server.sends = [];
       server.all = [];
       server.strikes.clear();
-      for (const view of ['check', 'hidden', 'blocked', 'sends']) {
+      for (const view of ['check', 'hidden', 'blocked']) {
         await page.goto(`/admin?view=${view}`);
         await expect(page.locator('.adm-none')).toBeVisible();
         await check(`${view}, nothing there`);
       }
       expect(problems.filter((p) => !/503|409/.test(p))).toEqual([]);
     });
-
-test('the failed alerts say what, when and why, page by page', async ({ page }) => {
-  const server = await fake(page);
-  server.sends = Array.from({ length: 51 }, (_, i) => failed(100 - i, { report: 7 }));
-  server.sends[1] = failed(99, {
-    report: 8,
-    type: 'POWER',
-    kind: 'HIDDEN',
-    answer: null,
-    tries: 20,
-  });
-  await page.goto('/admin');
-  await page.getByRole('link', { name: 'Not sent' }).click();
-  await expect(page.locator('#view')).toHaveText('Failed alerts');
-  await expect(page.locator('.adm-card')).toHaveCount(50);
-  await expect(card(page, 100).locator('dd')).toHaveText(['The warning', /:/, '1', '403']);
-  await expect(card(page, 99)).toContainText('Power cut 8');
-  await expect(card(page, 99).locator('dd')).toHaveText(['A correction', /:/, '20', 'None']);
-  await page.getByRole('button', { name: 'Show older' }).click();
-  await expect(page.locator('#card-50')).toBeFocused();
-  expect(server.read.filter((r) => r.startsWith('failed'))).toEqual([
-    'failed-sends',
-    'failed-sends?before=51',
-  ]);
-});
-
-test('the admin sends an alert before it is confirmed: asked first, sent once, and nobody else sees the button', async ({
-  page,
-}) => {
-  const server = await fake(page);
-  server.list.reports = [report(7)];
-  server.alert = 'POSSIBLE';
-  server.slow = 300;
-  await page.goto('/warnings/7');
-  await page.getByRole('button', { name: 'Send the alert now' }).click();
-  await expect(page.locator('#push-sure')).toBeFocused();
-  await expect(page.locator('#push-sure')).toContainText('Send this alert?');
-  await page.locator('app-warning-push').getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.locator('#push-ask')).toBeFocused();
-  expect(server.sent).toEqual([]);
-  await page.locator('#push-ask').click();
-  await page
-    .locator('app-warning-push .sure .button')
-    .first()
-    .evaluate((b: HTMLElement) => {
-      b.click();
-      b.click();
-    });
-  await expect(page.getByText('The alert for this warning was sent.')).toBeVisible();
-  await expect(page.locator('#push')).toBeFocused();
-  await expect(page.locator('#push-ask')).toHaveCount(0);
-  expect(server.sent).toEqual(['PUT reports/7/alert']);
-  // On the page it still counts as not confirmed.
-  await expect(page.locator('.one-state .state')).toHaveText('Not confirmed yet');
-
-  server.email = 'person@example.com';
-  server.alert = 'POSSIBLE';
-  const asked = server.read.length;
-  await page.reload();
-  await expect(page.locator('h1')).toHaveText('Flood');
-  await expect(page.locator('app-warning-vote')).toBeVisible();
-  await expect(page.locator('app-warning-push')).toHaveCount(0);
-  expect(server.read.length).toBe(asked);
-});
 
 test('a card says who, what, when and how often, and never an email address', async ({ page }) => {
   const server = await fake(page, [

@@ -53,7 +53,6 @@ async function fake(page: Page, start: Report[] = []) {
           '/me/votes': state.votes,
           '/me/flags': state.flags,
           '/me/strikes': state.standing,
-          '/me/places': [],
         }[path],
       });
     const body = (request.postDataJSON() ?? {}) as Body;
@@ -348,6 +347,125 @@ test('a pin on the map may be up to 2 km away, and one further is not sent', asy
   await post(page);
   await expect(page.locator('app-trouble .problem')).toContainText('more than 2 km');
   expect(server.sent).toEqual([]);
+});
+
+const zoom = (page: Page) => page.locator('.street-map').getAttribute('data-zoom');
+
+test('nothing of the street map is loaded before it is chosen, and then OpenStreetMap learns the site only', async ({
+  page,
+  tiles,
+}) => {
+  await fake(page);
+  const scripts: string[] = [];
+  page.on('response', async (r) => {
+    if (r.url().endsWith('.js') && (await r.text()).includes('leaflet-container'))
+      scripts.push(r.url());
+  });
+  await page.goto('/warnings/new');
+  await find(page);
+  await page.waitForLoadState('networkidle');
+  expect(tiles).toEqual([]);
+  expect(scripts).toEqual([]);
+  await expect(page.locator('link[href="/street-map.css"]')).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Another spot near me' }).check({ force: true });
+  await expect.poll(() => tiles.length).toBeGreaterThan(0);
+  await expect.poll(() => scripts.length).toBe(1);
+  for (const tile of tiles) expect(tile.referer).toBe(new URL('/', page.url()).href);
+  await expect(page.getByRole('link', { name: '© OpenStreetMap contributors' })).toBeVisible();
+});
+
+test('the spot under the tip of the pin is sent, after a tap, a drag and the arrow keys', async ({
+  page,
+  tiles,
+}) => {
+  const server = await fake(page);
+  await page.goto('/warnings/new');
+  await find(page);
+  expect(tiles).toEqual([]);
+  await page.getByRole('radio', { name: 'Another spot near me' }).check({ force: true });
+  await expect.poll(() => zoom(page)).toBe('17');
+  const street = page.locator('.street-map');
+  await street.scrollIntoViewIfNeeded();
+  const map = await street.boundingBox();
+  const pin = await page.locator('.street-pin svg').boundingBox();
+  if (!map || !pin) throw new Error('No map');
+  const [x, y] = [map.x + map.width / 2, map.y + map.height / 2];
+  // The tip is drawn at 21 of 24.
+  expect(Math.abs(pin.x + pin.width / 2 - x)).toBeLessThan(1.5);
+  expect(Math.abs(pin.y + (pin.height * 21) / 24 - y)).toBeLessThan(1.5);
+
+  // From far away the pin is not exact, so nothing is sent.
+  const out = page.getByRole('button', { name: 'Zoom out' });
+  for (const level of ['16', '15', '14', '13']) {
+    await out.click();
+    await expect.poll(() => zoom(page)).toBe(level);
+  }
+  await expect(page.locator('.found-me').last()).toContainText('Zoom in until you see the streets');
+  await post(page);
+  await expect(page.locator('app-trouble .problem')).toBeVisible();
+  expect(server.sent).toEqual([]);
+  for (const level of ['14', '15', '16', '17']) {
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+    await expect.poll(() => zoom(page)).toBe(level);
+  }
+
+  await street.scrollIntoViewIfNeeded();
+  const now = await street.boundingBox();
+  if (!now) throw new Error('No map');
+  const [cx, cy] = [now.x + now.width / 2, now.y + now.height / 2];
+  // A tap 100 to the right and 50 down: the map comes to that spot.
+  await page.mouse.click(cx + 100, cy + 50);
+  await page.waitForTimeout(500);
+  // A drag 60 to the right: the spot goes 60 to the left, and does not glide on.
+  await page.mouse.move(cx - 100, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx - 40, cy, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  await street.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(500);
+  await post(page);
+  await expect(page).toHaveURL(/\/warnings\/900$/);
+  const degrees = 360 / (256 * 2 ** 17);
+  const cos = Math.cos((HOME.latitude * Math.PI) / 180);
+  const body = server.sent[0]?.body as { latitude: number; longitude: number };
+  // What is sent is rounded to four decimals, so up to half of the last one more.
+  const near = 3 * degrees + 0.00005;
+  expect(Math.abs(body.longitude - (HOME.longitude + 40 * degrees))).toBeLessThan(near);
+  expect(Math.abs(body.latitude - (HOME.latitude - 130 * degrees * cos))).toBeLessThan(near);
+});
+
+test('a small map on a phone works with a finger, also without its pictures', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    reducedMotion: 'reduce',
+    permissions: ['geolocation'],
+    geolocation: HOME,
+  });
+  const page = await context.newPage();
+  await page.route('https://tile.openstreetmap.org/**', (r) => r.fulfill({ status: 404 }));
+  const server = await fake(page);
+  await page.goto('/warnings/new');
+  // The real radio button lies over the words, so this is where a finger lands.
+  await page.getByRole('radio', { name: 'Flood' }).tap();
+  await button(page, 'Find where I am').tap();
+  await page.getByRole('radio', { name: 'Another spot near me' }).tap();
+  await expect.poll(() => zoom(page)).toBe('17');
+  await page.locator('.street-map').tap({ position: { x: 100, y: 60 } });
+  await expect(page.locator('.found-me').last()).toHaveText(/The pin is set, [1-9]\d+ m from you/);
+  await expect(page.getByText('You can choose “Where I am now” instead.')).toBeVisible();
+  await button(page, 'Post the warning').tap();
+  await expect(page).toHaveURL(/\/warnings\/900$/);
+  const body = server.sent[0]?.body as { latitude: number; longitude: number };
+  expect(body.latitude).toBeGreaterThan(HOME.latitude);
+  expect(body.longitude).toBeLessThan(HOME.longitude);
+  await context.close();
 });
 
 for (const how of ['refused', 'rough'] as const)

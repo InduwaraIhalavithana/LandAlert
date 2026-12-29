@@ -38,8 +38,8 @@ export class Account {
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly word = viewChild<Field>('word');
 
-  protected toPlaces(): void {
-    void this.router.navigateByUrl('/places');
+  protected toWarnings(): void {
+    void this.router.navigateByUrl('/warnings');
   }
 
   protected leave(): void {

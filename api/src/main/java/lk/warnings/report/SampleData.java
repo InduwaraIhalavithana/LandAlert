@@ -9,7 +9,6 @@ import lk.warnings.report.ReportRepository.Voted;
 import lk.warnings.report.ReportService.Spot;
 import lk.warnings.report.ReviewRepository.Hidden;
 import lk.warnings.report.SampleWorld.Event;
-import lk.warnings.report.SampleWorld.Home;
 import lk.warnings.report.SampleWorld.Person;
 import lk.warnings.report.SampleWorld.Story;
 import lk.warnings.report.SampleWorld.What;
@@ -48,7 +47,7 @@ public final class SampleData {
         }
     }
 
-    record Loaded(int people, int places, int warnings, int active) {}
+    record Loaded(int people, int warnings, int active) {}
 
     private final JdbcClient jdbc;
     private final ReportRepository reports;
@@ -78,7 +77,7 @@ public final class SampleData {
                 case "load" -> {
                     String password = setting("SAMPLE_PASSWORD");
                     Loaded l = Objects.requireNonNull(transaction.execute(t -> data.load(password)));
-                    System.out.printf("Loaded %d people, %d places and %d warnings, %d of them on the map now.%n", l.people(), l.places(), l.warnings(), l.active());
+                    System.out.printf("Loaded %d people and %d warnings, %d of them on the map now.%n", l.people(), l.warnings(), l.active());
                     System.out.printf("Sign in as %s with the SAMPLE_PASSWORD from .env.%n", SampleWorld.MAIN);
                 }
                 case "remove" -> {
@@ -126,18 +125,12 @@ public final class SampleData {
         remove();
 
         Map<Person, Long> ids = new HashMap<>();
-        int places = 0;
-        for (Person p : world.people) {
-            long id = add(p, hash);
-            ids.put(p, id);
-            for (Home h : p.places()) add(id, p, h);
-            places += p.places().size();
-        }
+        for (Person p : world.people) ids.put(p, add(p, hash));
         for (Story s : world.stories) play(s, ids);
         // Otherwise every loading would mail the admin about all of them.
         jdbc.sql("UPDATE report SET admin_told_at = SYSTIMESTAMP WHERE sample = 1 AND (flagged_at IS NOT NULL OR disputed_at IS NOT NULL)").update();
         int active = jdbc.sql("SELECT COUNT(*) FROM report WHERE sample = 1 AND ends_at > SYSTIMESTAMP").query(Integer.class).single();
-        return new Loaded(ids.size(), places, world.stories.size(), active);
+        return new Loaded(ids.size(), world.stories.size(), active);
     }
 
     /** Only what is marked as a sample. Also possible when there are real accounts. */
@@ -157,15 +150,6 @@ public final class SampleData {
         jdbc.sql("INSERT INTO app_user (email, password_hash, created_at, sample) VALUES (?, ?, SYSTIMESTAMP - NUMTODSINTERVAL(?, 'HOUR'), 1)")
             .params(p.email(), hash, p.hoursOld()).update(key, "id");
         return Objects.requireNonNull(key.getKey()).longValue();
-    }
-
-    private void add(long user, Person p, Home h) {
-        var key = new GeneratedKeyHolder();
-        jdbc.sql("INSERT INTO place (user_id, name, latitude, longitude, reach_km, created_at) VALUES (?, ?, ?, ?, ?, SYSTIMESTAMP - NUMTODSINTERVAL(?, 'HOUR'))")
-            .params(user, h.name(), rounded(h.spot().latitude(), 2), rounded(h.spot().longitude(), 2), h.reach(), p.hoursOld()).update(key, "id");
-        long id = Objects.requireNonNull(key.getKey()).longValue();
-        for (String area : areas.at(h.spot().latitude(), h.spot().longitude()))
-            jdbc.sql("INSERT INTO place_area (place_id, division_code) VALUES (?, ?)").params(id, area).update();
     }
 
     /** Everything happens now, through the same rules as on the site, and after each step the warning is made older. */
@@ -191,7 +175,7 @@ public final class SampleData {
     private long post(Story s, long poster) {
         Spot spot = s.spot();
         List<String> found = areas.at(spot.latitude(), spot.longitude());
-        BigDecimal latitude = rounded(spot.latitude(), 4), longitude = rounded(spot.longitude(), 4);
+        BigDecimal latitude = rounded(spot.latitude()), longitude = rounded(spot.longitude());
         Posted p = reports.post(poster, s.type(), latitude, longitude, found, List.of());
         // Not a sample: those never stand so close. Say that it is something else, as a person would.
         if (!p.near().isEmpty()) p = reports.post(poster, s.type(), latitude, longitude, found, p.near());
@@ -211,7 +195,7 @@ public final class SampleData {
             .param("m", minutes).param("id", id).update();
     }
 
-    private static BigDecimal rounded(double degrees, int decimals) {
-        return BigDecimal.valueOf(degrees).setScale(decimals, RoundingMode.HALF_UP);
+    private static BigDecimal rounded(double degrees) {
+        return BigDecimal.valueOf(degrees).setScale(4, RoundingMode.HALF_UP);
     }
 }

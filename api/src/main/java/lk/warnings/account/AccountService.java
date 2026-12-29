@@ -1,7 +1,5 @@
 package lk.warnings.account;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import lk.warnings.account.Codes.Purpose;
 import lk.warnings.account.Users.User;
 import lk.warnings.admin.AdminLog;
@@ -115,14 +113,8 @@ class AccountService {
         return user.get();
     }
 
-    /** Tells the other features which person this browser is now. */
-    void signedIn(User user, HttpServletRequest request) {
-        events.publishEvent(new SignedInHere(user.id(), request));
-    }
-
-    void signingOut(User user, HttpServletRequest request, HttpServletResponse response) {
+    void signingOut(User user) {
         note(user, Action.SIGNED_OUT);
-        events.publishEvent(new SignedOutHere(user.id(), request, response));
     }
 
     /** Never kept in the session, so it is right on every request, also after ADMIN_EMAIL has changed. */
@@ -146,7 +138,6 @@ class AccountService {
             found.ifPresent(u -> {
                 users.setPassword(u.id(), hash);
                 users.endSessions(u.id());
-                events.publishEvent(new PasswordChanged(u.id()));
             });
             return found;
         });

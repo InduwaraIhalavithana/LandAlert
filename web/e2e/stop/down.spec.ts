@@ -46,8 +46,9 @@ for (const [how, stop, start] of [
       await expect(signUp.getByLabel('Email')).toHaveValue(email);
       // Only mail is missing: the health check stays green, or the whole site would be restarted for it.
       expect((await page.request.get(HEALTH)).status()).toBe(200);
-      await page.goto('/places');
-      await expect(page.getByLabel('Name of the place')).toBeVisible();
+      await page.goto('/warnings/new');
+      await page.getByRole('radio', { name: 'Flood' }).check({ force: true });
+      await expect(page.getByRole('button', { name: 'Find where I am' })).toBeVisible();
     } finally {
       docker(start, 'mail');
     }
@@ -68,12 +69,6 @@ test('with the database stopped the page says so and keeps the text, and it reco
   person,
 }) => {
   const someone = await person(context, 'database');
-  await someone.send('POST', '/me/places', {
-    name: 'Home',
-    latitude: 6.9344,
-    longitude: 79.8428,
-    reach: '3',
-  });
   const spot = lonely();
   const posted = await someone.send('POST', '/me/reports', {
     type: 'FLOOD',
@@ -83,18 +78,22 @@ test('with the database stopped the page says so and keeps the text, and it reco
   });
   expect(posted.status()).toBe(201);
   const { id } = (await posted.json()) as { id: number };
-  await page.goto('/places');
-  await page.getByRole('button', { name: 'Change: Home' }).click();
-  await page.getByLabel('Name of the place').fill('Old home');
-  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await page.goto('/warnings');
+  await expect(page.locator('.warning').first()).toBeVisible();
+  const outside = await browser.newContext();
+  const signUp = await outside.newPage();
+  const email = `later${Date.now()}@example.com`;
+  await signUp.goto('/sign-up');
+  await signUp.getByLabel('Email').fill(email);
+  const ask = signUp.getByRole('button', { name: 'Send the code' });
   docker('stop', '-t', '60', 'oracle');
   try {
-    await save.click();
-    await expect(page.getByRole('button', { name: 'Please wait' })).toBeVisible();
-    await expect(page.locator('app-trouble').getByText('The server is not answering')).toBeVisible({
-      timeout: 12_000,
-    });
-    await expect(page.getByLabel('Name of the place')).toHaveValue('Old home');
+    await ask.click();
+    await expect(signUp.getByRole('button', { name: 'Please wait' })).toBeVisible();
+    await expect(
+      signUp.locator('app-trouble').getByText('The server is not answering'),
+    ).toBeVisible({ timeout: 12_000 });
+    await expect(signUp.getByLabel('Email')).toHaveValue(email);
     expect((await page.request.get(HEALTH)).status()).toBe(503);
     // Voting is off, and says so without a long wait.
     const vote = { vote: 'CLEARED', myLatitude: spot.latitude, myLongitude: spot.longitude };
@@ -125,9 +124,14 @@ test('with the database stopped the page says so and keeps the text, and it reco
       .poll(async () => (await request.get(HEALTH)).status(), { timeout: 150_000 })
       .toBe(200);
   }
-  // Still signed in, with the text still there: pressing the button again is enough.
-  await save.click();
-  await expect(page.getByRole('heading', { name: 'Old home' })).toBeVisible();
+  // With the text still there, pressing the button again is enough.
+  await ask.click();
+  await expect(signUp.getByLabel('Code from the email')).toBeFocused();
+  await outside.close();
+  // Still signed in, and the own warning is still there.
+  await page.goto('/account');
+  await expect(page.locator('.me')).toBeVisible();
+  expect((await someone.reports()).map((r) => r.id)).toEqual([id]);
 });
 
 test('a post while the database is stopped is kept, also after a reload, and is on the map once', async ({

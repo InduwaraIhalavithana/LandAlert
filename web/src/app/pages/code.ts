@@ -91,7 +91,7 @@ export class Code {
     const email = this.address().trim();
     if (this.signUp)
       this.send.run(this.account.signUp(email, digits, this.secret()), () =>
-        this.router.navigateByUrl('/places'),
+        this.router.navigateByUrl('/warnings'),
       );
     else
       this.send.run(this.account.resetPassword(email, digits, this.secret()), () =>

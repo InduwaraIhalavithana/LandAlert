@@ -81,16 +81,11 @@ export class Home {
     { icon: 'power', name: this.t().typePower },
   ]);
 
-  /** The planned rules: three other people confirm, then an alert goes out to places within 3 km. */
+  /** The rules of section 5: three other people confirm, and a warning lasts 3 or 6 hours, by its type, unless more people confirm it. */
   protected readonly steps = computed(() => [
     { big: '1', unit: this.t().how1Unit, name: this.t().how1, text: this.t().how1Text },
     { big: '3', unit: this.t().how2Unit, name: this.t().how2, text: this.t().how2Text },
-    {
-      big: this.i18n.count(this.t().km, 3),
-      unit: this.t().how3Unit,
-      name: this.t().how3,
-      text: this.t().how3Text,
-    },
+    { big: '3–6', unit: this.t().how3Unit, name: this.t().how3, text: this.t().how3Text },
   ]);
 
   protected readonly photos = PHOTOS;

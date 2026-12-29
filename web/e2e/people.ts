@@ -65,7 +65,7 @@ async function signUp(context: BrowserContext, name: string) {
   expect((await send('POST', '/account', { email, code: sent, password })).status()).toBe(201);
   return {
     send,
-    places: async () => (await send('GET', '/me/places')).json() as Promise<{ id: number }[]>,
+    reports: async () => (await send('GET', '/me/reports')).json() as Promise<{ id: number }[]>,
     leave: async () => expect((await send('POST', '/me/delete', { password })).status()).toBe(204),
   };
 }

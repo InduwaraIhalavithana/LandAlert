@@ -36,8 +36,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 public class Visitor {
     public static final JsonMapper JSON = new JsonMapper();
     public static final String PASSWORD = "blue kettle rain " + System.nanoTime();   // made up for each run
-    /** A browser's public key: the one in the example of RFC 8291. */
-    public static final String BROWSER_KEY = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4";
     private static final AtomicInteger NEXT = new AtomicInteger();
 
     public final Map<String, Cookie> cookies = new LinkedHashMap<>();

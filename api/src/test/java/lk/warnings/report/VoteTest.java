@@ -215,6 +215,20 @@ class VoteTest extends ReportSteps {
         is(id, "CONFIRMED", 4);
     }
 
+    @Test void one_vote_can_end_a_dispute_confirm_and_clear_at_once() throws Exception {
+        long id = flood();
+        Person last = voter();
+        vote(last, id, "NOT_TRUE").andExpect(status().isOk());
+        votes(id, "NOT_TRUE", 3);
+        votes(id, "SEEN", 3);
+        votes(id, "CLEARED", 2);
+        is(id, "DISPUTED", 3);
+        vote(last, id, "CLEARED").andExpect(status().isOk());
+        is(id, "CLEARED", 3);
+        assertEquals(60, minutesLeft(id));
+        assertNotNull(jdbc.sql("SELECT confirmed_at FROM report WHERE id = ?").param(id).query().singleRow().get("CONFIRMED_AT"));
+    }
+
     @Test void a_dispute_taken_back_gives_the_old_end_back() throws Exception {
         long id = flood();
         votes(id, "NOT_TRUE", 2);

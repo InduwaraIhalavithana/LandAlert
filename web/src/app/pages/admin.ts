@@ -15,14 +15,12 @@ import { Waiting } from '../shared/waiting';
 import { AdminBlocked } from './admin-blocked';
 import { AdminLog } from './admin-log';
 import { AdminReviews } from './admin-reviews';
-import { AdminSends } from './admin-sends';
 
 /** In the address as ?view=, so that reload and the back button keep it. The first one needs no word there. */
 const VIEWS: { view: string; icon: string; name: keyof Messages; title: keyof Messages }[] = [
   { view: 'check', icon: 'flag', name: 'viewCheck', title: 'viewCheck' },
   { view: 'hidden', icon: 'eye-off', name: 'viewHidden', title: 'viewHidden' },
   { view: 'blocked', icon: 'lock', name: 'viewBlocked', title: 'viewBlocked' },
-  { view: 'sends', icon: 'alert', name: 'viewSends', title: 'sendsTitle' },
   { view: 'log', icon: 'list', name: 'viewLog', title: 'adminLogTitle' },
 ];
 
@@ -34,7 +32,6 @@ const VIEWS: { view: string; icon: string; name: keyof Messages; title: keyof Me
     AdminBlocked,
     AdminLog,
     AdminReviews,
-    AdminSends,
     Icon,
     NgTemplateOutlet,
     RouterLink,
