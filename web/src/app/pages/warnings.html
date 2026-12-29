@@ -17,23 +17,13 @@
         />
       }
     </div>
-    <div class="buttons">
-      <button
-        type="button"
-        class="button second"
-        [attr.aria-disabled]="looking() || send.busy()"
-        (click)="find()"
-      >
-        <app-icon name="target" />{{ looking() || send.busy() ? t().hereFinding : t().whereHere }}
-      </button>
-      @if (area.codes().length) {
+    @if (area.codes().length) {
+      <div class="buttons">
         <button type="button" class="button second" (click)="choose([])">
           <app-icon name="map" />{{ t().wholeCountry }}
         </button>
-      }
-    </div>
-    <p class="hint">{{ t().hereNotice }}</p>
-    <app-trouble [text]="send.problemText()" />
+      </div>
+    }
   </div>
 
   @if (reports.all(); as all) {

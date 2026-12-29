@@ -7,6 +7,7 @@ import lk.warnings.report.ReportRepository.Flagged;
 import lk.warnings.report.ReportRepository.Posted;
 import lk.warnings.report.ReportRepository.Voted;
 import lk.warnings.report.ReportService.Spot;
+import lk.warnings.report.ReviewRepository.Banned;
 import lk.warnings.report.ReviewRepository.Hidden;
 import lk.warnings.report.SampleWorld.Event;
 import lk.warnings.report.SampleWorld.Person;
@@ -127,6 +128,7 @@ public final class SampleData {
         Map<Person, Long> ids = new HashMap<>();
         for (Person p : world.people) ids.put(p, add(p, hash));
         for (Story s : world.stories) play(s, ids);
+        for (Person p : world.people) if (p.email().equals(SampleWorld.BLOCKED)) block(ids.get(p));
         // Otherwise every loading would mail the admin about all of them.
         jdbc.sql("UPDATE report SET admin_told_at = SYSTIMESTAMP WHERE sample = 1 AND (flagged_at IS NOT NULL OR disputed_at IS NOT NULL)").update();
         int active = jdbc.sql("SELECT COUNT(*) FROM report WHERE sample = 1 AND ends_at > SYSTIMESTAMP").query(Integer.class).single();
@@ -161,15 +163,20 @@ public final class SampleData {
             pass(id, e.minute() - minute, done);
             minute = e.minute();
             boolean right = switch (e.what()) {
-                case SEEN, NOT_TRUE, CLEARED -> reports.vote(ids.get(e.who()), id, Report.Vote.valueOf(e.what().name()))
-                    == (e.who().hoursOld() < 24 ? Voted.SAVED : Voted.COUNTED);
+                case SEEN, NOT_TRUE, CLEARED -> reports.vote(ids.get(e.who()), id, Report.Vote.valueOf(e.what().name())) == Voted.COUNTED;
                 case FLAG -> reports.flag(ids.get(e.who()), id) == Flagged.FLAGGED;
-                case FAKE, MISTAKE -> reviews.hide(id, Report.HiddenReason.valueOf(e.what().name())) == Hidden.HIDDEN;
+                case HIDE -> reviews.hide(id) == Hidden.HIDDEN;
             };
             if (!right) throw new Stop("The rules refused a part of the sample data: " + e.what() + " on a " + s.type() + ".");
             done.add(e.what());
         }
         pass(id, s.age() - minute, done);
+    }
+
+    /** The admin did it together with the last hiding. */
+    private void block(long person) {
+        if (reviews.block(person) != Banned.BLOCKED) throw new Stop("The rules refused to block a sample person.");
+        jdbc.sql("UPDATE app_user u SET blocked_at = (SELECT MAX(r.hidden_at) FROM report r WHERE r.user_id = u.id) WHERE id = ?").param(person).update();
     }
 
     private long post(Story s, long poster) {
@@ -191,8 +198,6 @@ public final class SampleData {
               flagged_at = flagged_at - NUMTODSINTERVAL(:m, 'MINUTE'), hidden_at = hidden_at - NUMTODSINTERVAL(:m, 'MINUTE') WHERE id = :id""")
             .param("m", minutes).param("id", id).update();
         if (done.contains(What.FLAG)) jdbc.sql("UPDATE report_flag SET flagged_at = flagged_at - NUMTODSINTERVAL(:m, 'MINUTE') WHERE report_id = :id").param("m", minutes).param("id", id).update();
-        if (done.contains(What.FAKE)) jdbc.sql("UPDATE strike SET posted_at = posted_at - NUMTODSINTERVAL(:m, 'MINUTE'), given_at = given_at - NUMTODSINTERVAL(:m, 'MINUTE') WHERE report_id = :id")
-            .param("m", minutes).param("id", id).update();
     }
 
     private static BigDecimal rounded(double degrees) {

@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import type { APIRequestContext } from '@playwright/test';
 import { expect } from '../base';
+import { openAt, setPin } from '../map';
 import { code, test } from '../people';
 
 /** Really stops the site's own containers, one at a time, so it must run alone: `npm run e2e:stop`. */
@@ -48,7 +49,7 @@ for (const [how, stop, start] of [
       expect((await page.request.get(HEALTH)).status()).toBe(200);
       await page.goto('/warnings/new');
       await page.getByRole('radio', { name: 'Flood' }).check({ force: true });
-      await expect(page.getByRole('button', { name: 'Find where I am' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Show the streets' })).toBeVisible();
     } finally {
       docker(start, 'mail');
     }
@@ -69,12 +70,9 @@ test('with the database stopped the page says so and keeps the text, and it reco
   person,
 }) => {
   const someone = await person(context, 'database');
-  const spot = lonely();
   const posted = await someone.send('POST', '/me/reports', {
     type: 'FLOOD',
-    ...spot,
-    myLatitude: spot.latitude,
-    myLongitude: spot.longitude,
+    ...lonely(),
   });
   expect(posted.status()).toBe(201);
   const { id } = (await posted.json()) as { id: number };
@@ -96,7 +94,7 @@ test('with the database stopped the page says so and keeps the text, and it reco
     await expect(signUp.getByLabel('Email')).toHaveValue(email);
     expect((await page.request.get(HEALTH)).status()).toBe(503);
     // Voting is off, and says so without a long wait.
-    const vote = { vote: 'CLEARED', myLatitude: spot.latitude, myLongitude: spot.longitude };
+    const vote = { vote: 'CLEARED' };
     expect((await someone.send('PUT', `/me/votes/${id}`, vote)).status()).toBe(503);
     // The areas and the warnings are kept in memory, for a guest and for someone who is signed in.
     // After a while the answer says that it is old.
@@ -139,16 +137,16 @@ test('a post while the database is stopped is kept, also after a reload, and is 
   context,
   request,
   person,
+  tiles,
 }) => {
-  await context.grantPermissions(['geolocation']);
-  await context.setGeolocation(lonely());
+  void tiles;
+  await openAt(page, lonely());
   const poster = await person(context, 'poster');
   const mine = async () =>
     (await (await poster.send('GET', '/me/reports')).json()) as { id: number }[];
   await page.goto('/warnings/new');
   await page.getByRole('radio', { name: 'Flood' }).check({ force: true });
-  await page.getByRole('button', { name: 'Find where I am' }).click();
-  await expect(page.locator('#found')).toBeFocused();
+  await setPin(page);
   const send = page.getByRole('button', { name: 'Yes, send it now' });
   const lost = page.getByText('It did not reach the server');
   const stored = () => page.evaluate(() => localStorage.getItem('not-sent'));

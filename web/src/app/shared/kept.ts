@@ -7,7 +7,7 @@ import { forget, recall, remember } from './storage';
 const KEY = 'not-sent';
 const HOUR = 3_600_000;
 
-/** A post that did not reach the server. Never where the person stood. */
+/** A post that did not reach the server. */
 export interface KeptPost {
   type: Kind;
   latitude: number;

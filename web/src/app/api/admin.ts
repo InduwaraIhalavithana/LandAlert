@@ -8,17 +8,14 @@ type Schemas = components['schemas'];
 export type LogEntry = Required<Omit<Schemas['LogEntry'], 'about'>> & { about?: number | null };
 export type LogPage = { entries: LogEntry[]; more: boolean };
 
-type Maybe = 'flaggedAt' | 'disputedAt' | 'hiddenAt' | 'hiddenReason' | 'account';
+type Maybe = 'flaggedAt' | 'disputedAt' | 'hiddenAt' | 'account';
 /** A warning as only the admin sees it. `account` is a number, never an email address, and empty once the account is gone. */
 export type Review = Required<Omit<Schemas['Review'], Maybe>> & {
   [K in Maybe]?: Schemas['Review'][K] | null;
 };
-export type Reason = NonNullable<Review['hiddenReason']>;
-export type ReviewPage = { reports: Review[]; more: boolean };
+/** `me`: the admin's own account, the only one that cannot be blocked. */
+export type ReviewPage = { reports: Review[]; more: boolean; me: number };
 export type Blocked = Required<Schemas['Blocked']>;
-
-/** Three of them stop a person from posting and voting (report_rules.blocked). */
-export const STRIKES = 3;
 
 /** An action without a text here stops the build. */
 export const ACTIONS: Record<LogEntry['action'], { text: keyof Messages; icon: string }> = {
@@ -26,11 +23,13 @@ export const ACTIONS: Record<LogEntry['action'], { text: keyof Messages; icon: s
   PASSWORD_SET: { text: 'logPasswordSet', icon: 'lock' },
   SIGNED_IN: { text: 'logSignedIn', icon: 'enter' },
   SIGNED_OUT: { text: 'logSignedOut', icon: 'leave' },
+  HIDDEN: { text: 'logHidden', icon: 'eye-off' },
+  BLOCKED: { text: 'logBlocked', icon: 'lock' },
+  UNBLOCKED: { text: 'logUnblocked', icon: 'people' },
+  // From here on only in old lines.
   HIDDEN_FAKE: { text: 'logHiddenFake', icon: 'eye-off' },
   HIDDEN_MISTAKE: { text: 'logHiddenMistake', icon: 'eye-off' },
   FAKE_CORRECTED: { text: 'logFakeCorrected', icon: 'check' },
-  UNBLOCKED: { text: 'logUnblocked', icon: 'people' },
-  // Only in old lines: the site sends no alerts any more.
   PUSH_APPROVED: { text: 'logPushApproved', icon: 'alert' },
 };
 
@@ -53,15 +52,14 @@ export const reviewPage = (
     .pipe(timeout(PATIENCE));
 
 /** Doing one of these twice does no harm, so after a lost answer it can be sent again. */
-export const hideReport = (http: HttpClient, id: number, reason: Reason) =>
-  http.put(`${ADMIN}/reports/${id}/hidden`, { reason }).pipe(timeout(PATIENCE));
-
-/** It was hidden as fake but was only a mistake. */
-export const correctFake = (http: HttpClient, id: number) =>
-  http.delete(`${ADMIN}/reports/${id}/strike`).pipe(timeout(PATIENCE));
+export const hideReport = (http: HttpClient, id: number) =>
+  http.put(`${ADMIN}/reports/${id}/hidden`, {}).pipe(timeout(PATIENCE));
 
 export const blockedPeople = (http: HttpClient): Observable<Blocked[]> =>
   http.get<Blocked[]>(`${ADMIN}/blocked`).pipe(timeout(PATIENCE));
+
+export const block = (http: HttpClient, account: number) =>
+  http.put(`${ADMIN}/blocked/${account}`, {}).pipe(timeout(PATIENCE));
 
 export const unblock = (http: HttpClient, account: number) =>
   http.delete(`${ADMIN}/blocked/${account}`).pipe(timeout(PATIENCE));

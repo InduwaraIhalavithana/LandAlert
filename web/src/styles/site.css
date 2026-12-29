@@ -2213,6 +2213,9 @@ app-sign-in-form + .form-links {
 app-street-map {
   width: 100%;
 }
+app-street-map .problem {
+  margin-top: 0.75rem;
+}
 /* Leaflet stacks its parts up to 1000, so they stay in a stack of their own. */
 .street {
   position: relative;
@@ -2384,10 +2387,18 @@ app-street-map {
   margin: 0;
   font-weight: 650;
 }
-.adm-strikes {
-  display: block;
+.adm-blocked {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
   color: var(--soft);
+  font-size: 0.875rem;
   font-weight: 400;
+}
+/* Small, so that the long Tamil word fits beside it at 320 px. */
+.adm-blocked .icon {
+  width: 1rem;
+  height: 1rem;
 }
 .adm-card .buttons,
 .adm-card .sure {

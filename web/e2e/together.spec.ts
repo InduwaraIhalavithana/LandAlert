@@ -1,29 +1,32 @@
 import { expect, troubles } from './base';
+import { fakeTiles, openAt, setPin, zoomOf } from './map';
 import { test } from './people';
 import { loadedForOffline } from './reports';
 
 /** In the dry zone, away from every town of the sample data. Somewhere else each time, so that no run sees the warnings of another. */
 const start = 8.55 + Math.random() / 10;
-const at = (n: number) => ({ latitude: start + n, longitude: 80.9 });
+const longitude = 80.83 + Math.random() / 10;
+const at = (n: number) => ({ latitude: start + n, longitude });
 
 test('two real people: one posts with the keyboard, the other joins, votes and reports', async ({
   context,
   page,
   person,
   browser,
+  tiles,
 }) => {
+  void tiles;
   test.slow();
   const problems = troubles(page);
-  await context.grantPermissions(['geolocation']);
-  await context.setGeolocation(at(0));
+  await openAt(page, at(0));
   await person(context, 'poster');
   await page.goto('/warnings/new');
   await page.getByRole('radio', { name: 'Flood' }).focus();
   await page.keyboard.press('Space');
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: 'Vehicle accident' })).toBeChecked();
-  const tabTo = async (name: string) => {
-    const wanted = page.getByRole('main').getByRole('button', { name });
+  const tabTo = async (name: string, role: 'button' | 'application' = 'button') => {
+    const wanted = page.getByRole('main').getByRole(role, { name });
     await expect(wanted).toBeVisible();
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press('Tab');
@@ -31,76 +34,95 @@ test('two real people: one posts with the keyboard, the other joins, votes and r
     }
     throw new Error(`Tab does not reach ${name}`);
   };
-  for (const name of ['Nobody is hurt', 'Find where I am', 'Post the warning']) {
+  for (const name of ['Nobody is hurt', 'Show the streets']) {
     await tabTo(name);
     await page.keyboard.press('Enter');
-    if (name === 'Find where I am') await expect(page.locator('#found')).toBeFocused();
   }
+  await expect.poll(() => zoomOf(page)).toBe('12');
+  await tabTo('Street map', 'application');
+  for (const level of ['13', '14']) {
+    await page.keyboard.press('Equal');
+    await expect.poll(() => zoomOf(page)).toBe(level);
+  }
+  await expect(page.getByText('The pin is set.')).toBeVisible();
+  await tabTo('Post the warning');
+  await page.keyboard.press('Enter');
   await page.waitForURL(/warnings\/\d+$/);
   const id = Number(page.url().split('/').pop());
   await expect(page.locator('#said')).toContainText('Your warning is on the map');
   await expect(page.getByText('You posted this')).toBeVisible();
 
-  const other = await browser.newContext({
-    geolocation: at(0.001),
-    permissions: ['geolocation'],
-  });
-  await person(other, 'second');
+  const other = await browser.newContext();
+  const joiner = await person(other, 'second');
   const second = await other.newPage();
+  await fakeTiles(second);
+  await openAt(second, at(0.001));
   const press = (name: string) =>
     second.getByRole('main').getByRole('button', { name, exact: true }).click();
   await second.goto('/warnings/new');
   await second.getByRole('radio', { name: 'Vehicle accident' }).check({ force: true });
   await press('Nobody is hurt, or help is on the way');
-  await press('Find where I am');
+  await setPin(second);
   await press('Post the warning');
   await press('Yes, it is this one');
   await second.waitForURL(`**/warnings/${id}`);
-  // Signed up just now, so the vote is kept but not counted.
-  await expect(second.locator('.vote-said')).toContainText('does not count');
-  await expect(second.locator('.one-state .big')).toHaveText('0');
+  // Signed up just now, and the vote counts at once.
+  await expect(second.locator('.vote-said')).toContainText('Your vote is saved.');
+  await expect(second.locator('.one-state .big')).toHaveText('1');
   await press('Not true');
   await expect(second.getByRole('button', { name: 'Not true' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
+  await expect(second.locator('.one-state .big')).toHaveText('0');
   await press('Report a bad warning');
   await press('Report it');
   await expect(second.locator('#flagged')).toBeVisible();
-  await other.setGeolocation(at(0.1));
-  await press('Road is clear');
-  await expect(second.getByText('You are more than 2 km from it')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Delete my warning' }).click();
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.getByText('Your warning is deleted.')).toBeVisible();
-  await second.reload();
-  await expect(second.getByRole('heading', { level: 1 })).toContainText('ended or was deleted');
+  // It was confirmed once, so the poster cannot take it back, although that vote was changed.
+  await page.reload();
+  await expect(page.getByText('You posted this')).toBeVisible();
+  await expect(page.locator('.vote')).toContainText('Someone confirmed this warning, so it stays.');
+  await expect(page.getByRole('button', { name: 'Delete my warning' })).toHaveCount(0);
+
+  // The second one posts too, and deletes it: nobody confirmed that one.
+  const posted = await joiner.send('POST', '/me/reports', {
+    type: 'TREE',
+    ...at(0.05),
+    different: [],
+  });
+  expect(posted.status()).toBe(201);
+  const { id: own } = (await posted.json()) as { id: number };
+  await second.goto(`/warnings/${own}`);
+  await press('Delete my warning');
+  await press('Delete');
+  await expect(second.getByText('Your warning is deleted.')).toBeVisible();
+  await page.goto(`/warnings/${own}`);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('ended or was deleted');
   // Deleting it does not give a second try at once.
-  await page.goto('/warnings/new');
-  await page.getByRole('radio', { name: 'Power cut' }).check({ force: true });
-  await page.getByRole('button', { name: 'Find where I am' }).click();
-  await page.getByRole('button', { name: 'Post the warning' }).click();
-  await expect(page.getByText(/Minutes to wait: \d+/)).toBeVisible();
-  expect(problems.filter((p) => !p.includes('429'))).toEqual([]);
+  await second.goto('/warnings/new');
+  await second.getByRole('radio', { name: 'Power cut' }).check({ force: true });
+  await setPin(second);
+  await press('Post the warning');
+  await expect(second.getByText(/Minutes to wait: \d+/)).toBeVisible();
+  expect(problems).toEqual([]);
 });
 
-test('without internet a real post is kept, and one whose answer was lost is on the map once', async ({
+test('a real post is kept when the internet stops after the pin was set, and one whose answer was lost is on the map once', async ({
   context,
   page,
   person,
+  tiles,
 }) => {
+  void tiles;
   test.slow();
-  await context.grantPermissions(['geolocation']);
-  await context.setGeolocation(at(0.3));
+  await openAt(page, at(0.3));
   await person(context, 'offline');
   await page.goto('/');
-  // The page for posting is loaded early, so it opens without internet.
-  await loadedForOffline(page);
-  await context.setOffline(true);
   await page.getByRole('link', { name: 'Post a warning' }).click();
   await page.getByRole('radio', { name: 'Flood' }).check({ force: true });
-  await page.getByRole('button', { name: 'Find where I am' }).click();
+  await setPin(page);
+  await context.setOffline(true);
   await page.getByRole('button', { name: 'Post the warning' }).click();
   await expect(page.getByText('It did not reach the server')).toBeVisible();
   await page.getByRole('link', { name: 'Home' }).click();
@@ -123,4 +145,24 @@ test('without internet a real post is kept, and one whose answer was lost is on 
   await expect(page.locator('.kept-bar p')).toHaveCount(0);
   const mine = await page.request.get('/api/v1/me/reports');
   expect(await mine.json()).toHaveLength(1);
+});
+
+test('without internet from the start the page opens, but nothing can be posted, and it says why', async ({
+  context,
+  page,
+  person,
+}) => {
+  await person(context, 'nomap');
+  await page.goto('/');
+  // The page for posting is loaded early, so it opens without internet.
+  await loadedForOffline(page);
+  await context.setOffline(true);
+  await page.getByRole('link', { name: 'Post a warning' }).click();
+  await page.getByRole('radio', { name: 'Flood' }).check({ force: true });
+  await page.getByRole('button', { name: 'Show the streets' }).click();
+  await expect(page.getByText('nothing can be posted without the map')).toBeVisible();
+  await page.getByRole('button', { name: 'Post the warning' }).click();
+  await expect(page.locator('app-trouble .problem')).toContainText('Zoom in');
+  await expect(page.locator('.kept-bar p')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('not-sent'))).toBeNull();
 });

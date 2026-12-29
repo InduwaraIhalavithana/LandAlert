@@ -12,7 +12,6 @@ import lk.warnings.account.SignedIn;
 import lk.warnings.report.ReportBoard.ReportList;
 import lk.warnings.report.ReportRepository.MyVote;
 import lk.warnings.report.ReportService.Spot;
-import lk.warnings.report.Strikes.Standing;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -34,25 +33,23 @@ import java.util.List;
 @RestController
 @RequestMapping(path = "/api/v1", produces = MediaType.APPLICATION_JSON_VALUE)
 class ReportController {
-    /**
-     * The pin, and where the person is: both in the body, because addresses end up in logs.
-     * {@code different}: reports nearby that the person was asked about and said are something else.
-     */
-    record NewReport(@NotNull Report.Type type, @NotNull Double latitude, @NotNull Double longitude,
-                     @NotNull Double myLatitude, @NotNull Double myLongitude, @Size(max = 100) List<@NotNull Long> different) {}
+    /** The pin goes in the body, because addresses end up in logs. {@code different}: reports close to it that the person was asked about and said are something else. */
+    record NewReport(@NotNull Report.Type type, @NotNull Double latitude, @NotNull Double longitude, @Size(max = 100) List<@NotNull Long> different) {}
 
     /** A report of the signed-in person. */
     record MyReport(long id) {}
 
-    /** Where the person is goes in the body here too. */
-    record NewVote(@NotNull Report.Vote vote, @NotNull Double myLatitude, @NotNull Double myLongitude) {}
+    /** {@code blocked}: the admin stopped this person from posting and voting. */
+    record Standing(boolean blocked) {}
+
+    record NewVote(@NotNull Report.Vote vote) {}
 
     private final ReportService reports;
-    private final Strikes strikes;
+    private final Blocks blocks;
 
-    ReportController(ReportService reports, Strikes strikes) {
+    ReportController(ReportService reports, Blocks blocks) {
         this.reports = reports;
-        this.strikes = strikes;
+        this.blocks = blocks;
     }
 
     /** All active ones at once: the map of the whole country needs them all. */
@@ -75,10 +72,10 @@ class ReportController {
     @ResponseStatus(HttpStatus.CREATED)
     MyReport postReport(@Valid @RequestBody NewReport body, HttpServletRequest request) {
         return new MyReport(reports.post(SignedIn.userId(request), body.type(), new Spot(body.latitude(), body.longitude()),
-            new Spot(body.myLatitude(), body.myLongitude()), body.different() == null ? List.of() : body.different()));
+            body.different() == null ? List.of() : body.different()));
     }
 
-    /** My votes on active reports. {@code counts} is false when the account was new at the first vote. */
+    /** My votes on active reports. */
     @GetMapping("/me/votes")
     List<MyVote> myVotes(HttpServletRequest request) {
         return reports.votesOf(SignedIn.userId(request));
@@ -87,7 +84,7 @@ class ReportController {
     /** One vote per person and report, so sending it again or changing it goes to the same address. */
     @PutMapping("/me/votes/{report}")
     MyVote vote(@PathVariable long report, @Valid @RequestBody NewVote body, HttpServletRequest request) {
-        return reports.vote(SignedIn.userId(request), report, body.vote(), new Spot(body.myLatitude(), body.myLongitude()));
+        return reports.vote(SignedIn.userId(request), report, body.vote());
     }
 
     @GetMapping("/me/flags")
@@ -102,10 +99,10 @@ class ReportController {
         reports.flag(SignedIn.userId(request), report);
     }
 
-    /** Why I am blocked, or how close I am. */
-    @GetMapping("/me/strikes")
-    Standing myStrikes(HttpServletRequest request) {
-        return strikes.of(SignedIn.userId(request));
+    /** Whether I may post and vote. */
+    @GetMapping("/me/standing")
+    Standing myStanding(HttpServletRequest request) {
+        return new Standing(blocks.has(SignedIn.userId(request)));
     }
 
     @DeleteMapping("/me/reports/{id}")

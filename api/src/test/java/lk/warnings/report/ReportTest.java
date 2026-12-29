@@ -46,7 +46,7 @@ class ReportTest extends ReportSteps {
     @Test void a_post_is_seen_by_everyone_at_once_and_never_says_who_made_it() throws Exception {
         Person p = person();
         Spot pin = fresh();
-        long id = posted(post(p.browser(), "FLOOD", pin, north(pin, 1500)));
+        long id = posted(post(p.browser(), "FLOOD", pin));
         JsonNode r = seen(id);
         assertEquals(List.of("id", "type", "latitude", "longitude", "areas", "state", "confirmations", "postedAt", "lastConfirmedAt", "endsAt", "sample"),
             List.copyOf(r.propertyNames()), "A new field here is seen by everyone");
@@ -130,32 +130,18 @@ class ReportTest extends ReportSteps {
         assertEquals(0, rows(id));
     }
 
-    // ---- near me ----
+    // ---- where the person is ----
 
-    @Test void only_something_nearby_can_be_posted() throws Exception {
-        Person p = person();
+    /** A page that was opened before this version still sends it. */
+    @Test void a_location_that_an_old_page_sends_is_not_stored_answered_or_logged(CapturedOutput log) throws Exception {
         Spot pin = fresh();
-        for (Spot far : List.of(north(pin, 2010), north(pin, -2010), new Spot(pin.latitude(), pin.longitude() + 0.02), new Spot(0, 0),
-            new Spot(pin.longitude(), pin.latitude()), new Spot(1e300, 1e300)))
-            post(p.browser(), "FLOOD", pin, far).andExpect(status().isForbidden()).andExpect(jsonPath("$.reason").value("TOO_FAR"));
-        for (String odd : List.of("NaN", "Infinity"))
-            p.browser().send(MockMvcRequestBuilders.post(MINE), "type", "FLOOD", "latitude", pin.latitude(),
-                "longitude", pin.longitude(), "myLatitude", odd, "myLongitude", odd).andExpect(status().is4xxClientError());
-        p.browser().send(get(MINE)).andExpect(content().json("[]"));
-        posted(post(p.browser(), "FLOOD", pin, north(pin, 1990)));
-    }
-
-    @Test void where_the_person_is_is_not_stored_answered_or_logged(CapturedOutput log) throws Exception {
-        Person p = person();
-        Spot pin = fresh(), me = new Spot(pin.latitude() + 0.004321, pin.longitude() + 0.005678), far = new Spot(me.latitude() + 0.05, me.longitude());
-        String refused = post(p.browser(), "FLOOD", pin, far).andExpect(status().isForbidden()).andReturn().getResponse().getContentAsString();
-        var made = post(p.browser(), "FLOOD", pin, me);
-        long id = posted(made);
-        String again = post(person().browser(), "FLOOD", pin, me).andExpect(status().isConflict()).andReturn().getResponse().getContentAsString();
+        var made = person().browser().send(MockMvcRequestBuilders.post(MINE), "type", "FLOOD", "latitude", pin.latitude(), "longitude", pin.longitude(),
+            "myLatitude", 9.654321, "myLongitude", 80.198765);
+        long id = posted(made);   // from another part of the country
         String row = String.valueOf(jdbc.sql("SELECT * FROM report WHERE id = ?").param(id).query().singleRow());
-        for (String text : List.of(refused, made.andReturn().getResponse().getContentAsString(), again, row, seen(id).toString(), log.getAll()))
-            for (double secret : List.of(me.latitude(), me.longitude(), far.latitude()))
-                assertFalse(text.contains(String.valueOf(secret).substring(0, 6)), "Where the person is, is in: " + text.substring(0, Math.min(300, text.length())));
+        for (String text : List.of(made.andReturn().getResponse().getContentAsString(), row, seen(id).toString(), log.getAll()))
+            for (String secret : List.of("9.6543", "80.1987"))
+                assertFalse(text.contains(secret), "Where the person is, is in: " + text.substring(0, Math.min(300, text.length())));
     }
 
     // ---- is it this one? ----
@@ -167,12 +153,12 @@ class ReportTest extends ReportSteps {
         Spot close = north(pin, 200);
         post(p.browser(), "FLOOD", close).andExpect(status().isConflict()).andExpect(jsonPath("$.reason").value("SAME_NEARBY"))
             .andExpect(jsonPath("$.near", contains((int) first)));
-        post(p.browser(), "FLOOD", close, close, first + 1_000_000).andExpect(status().isConflict());
-        long second = posted(post(p.browser(), "FLOOD", close, close, first));   // being asked did not count as a post
+        post(p.browser(), "FLOOD", close, first + 1_000_000).andExpect(status().isConflict());
+        long second = posted(post(p.browser(), "FLOOD", close, first));   // being asked did not count as a post
         // The nearest one is asked about first, and saying no to one does not say no to the other.
         Visitor third = person().browser();
         post(third, "FLOOD", close).andExpect(jsonPath("$.near", contains((int) second, (int) first)));
-        post(third, "FLOOD", close, close, second).andExpect(jsonPath("$.near", contains((int) first)));
+        post(third, "FLOOD", close, second).andExpect(jsonPath("$.near", contains((int) first)));
         posted(post(third, "TREE", close));   // another type is something else
     }
 
@@ -220,8 +206,8 @@ class ReportTest extends ReportSteps {
     @Test void trying_again_and_again_is_stopped() throws Exception {
         Person p = person();
         Spot pin = fresh();
-        for (int i = 0; i < ReportService.TRIES_AN_HOUR; i++) post(p.browser(), "FLOOD", pin, north(pin, 5000)).andExpect(status().isForbidden());
-        post(p.browser(), "FLOOD", pin, north(pin, 5000)).andExpect(status().isTooManyRequests());
+        for (int i = 0; i < ReportService.TRIES_AN_HOUR; i++) post(p.browser(), "FLOOD", new Spot(0, 0)).andExpect(status().isBadRequest());
+        post(p.browser(), "FLOOD", new Spot(0, 0)).andExpect(status().isTooManyRequests());
         post(p.browser(), "FLOOD", pin).andExpect(status().isTooManyRequests());
     }
 
@@ -250,7 +236,7 @@ class ReportTest extends ReportSteps {
         assertEquals(2, rows(id));
         Spot pin = fresh();
         long theirs = posted(other.browser().send(MockMvcRequestBuilders.post(MINE + "?userId=" + p.id()),
-            "type", "TREE", "latitude", pin.latitude(), "longitude", pin.longitude(), "myLatitude", pin.latitude(), "myLongitude", pin.longitude(),
+            "type", "TREE", "latitude", pin.latitude(), "longitude", pin.longitude(),
             "userId", p.id(), "user", p.id(), "id", id, "confirmations", 99, "state", "CONFIRMED", "areas", List.of("LK-9999"), "endsAt", "2099-01-01T00:00:00Z"));
         assertEquals(List.of(id), repository.of(p.id()));
         assertEquals(List.of(theirs), repository.of(other.id()));
@@ -296,10 +282,10 @@ class ReportTest extends ReportSteps {
     @Test void broken_requests_get_a_short_4xx(CapturedOutput log) throws Exception {
         Person p = person();
         Spot pin = fresh();
-        String rest = "\"latitude\":" + pin.latitude() + ",\"longitude\":" + pin.longitude() + ",\"myLatitude\":" + pin.latitude() + ",\"myLongitude\":" + pin.longitude();
+        String rest = "\"latitude\":" + pin.latitude() + ",\"longitude\":" + pin.longitude();
         String many = "1,".repeat(100) + "1";
         for (String body : List.of("", "{", "null", "[]", "{" + rest + "}", "{\"type\":null," + rest + "}", "{\"type\":\"flood\"," + rest + "}",
-            "{\"type\":\"EARTHQUAKE\"," + rest + "}", "{\"type\":\"' OR 1=1 --\"," + rest + "}", "{\"type\":\"FLOOD\",\"latitude\":7.5,\"longitude\":80.5}",
+            "{\"type\":\"EARTHQUAKE\"," + rest + "}", "{\"type\":\"' OR 1=1 --\"," + rest + "}", "{\"type\":\"FLOOD\",\"latitude\":7.5}",
             "{\"type\":\"FLOOD\"," + rest + ",\"different\":\"x\"}", "{\"type\":\"FLOOD\"," + rest + ",\"different\":[null]}",
             "{\"type\":\"FLOOD\"," + rest + ",\"different\":[\"1' OR '1'='1\"]}", "{\"type\":\"FLOOD\"," + rest + ",\"different\":[" + many + "]}")) {
             var answer = p.browser().send(MockMvcRequestBuilders.post(MINE).contentType("application/json").content(body))
@@ -314,7 +300,7 @@ class ReportTest extends ReportSteps {
         assertEquals(List.of(), repository.of(p.id()));
         long[] most = new long[100];
         Arrays.fill(most, Long.MAX_VALUE);
-        posted(post(p.browser(), "FLOOD", pin, pin, most));
+        posted(post(p.browser(), "FLOOD", pin, most));
         assertFalse(log.getAll().contains("Request failed") || log.getAll().contains("ORA-"), "Something was treated as our own fault");
     }
 
@@ -335,7 +321,7 @@ class ReportTest extends ReportSteps {
         assertNull(jdbc.sql("SELECT user_id FROM report WHERE id = ?").param(kept).query().singleRow().get("USER_ID"));
         // A request that was already past the sign-in check when the account went.
         Spot pin = fresh();
-        assertEquals(401, assertThrows(Refused.class, () -> service.post(p.id(), Report.Type.FLOOD, pin, pin, List.of())).getStatusCode().value());
+        assertEquals(401, assertThrows(Refused.class, () -> service.post(p.id(), Report.Type.FLOOD, pin, List.of())).getStatusCode().value());
     }
 
     /** The post is saved but not yet committed when the deletion starts, so the deletion has to wait for it. */
@@ -376,16 +362,15 @@ class ReportTest extends ReportSteps {
         for (String sql : List.of("UPDATE report SET confirmations = 9", "DELETE FROM report", "INSERT INTO report (type_code, latitude, longitude, ends_at) "
             + "VALUES ('FLOOD', 7, 80, SYSTIMESTAMP + 1)", "UPDATE report_area SET division_code = 'LK-1103'", "DELETE FROM report_area",
             "UPDATE report_type SET hours = 99",
-            "INSERT INTO report_vote (report_id, vote, counts) VALUES (1, 'SEEN', 1)", "UPDATE report_vote SET counts = 1", "DELETE FROM report_vote",
+            "INSERT INTO report_vote (report_id, vote) VALUES (1, 'SEEN')", "UPDATE report_vote SET extended = 0", "DELETE FROM report_vote",
             "UPDATE report SET hidden_at = NULL", "INSERT INTO report_flag (report_id, user_id) VALUES (1, 1)", "DELETE FROM report_flag",
-            "INSERT INTO strike (user_id, type_code, posted_at) VALUES (1, 'FLOOD', SYSTIMESTAMP)", "UPDATE strike SET user_id = 1", "DELETE FROM strike", "DROP TABLE report", "DROP PACKAGE report_rules")) {
+            "UPDATE app_user SET blocked_at = NULL", "INSERT INTO app_user (email, password_hash, blocked_at) VALUES ('x@example.com', 'x', NULL)", "DROP TABLE report", "DROP PACKAGE report_rules")) {
             var e = assertThrows(DataAccessException.class, () -> jdbc.sql(sql).update(), sql);
             String why = String.valueOf(e.getMostSpecificCause().getMessage());
             assertTrue(why.contains("ORA-01031") || why.contains("ORA-41900") || why.contains("ORA-00942") || why.contains("ORA-04043"), sql + ": " + why);
         }
         assertEquals(before, String.valueOf(jdbc.sql("SELECT * FROM report WHERE id = ?").param(id).query().singleRow()));
         for (String sql : List.of("UPDATE report SET ends_at = posted_at", "UPDATE report SET confirmations = -1", "UPDATE report SET type_code = 'OTHER'",
-            "UPDATE report SET hidden_at = SYSTIMESTAMP", "UPDATE report SET hidden_reason = 'FAKE'", "UPDATE report SET hidden_at = SYSTIMESTAMP, hidden_reason = 'OTHER'",
             "INSERT INTO report_area (report_id, division_code) VALUES (-1, 'LK-1103')"))
             assertThrows(DataAccessException.class, () -> owner().sql(sql).update(), sql);
     }
@@ -406,10 +391,10 @@ class ReportTest extends ReportSteps {
     @Test void both_ways_to_measure_agree() {
         for (double[] s : new double[][] {{6.9344, 79.8428, 6.9524, 79.8428}, {6.0, 80.5, 6.0, 80.518}, {9.8, 80.1, 9.81, 80.11}}) {
             double inDatabase = owner().sql("SELECT report_rules.metres(?, ?, ?, ?) FROM dual").params(s[0], s[1], s[2], s[3]).query(Double.class).single();
-            assertEquals(inDatabase, ReportService.metres(new Spot(s[0], s[1]), new Spot(s[2], s[3])), 0.01);
+            assertEquals(inDatabase, SampleWorld.metres(new Spot(s[0], s[1]), new Spot(s[2], s[3])), 0.01);
         }
-        assertEquals(2001.5, ReportService.metres(new Spot(6.9344, 79.8428), new Spot(6.9524, 79.8428)), 0.1);
-        assertEquals(1990.5, ReportService.metres(new Spot(6.0, 80.5), new Spot(6.0, 80.518)), 0.1);
+        assertEquals(2001.5, SampleWorld.metres(new Spot(6.9344, 79.8428), new Spot(6.9524, 79.8428)), 0.1);
+        assertEquals(1990.5, SampleWorld.metres(new Spot(6.0, 80.5), new Spot(6.0, 80.518)), 0.1);
     }
 
     @Test void the_list_says_when_it_was_read() throws Exception {

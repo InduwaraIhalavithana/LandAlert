@@ -13,9 +13,7 @@ async function signedIn(page: Page) {
     route.fulfill({ json: { email: 'person@example.com', admin: false } }),
   );
   await page.route('**/api/v1/me/{reports,votes,flags}', (route) => route.fulfill({ json: [] }));
-  await page.route('**/api/v1/me/strikes', (route) =>
-    route.fulfill({ json: { blocked: false, strikes: [] } }),
-  );
+  await page.route('**/api/v1/me/standing', (route) => route.fulfill({ json: { blocked: false } }));
 }
 
 /** Checks a page in one language and theme, at every width, with the made-up warnings behind it. */
@@ -315,35 +313,6 @@ test('the home page leads to the warnings of the area chosen there', async ({ pa
   await page.getByRole('link', { name: 'See the warnings here' }).click();
   await expect(page.locator('#found')).toHaveText('Kaduwela');
   await expect(cards(page)).toHaveCount(1);
-});
-
-test('where I am is sent once, not in the address, and a refusal leads to the search', async ({
-  page,
-  context,
-}) => {
-  await fakeReports(page, [report(1), report(2, { areas: ['LK-7112'] })]);
-  const asked: string[] = [];
-  page.on('request', (r) => {
-    if (r.url().includes('divisions/here')) asked.push(`${r.method()} ${new URL(r.url()).search}`);
-  });
-  await page.goto('/warnings');
-  const find = page.getByRole('button', { name: 'Where I am now' });
-  await find.click();
-  await expect(page.locator('main').getByRole('alert')).toHaveText(
-    'Your browser did not say where you are. Search for your area instead.',
-  );
-  await expect(page.getByLabel('Search for an area')).toBeFocused();
-  expect(asked).toEqual([]);
-  await context.grantPermissions(['geolocation']);
-  await context.setGeolocation({ latitude: 13.08, longitude: 80.27 });
-  await find.click();
-  await expect(page.getByText('You are not in Sri Lanka now.')).toBeVisible();
-  // The real server finds the area.
-  await context.setGeolocation({ latitude: 6.9036, longitude: 79.9547 });
-  await find.click();
-  await expect(page.locator('#found')).toHaveText('Kaduwela');
-  await expect(cards(page)).toHaveCount(1);
-  expect(asked).toEqual(['POST ', 'POST ']);
 });
 
 test('the street map of a warning is loaded only when it is asked for', async ({ page, tiles }) => {

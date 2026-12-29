@@ -18,8 +18,8 @@
         </button>
       }
     }
-  } @else if (blocked(); as standing) {
-    <app-blocked-note [standing]="standing" />
+  } @else if (blocked()) {
+    <app-blocked-note />
   } @else {
     <app-waiting [on]="mine.error() ? mine : votes" />
     @if (known()) {
@@ -37,12 +37,10 @@
         }
       </div>
       <p class="vote-said" role="status">
-        @if (looking()) {
-          {{ t().hereFinding }}
-        } @else if (send.busy()) {
+        @if (send.busy()) {
           {{ t().wait }}
-        } @else if (vote(); as v) {
-          <app-icon name="check" />{{ v.counts ? t().voteSaved : t().voteNew }}
+        } @else if (vote()) {
+          <app-icon name="check" />{{ t().voteSaved }}
         }
       </p>
     }

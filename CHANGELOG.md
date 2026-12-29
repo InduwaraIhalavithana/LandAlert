@@ -1,5 +1,16 @@
 # Changelog
 
+## Simpler version, step 2: no location, every vote counts (2026-12-29)
+
+- The site never asks where a person is. "Where I am now" and the 2 km rule are gone, for posting, voting and finding an area.
+- To post, choose the type, open the street map and set the pin. The map opens on the area chosen before, or on the whole island. Without its pictures nothing can be
+  posted: the page says so and has "Try again".
+- "Not sent" now helps only when the internet stops after the pin was set.
+- Every vote counts at once, also from a new account. Old votes that did not count are deleted, and those people can vote again.
+- Strikes are gone. The admin has two separate buttons: "Hide" takes a warning away, "Block" stops a person from posting and voting. Hiding needs no reason any more.
+- People who were blocked stay blocked, until the admin unblocks them. One or two strikes are forgotten. Old lines in the admin log stay as they were.
+- The reason stays on the page when "Yes, it is this one" is refused, and the pin stays where it was after the question.
+
 ## Simpler version, step 1: no saved places, no browser alerts (2026-12-29)
 
 - LandAlert becomes a simple community site. My places and browser alerts are gone: the pages, the server's part, the service worker and the admin's "Not sent" view.

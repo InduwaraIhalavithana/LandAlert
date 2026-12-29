@@ -1,6 +1,5 @@
 import { type HttpClient, httpResource } from '@angular/common/http';
 import { type Observable, timeout } from 'rxjs';
-import type { Spot } from '../shared/street-map';
 import type { Report } from './reports';
 import type { components } from './schema';
 
@@ -8,11 +7,7 @@ type Schemas = components['schemas'];
 export type Kind = Report['type'];
 export type Vote = Required<Schemas['MyVote']>['vote'];
 export type MyVote = Required<Schemas['MyVote']>;
-type Strike = Required<Schemas['Strike']>;
-interface Standing {
-  blocked: boolean;
-  strikes: Strike[];
-}
+type Standing = Required<Schemas['Standing']>;
 
 /** After this long the answer counts as lost. Longer than nginx waits for the server. */
 const PATIENCE = 20_000;
@@ -27,22 +22,17 @@ const mine =
 export const myReports = mine<{ id: number }[]>('reports');
 export const myVotes = mine<MyVote[]>('votes');
 export const myFlags = mine<number[]>('flags');
-export const myStanding = mine<Standing>('strikes');
+export const myStanding = mine<Standing>('standing');
 
-/** Where the person stands goes in the body, never in an address, and the server only compares it. */
-const from = ([myLatitude, myLongitude]: Spot) => ({ myLatitude, myLongitude });
-
+/** The spot goes in the body, never in an address. */
 export const sendReport = (
   http: HttpClient,
   report: { type: Kind; latitude: number; longitude: number; different: number[] },
-  me: Spot,
 ): Observable<{ id: number }> =>
-  http
-    .post<{ id: number }>('/api/v1/me/reports', { ...report, ...from(me) })
-    .pipe(timeout(PATIENCE));
+  http.post<{ id: number }>('/api/v1/me/reports', report).pipe(timeout(PATIENCE));
 
-export const sendVote = (http: HttpClient, id: number, vote: Vote, me: Spot): Observable<MyVote> =>
-  http.put<MyVote>(`/api/v1/me/votes/${id}`, { vote, ...from(me) }).pipe(timeout(PATIENCE));
+export const sendVote = (http: HttpClient, id: number, vote: Vote): Observable<MyVote> =>
+  http.put<MyVote>(`/api/v1/me/votes/${id}`, { vote }).pipe(timeout(PATIENCE));
 
 export const sendFlag = (http: HttpClient, id: number) =>
   http.put(`/api/v1/me/flags/${id}`, {}).pipe(timeout(PATIENCE));

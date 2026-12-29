@@ -5,15 +5,16 @@
 
 # LandAlert
 
-Disaster warnings from people in your area of Sri Lanka, in Sinhala, Tamil and English: one person posts, others nearby
+Disaster warnings from people in your area of Sri Lanka, in Sinhala, Tamil and English: one person posts, others
 confirm, everyone can read it. A student project that runs on one computer. **The warnings are not official.
 In danger, call 117.**
 
-**State:** foundations, accounts, admin and community warnings are built. The site is now being made simpler: saved places and browser alerts were taken out,
-comments and emails about a warning come later. The site opens in three languages with light and dark themes and shows the 340 Divisional Secretariat divisions
+**State:** foundations, accounts, admin and community warnings are built. The site is now being made simpler: saved places, browser alerts and
+everything that needed a person's location were taken out, comments and emails about a warning come later.
+The site opens in three languages with light and dark themes and shows the 340 Divisional Secretariat divisions
 from its database. A person can make an account, set a new password and delete everything again. Everyone can see the warnings on a map and as a list, for the whole
-country or one area, and people with an account can post what is within 2 km of them and vote on it. The admin checks reported and disputed warnings, hides bad ones
-and unblocks people.
+country or one area, and people with an account can post with a pin on the street map and vote. The admin checks reported and disputed warnings, hides bad ones,
+and blocks and unblocks people.
 
 ## Run it (Windows)
 
@@ -28,13 +29,13 @@ the menu. To choose your own password (10 characters or more, letters and digits
 There is no reset by mail. To use another address, add `ADMIN_EMAIL=` with it to `.env`.
 
 Every mail the site sends, such as the code for a new account, stays on this computer, in the test inbox at <http://localhost:8303>. None reaches
-a real address. The street map needs the internet, the rest does not.
+a real address. The street map needs the internet, and nobody can post without that map. The rest works without.
 
 **Sample data:** double-click `load-sample-data.bat` while the site runs. It loads 300 made-up people and 563 warnings from all 25 districts, about 300 of them
 active, with times counted back from now. They end after 3 to 6 hours like real ones, so load again shortly before a demo. Loading replaces the older samples and
 is refused when the database has any account besides the admin and the samples. The same file removes them. Each is marked "Sample" on every page.
 Sign in with the `SAMPLE_PASSWORD` in your `.env` as `nimal@example.com` (one own warning in Kandy, and a damaged building near it that needs one more confirmation),
-`newcomer@example.com` (votes do not count yet) or `blocked@example.com` (three strikes).
+`newcomer@example.com` (joined three hours ago, votes count like any other) or `blocked@example.com` (blocked by the admin).
 
 On Linux or macOS: copy `.env.example` to `.env`, fill in the five values (letters and digits, starting with a letter),
 then `docker compose up -d --build --wait`. For the samples: `docker compose run --rm --build sample-data load` (or `remove`).
@@ -66,18 +67,21 @@ Rules worth knowing:
   reset it or delete it. Everything under `/api/v1/admin` is for the admin only, checked on every request.
 - **Every admin change is logged** in `admin_log`, in the same transaction as the change (`AdminLog.add`). The API's database account can add
   a line and read the log. It cannot change or delete one, or choose its time.
-- **An exact spot is used once,** to find the area ("Where I am now") or to check that someone is near what they post or vote on. It is never stored or logged.
+- **The site never asks where someone is.** The only spot it knows is the pin that a person sets, and everyone can see that. nginx also turns the browser's location off
+  (`geolocation=()`), and a browser test fails if a page asks for it.
+- **Every vote counts at once, one for each person and warning.** Three confirm a warning. The admin blocks and unblocks by hand; nothing blocks by itself.
 - **Warnings are called reports in the code.** The API's database account can only read them. Every change goes through the PL/SQL package `report_rules`
   (`R__report_rules.sql`, which Flyway runs again when it changes), because that is where two people acting at the same moment meet.
 - **Reading is for everyone and never waits for the database.** `ReportBoard` keeps the active reports in memory and reads them again every 5 seconds. When it cannot,
   the answer has `live: false` and the time of the last reading. `PublicReading` hides the session cookie on these addresses, so signed-in people are treated the same.
 - **The pages share one list** (`web/src/app/api/reports.ts`), read again every 30 seconds while someone looks. It stays when the server fails, and goes by the server's clock,
-  because the one of a phone can be wrong. When someone posts, the browser measures the distance to the pin with the same sum as the server.
+  because the one of a phone can be wrong.
 - **The public list is written and zipped once** for each reading and sent to everyone as it is. Doing it for each visitor was the first thing to become slow.
 - **Sample data** is a program of its own in the API's image (`SampleData`), which signs in as the owner of the tables. The site has no address for it. It plays
   made-up posts and votes through `report_rules` and then moves their times back. What a sample person posts by hand is marked as a sample too.
 - **The street map** ([Leaflet](https://leafletjs.com) with pictures from OpenStreetMap) loads only when it is chosen, because OpenStreetMap then sees the
-  visitor's address. It is the only other site the Content-Security-Policy allows. Its free server is not for heavy use or for robots, so the browser tests use a fake one.
+  visitor's address. It is the only other site the Content-Security-Policy allows.
+  It opens on the area chosen before, or on the whole island, and gives no spot before one picture was loaded. Its free server is not for heavy use or for robots, so the browser tests use a fake one.
 - **With HTTPS**, set `COOKIE_SECURE=true` in `.env`.
 - **Translations are typed.** A text missing in Sinhala or Tamil stops the build. A visitor loads only the chosen language.
 - **No component styles and no inline styles.** The Content-Security-Policy blocks them, and the linter refuses them.
@@ -96,7 +100,7 @@ Needs Java 17 and Node 22. The tests start their own throwaway Oracle, so **stop
 | Web checks | `web/` | `npm ci`, then `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` |
 | Live reload | `web/` | `docker compose stop web`, then `npm start` |
 | Whole-site tests (site running) | `web/` | `npm run e2e` |
-| Everyone in one journey: guest, new and older accounts, someone blocked, the admin (load the sample data before each run) | `web/` | `npm run e2e:samples` |
+| Everyone in one journey: guest, new and sample accounts, someone blocked, the admin (load the sample data before each run) | `web/` | `npm run e2e:samples` |
 | Mail and database stopped and back (site running, about a minute) | `web/` | `npm run e2e:stop`, alone: it stops the site's own containers for a moment |
 | Before a commit | project folder | `bash scripts/check-repo.sh` |
 

@@ -1,4 +1,5 @@
 import { choose, expect, wide } from './base';
+import { openAt, setPin } from './map';
 import { test } from './people';
 
 // Uses the real server. Nothing is recorded, because passwords are sent.
@@ -16,8 +17,6 @@ test('a second person cannot see or delete the warning of the first as their own
   const posted = await owner.send('POST', '/me/reports', {
     type: 'TREE',
     ...spot,
-    myLatitude: spot.latitude,
-    myLongitude: spot.longitude,
   });
   expect(posted.status()).toBe(201);
   const before = await owner.reports();
@@ -42,10 +41,10 @@ for (const [what, spot, areas] of [
   // Where the shapes of Kalmunai North and Kalmunai overlap.
   ['in an overlap gets both', { latitude: 7.42044, longitude: 81.81017 }, ['LK-5221', 'LK-5224']],
 ] as const)
-  test(`a warning ${what}, on a phone in Tamil`, async ({ page, context, person }) => {
+  test(`a warning ${what}, on a phone in Tamil`, async ({ page, context, person, tiles }) => {
+    void tiles;
     await person(context, 'border');
-    await context.grantPermissions(['geolocation']);
-    await context.setGeolocation({ ...spot, accuracy: 10 });
+    await openAt(page, spot);
     await choose(page, 'ta', 'light');
     await page.setViewportSize({ width: 390, height: 800 });
     const divisions = (await (await context.request.get('/api/v1/divisions')).json()) as {
@@ -56,7 +55,7 @@ for (const [what, spot, areas] of [
     await page.goto('/warnings/new');
     // A landslide: the sample data has those only in the hills, so none is close by.
     await page.locator('.kinds input').nth(1).check({ force: true });
-    await page.locator('#next button').click();
+    await setPin(page);
     await page.locator('.big-button').click();
     await page.waitForURL(/warnings\/\d+$/);
     await expect(page.locator('.one-area')).toHaveText(names.join(', '));

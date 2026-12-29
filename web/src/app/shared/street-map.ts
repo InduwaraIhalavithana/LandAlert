@@ -3,15 +3,13 @@ import {
   DestroyRef,
   type ElementRef,
   afterNextRender,
-  effect,
   inject,
   input,
   output,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
-import type { Map as LeafletMap } from 'leaflet';
+import type { Map as LeafletMap, TileLayer } from 'leaflet';
 import { I18n } from '../i18n/i18n';
 import { ICONS, Icon } from './icon';
 
@@ -37,6 +35,7 @@ const ISLAND: [Spot, Spot] = [
       <div
         class="street-map"
         role="application"
+        tabindex="-1"
         [attr.aria-label]="marker() ? t().mapSpotLabel : t().mapLabel"
         [attr.data-zoom]="zoom()"
         #box
@@ -63,14 +62,17 @@ const ISLAND: [Spot, Spot] = [
         </p>
       }
     </div>
+    @if (broken()) {
+      <button type="button" class="link" (click)="again()">{{ t().retry }}</button>
+    }
   `,
 })
 export class StreetMap {
-  /** Goes there and zooms in when it changes. */
-  readonly goTo = input<{ spot: Spot; zoom: number }>();
+  /** Where it opens, otherwise on the whole island. Only read when the map is made, so it can follow the pin. */
+  readonly start = input<{ spot: Spot; zoom: number }>();
   /** Set once, when the map is made. */
   readonly marker = input<Spot>();
-  /** The spot under the pin, or nothing while the map is too far out to be exact. */
+  /** The spot under the pin, or nothing while the map is too far out to be exact. Silent until a picture was seen: nobody can choose a spot on an empty map. */
   readonly spot = output<Spot | undefined>();
 
   protected readonly t = inject(I18n).t;
@@ -78,29 +80,44 @@ export class StreetMap {
   protected readonly zoom = signal(0);
 
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
-  private readonly map = signal<LeafletMap | undefined>(undefined);
+  private map: LeafletMap | undefined;
+  private tiles: TileLayer | undefined;
+  private seen = false;
   private gone = false;
 
   constructor() {
-    afterNextRender(() => {
-      this.open().catch((error: unknown) => {
-        console.error('The street map did not open', error);
-        this.broken.set(true);
-      });
-    });
-    effect(() => {
-      const map = this.map();
-      const to = this.goTo();
-      if (map && to) untracked(() => map.setView(to.spot, to.zoom, { animate: false }));
-    });
+    afterNextRender(() => this.make());
     inject(DestroyRef).onDestroy(() => {
       this.gone = true;
-      this.map()?.remove();
+      this.map?.remove();
     });
   }
 
   protected closer(steps: number): void {
-    this.map()?.setZoom(this.zoom() + steps);
+    this.map?.setZoom(this.zoom() + steps);
+  }
+
+  /** The pictures or the map itself did not come. The button goes away, so the keyboard goes on from the map. */
+  protected again(): void {
+    this.box().nativeElement.focus({ preventScroll: true });
+    this.broken.set(false);
+    if (this.tiles) this.tiles.redraw();
+    else this.make();
+  }
+
+  private make(): void {
+    this.open().catch((error: unknown) => {
+      console.error('The street map did not open', error);
+      this.broken.set(true);
+    });
+  }
+
+  private tell(): void {
+    const map = this.map;
+    // Leaflet says that it moved 0.2 s after a change of size, even when the map was removed meanwhile.
+    if (!map || this.gone || !this.seen) return;
+    const { lat, lng } = map.getCenter();
+    this.spot.emit(map.getZoom() >= STREETS ? [lat, lng] : undefined);
   }
 
   private async open(): Promise<void> {
@@ -120,15 +137,20 @@ export class StreetMap {
       maxBounds: leaflet.latLngBounds(ISLAND).pad(0.5),
       minZoom: 6,
     });
-    leaflet
+    this.map = map;
+    this.tiles = leaflet
       .tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         // The rest of the site sends no address of its own. OpenStreetMap asks for one: it gets the site's name, never the page.
         referrerPolicy: 'strict-origin-when-cross-origin',
       })
       .on('tileerror', () => this.broken.set(true))
-      .on('tileload', () => this.broken.set(false))
-      .addTo(map);
+      .on('tileload', () => {
+        this.broken.set(false);
+        if (this.seen) return;
+        this.seen = true;
+        this.tell();
+      });
     const marker = this.marker();
     if (marker) {
       leaflet
@@ -146,7 +168,7 @@ export class StreetMap {
       map.on('zoomend', () => this.zoom.set(map.getZoom()));
       map.setView(marker, STREETS + 1);
       this.zoom.set(map.getZoom());
-      this.map.set(map);
+      this.tiles.addTo(map);
       return;
     }
     // A tap on the whole island cannot be exact, so it also goes closer.
@@ -155,15 +177,15 @@ export class StreetMap {
       map.setView(e.latlng, zoom < STREETS + 2 ? Math.max(zoom + 2, 10) : zoom);
     });
     map.on('moveend zoomend', () => {
-      // Leaflet says this 0.2 s after a change of size, even when the map was removed meanwhile.
       if (this.gone) return;
-      const zoom = map.getZoom();
-      const { lat, lng } = map.getCenter();
-      this.zoom.set(zoom);
-      this.spot.emit(zoom >= STREETS ? [lat, lng] : undefined);
+      this.zoom.set(map.getZoom());
+      this.tell();
     });
-    map.fitBounds(ISLAND);
-    this.map.set(map);
+    const start = this.start();
+    if (start) map.setView(start.spot, start.zoom);
+    else map.fitBounds(ISLAND);
+    // Last, so that only the pictures of this view are asked for.
+    this.tiles.addTo(map);
   }
 }
 
