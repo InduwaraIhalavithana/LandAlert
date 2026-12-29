@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Reports } from './reports';
+import { Reports, metres } from './reports';
 
 const NOON = Date.UTC(2026, 11, 26, 12);
 const HOUR = 3_600_000;
@@ -146,5 +146,21 @@ describe('the list of warnings', () => {
     fail();
     await vi.advanceTimersByTimeAsync(0);
     expect(done).toBe(3);
+  });
+});
+
+describe('the distance between two spots', () => {
+  const home = { latitude: 6.9, longitude: 79.98 };
+  const DEGREE = 111_195;
+  const north = (m: number) => ({ ...home, latitude: home.latitude + m / DEGREE });
+  const east = (m: number) => ({
+    ...home,
+    longitude: home.longitude + m / DEGREE / Math.cos((home.latitude * Math.PI) / 180),
+  });
+
+  it('measures the same both ways', () => {
+    expect(metres(home, north(2950))).toBeCloseTo(2950, 0);
+    expect(metres(home, east(2950))).toBeCloseTo(2950, 0);
+    expect(metres(north(700), east(700))).toBeCloseTo(metres(east(700), north(700)), 6);
   });
 });

@@ -12,7 +12,7 @@
           <strong>{{ t().signedInAs }}</strong>{{ who.email }}
         </p>
         <div class="buttons">
-          <a class="button" routerLink="/places">{{ t().navPlaces }}</a>
+          <a class="button" routerLink="/warnings">{{ t().warningsTitle }}</a>
           <button
             type="button"
             class="button second"
@@ -23,7 +23,6 @@
           </button>
         </div>
       </div>
-      <p class="hint">{{ t().signOutAlerts }}</p>
       @if (!deleting()) {
         <app-trouble [text]="send.problemText()" />
       }
@@ -68,7 +67,7 @@
       }
     } @else if (account.session.hasValue()) {
       <p class="lead">{{ t().signInLead }}</p>
-      <app-sign-in-form (done)="toPlaces()" />
+      <app-sign-in-form (done)="toWarnings()" />
     }
   </div>
   <app-area-map />

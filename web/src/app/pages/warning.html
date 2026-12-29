@@ -65,12 +65,6 @@
         <app-calls [numbers]="kind(r).calls" />
       </section>
       <app-warning-vote [report]="r" />
-      <!-- Only the admin's browser loads this part. -->
-      @defer (when account.who()?.admin) {
-        @if (account.who()?.admin) {
-          <app-warning-push [report]="r" />
-        }
-      }
     </div>
     <section class="one-map" aria-labelledby="where">
       <h2 id="where">{{ t().whereTitle }}</h2>

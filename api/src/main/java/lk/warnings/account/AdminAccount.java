@@ -8,7 +8,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -26,17 +25,15 @@ class AdminAccount implements SmartInitializingSingleton {
     private final AdminLog log;
     private final PasswordEncoder encoder;
     private final TransactionTemplate transaction;
-    private final ApplicationEventPublisher events;
     private final String email;
     private final String password;
 
-    AdminAccount(Users users, AdminLog log, PasswordEncoder encoder, TransactionTemplate transaction, ApplicationEventPublisher events,
+    AdminAccount(Users users, AdminLog log, PasswordEncoder encoder, TransactionTemplate transaction,
                  @Value("${app.admin-email}") String email, @Value("${app.admin-password}") String password) {
         this.users = users;
         this.log = log;
         this.encoder = encoder;
         this.transaction = transaction;
-        this.events = events;
         this.email = AccountService.clean(email);
         this.password = password;
     }
@@ -56,7 +53,6 @@ class AdminAccount implements SmartInitializingSingleton {
         transaction.executeWithoutResult(t -> {
             users.setPassword(admin.id(), hash);
             users.endSessions(admin.id());
-            events.publishEvent(new PasswordChanged(admin.id()));
             log.add(admin.id(), Action.PASSWORD_SET);
         });
         LOG.info("The admin, account {}, has a new password from the settings", admin.id());

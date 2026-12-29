@@ -1,7 +1,5 @@
 package lk.warnings.report;
 
-import lk.warnings.alert.AlertSteps;
-import lk.warnings.report.ReportService.Spot;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,11 +14,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** An almost empty table is always fast. This one has 3 times the people, places and warnings the site is made for. */
+/** An almost empty table is always fast. This one has 3 times the people and warnings the site is made for. */
 class FullTablesTest extends ReportSteps {
     @Autowired ReviewRepository reviews;
     @Autowired Strikes strikes;
-    @Autowired AlertSteps alerts;
 
     @AfterAll static void empty_again() {
         owner().sql("DELETE FROM report WHERE sample = 1").update();
@@ -35,11 +32,13 @@ class FullTablesTest extends ReportSteps {
             owner().sql(new String(file.readAllBytes(), StandardCharsets.UTF_8).replace("\r", "").replace("{people}", "3000").replace("{active}", "10")).update();
         }
         assertEquals(30_000, jdbc.sql("SELECT COUNT(*) FROM report WHERE sample = 1").query(Integer.class).single());
+        // Not two fixed ones: who got the strikes depends on the order in which Oracle reads the people, and with three strikes nobody may post or vote.
+        List<Long> free = owner().sql("SELECT id FROM app_user u WHERE email LIKE 'load%' AND NOT EXISTS (SELECT 1 FROM strike s WHERE s.user_id = u.id) ORDER BY id FETCH FIRST 2 ROWS ONLY")
+            .query(Long.class).list();
+        long someone = free.get(0), poster = free.get(1);
         JdbcClient system = system();
         system.sql("ALTER SYSTEM FLUSH SHARED_POOL").update();
 
-        long someone = jdbc.sql("SELECT id FROM app_user WHERE email = 'load7@example.com'").query(Long.class).single();
-        long poster = jdbc.sql("SELECT id FROM app_user WHERE email = 'load8@example.com'").query(Long.class).single();
         assertEquals(50, reviews.open(Long.MAX_VALUE).size() - 1);
         assertEquals(50, reviews.hidden(Long.MAX_VALUE).size() - 1);
         assertEquals(200, reviews.news().size());
@@ -48,30 +47,15 @@ class FullTablesTest extends ReportSteps {
         repository.of(someone);
         repository.votesOf(someone);
         repository.flagsOf(someone);
-        long id = transaction.execute(t -> repository.post(poster, Report.Type.FLOOD, BigDecimal.valueOf(6.2), BigDecimal.valueOf(81.2), List.of("LK-1103"), List.of())).id();
+        var posted = transaction.execute(t -> repository.post(poster, Report.Type.FLOOD, BigDecimal.valueOf(6.2), BigDecimal.valueOf(81.2), List.of("LK-1103"), List.of()));
+        assertNotNull(posted.id(), "The post was refused: " + posted);
+        long id = posted.id();
         repository.spot(id);
-        transaction.executeWithoutResult(t -> repository.vote(someone, id, Report.Vote.SEEN));
+        assertEquals(ReportRepository.Voted.COUNTED, transaction.execute(t -> repository.vote(someone, id, Report.Vote.SEEN)));
         transaction.executeWithoutResult(t -> repository.flag(someone, id));
         transaction.executeWithoutResult(t -> repository.withdraw(poster, id));
         transaction.executeWithoutResult(t -> reviews.hide(id, Report.HiddenReason.MISTAKE));
         transaction.executeWithoutResult(t -> repository.forget(someone));
-
-        // An alert about a real warning: half of the people have a device.
-        owner().sql("""
-            INSERT INTO device (user_id, endpoint, browser_key, secret, push_key, token_hash, language)
-            SELECT id, 'https://fcm.googleapis.com/' || id, 'none', 'none', ?, 'load' || id, 'en' FROM app_user WHERE email LIKE 'load%' AND MOD(id, 2) = 0""").param(alerts.key()).update();
-        owner().sql("BEGIN DBMS_STATS.GATHER_TABLE_STATS(USER, 'DEVICE'); END;").update();
-        long real = posted(post(voter().browser(), "TREE", new Spot(7.7, 80.5)));
-        confirm(real, 3);
-        long start = System.nanoTime();
-        int told = alerts.plan(jdbc.sql("SELECT id FROM alert WHERE report_id = ?").param(real).query(Long.class).single());
-        assertTrue(System.nanoTime() - start < 2_000_000_000L, "Finding who is near took too long");
-        // The same, asked in the simplest way.
-        int near = jdbc.sql("SELECT COUNT(DISTINCT p.user_id) FROM place p JOIN device d ON d.user_id = p.user_id WHERE REPORT_RULES.METRES(p.latitude, p.longitude, 7.7, 80.5) <= 3000")
-            .query(Integer.class).single();
-        assertTrue(near > 0);
-        assertEquals(near, told);
-        alerts.ask();
 
         // Everything at once took nearly the 8 seconds after which the API gives up, and would then never have caught up.
         int before = jdbc.sql("SELECT COUNT(*) FROM report").query(Integer.class).single();
@@ -82,13 +66,13 @@ class FullTablesTest extends ReportSteps {
             SELECT DISTINCT p.object_name || ': ' || SUBSTR(REGEXP_REPLACE(s.sql_text, '\\s+', ' '), 1, 200) FROM v$sql s
             JOIN v$sql_plan p ON p.sql_id = s.sql_id AND p.child_number = s.child_number
             WHERE s.parsing_schema_name IN ('WARNINGS', 'WARNINGS_APP') AND p.object_owner = 'WARNINGS' AND p.options LIKE ?
-              AND p.object_name IN ('REPORT', 'REPORT_AREA', 'REPORT_VOTE', 'PLACE', 'PLACE_AREA', 'APP_USER', 'DEVICE')
+              AND p.object_name IN ('REPORT', 'REPORT_AREA', 'REPORT_VOTE', 'APP_USER')
               AND s.sql_text NOT LIKE '%dbms_stats%' AND s.sql_text NOT LIKE '%OPT_DYN_SAMP%'""";
         List<String> whole = system.sql(look).param("FULL%").query(String.class).list().stream()
             // These may. The list of active reports needs a tenth of them, every 5 seconds. "Is it this one?" measures some hundred, and a
             // deleted account looks for everything it touched: both seldom, and about a tenth of a second.
             // The cleaning up looks at every one once an hour.
-            .filter(q -> !q.contains("THEN 'CLEARED'") && !q.contains("REPORT_RULES.METRES") && !q.contains("SELECT REPORT_ID FROM REPORT_FLAG") && !q.contains("|| id, 'none'") && !q.startsWith("REPORT: DELETE FROM REPORT WHERE ROWNUM")).toList();
+            .filter(q -> !q.contains("THEN 'CLEARED'") && !q.contains("REPORT_RULES.METRES") && !q.contains("SELECT REPORT_ID FROM REPORT_FLAG") && !q.startsWith("REPORT: DELETE FROM REPORT WHERE ROWNUM")).toList();
         assertEquals(List.of(), whole);
         assertTrue(system.sql(look).param("BY INDEX ROWID%").query(String.class).list().size() > 8, "The queries were not found, so this proves nothing");
     }

@@ -5,10 +5,13 @@ import lk.warnings.report.ReportService.Spot;
 import lk.warnings.web.Refused;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
@@ -31,10 +34,13 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @ExtendWith(OutputCaptureExtension.class)
 class ReportTest extends ReportSteps {
+    @Autowired RequestMappingHandlerMapping requestMappingHandlerMapping;
+
     // ---- posting and reading ----
 
     @Test void a_post_is_seen_by_everyone_at_once_and_never_says_who_made_it() throws Exception {
@@ -86,6 +92,26 @@ class ReportTest extends ReportSteps {
         assertNotNull(spot);
         JsonNode r = seen(posted(post(person().browser(), "ROAD", spot)));
         assertEquals(List.of("LK-5221", "LK-5224"), List.of(r.get("areas").get(0).asString(), r.get("areas").get(1).asString()));
+    }
+
+    /** What is stored is rounded to 10 metres. Close to a border the rounded spot can lie in the next area. */
+    @Test void a_report_next_to_a_border_gets_the_area_of_its_exact_spot() throws Exception {
+        double latitude = 7.2, west = 80.3, east = west;
+        List<String> start = areas.at(latitude, west);
+        while (areas.at(latitude, east).equals(start)) east += 0.001;
+        while (east - west > 1e-8) {
+            double middle = (west + east) / 2;
+            if (areas.at(latitude, middle).equals(start)) west = middle; else east = middle;
+        }
+        // The two are on each side of the border and round to the same spot, so for one of them that is the wrong side.
+        List<String> rounded = areas.at(latitude, Math.round(west * 10_000) / 10_000.0);
+        Spot spot = new Spot(latitude, rounded.equals(start) ? east : west);
+        List<String> right = areas.at(spot.latitude(), spot.longitude());
+        assertNotEquals(rounded, right);
+        JsonNode found = seen(posted(post(person().browser(), "BUILDING", spot))).get("areas");
+        List<String> got = new ArrayList<>();
+        for (JsonNode a : found) got.add(a.asString());
+        assertEquals(right, got);
     }
 
     @Test void an_ended_report_is_gone_for_everyone_and_deleted_a_day_later() throws Exception {
@@ -231,6 +257,29 @@ class ReportTest extends ReportSteps {
         assertEquals("NEW", seen(theirs).get("state").asString());
         assertEquals(0, seen(theirs).get("confirmations").asInt());
         assertTrue(Instant.parse(seen(theirs).get("endsAt").asString()).isBefore(Instant.now().plus(Duration.ofHours(7))));
+    }
+
+    /** Goes through every private address with an id in it, so one that is added later cannot be forgotten. */
+    @Test void every_address_with_an_id_answers_the_same_for_another_persons_report_and_for_none() throws Exception {
+        long id = posted(post(person().browser(), "FLOOD", fresh())), none = 999_999_999L;
+        Visitor other = person().browser();
+        String before = seen(id).toString();
+        int tried = 0;
+        for (var mapping : requestMappingHandlerMapping.getHandlerMethods().entrySet())
+            for (String path : mapping.getKey().getPatternValues()) for (var method : mapping.getKey().getMethodsCondition().getMethods()) {
+                if (!path.startsWith("/api/v1/me/") || !path.contains("{")) continue;
+                if (List.of("/api/v1/me/votes/{report}", "/api/v1/me/flags/{report}").contains(path)) continue;   // meant for what other people posted; see VoteTest and ReviewTest
+                List<String> answers = new ArrayList<>();
+                for (long asked : List.of(id, none)) {
+                    var answer = other.send(request(HttpMethod.valueOf(method.name()), path.replaceAll("\\{[^}]+}", String.valueOf(asked)))).andExpect(status().isNotFound());
+                    answers.add(answer.andReturn().getResponse().getContentAsString().replace(String.valueOf(asked), "ID"));
+                }
+                assertEquals(answers.get(1), answers.get(0), method + " " + path);
+                tried++;
+            }
+        assertTrue(tried >= 1, "Tried none");
+        assertEquals(before, seen(id).toString());
+        assertEquals(2, rows(id));
     }
 
     @Test void posting_needs_a_sign_in_and_our_own_token() throws Exception {

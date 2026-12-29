@@ -25,15 +25,8 @@ describe.each([
 ] as const)('%s help', (_language, texts) => {
   it('names buttons and pages as they are written on them', () => {
     expect(texts.a1).toContain(texts.warningsTitle);
-    expect(texts.a1).toContain(texts.navPlaces);
     expect(texts.a1).toContain(texts.sample);
     expect(texts.homePostText).toContain(texts.sample);
-    expect(texts.wordSaved).toContain(texts.navPlaces);
-    expect(texts.a14).toContain(texts.navPlaces);
-    expect(texts.a14).toContain(texts.alertsTurnOn);
-    expect(texts.a14).toContain(texts.placeChange);
-    expect(texts.pushSureText).toContain(texts.stateNew);
-    expect(texts.a7).toContain(texts.navPlaces);
     expect(texts.a8).toContain(texts.newCode);
     expect(texts.a9).toContain(texts.accountTitle);
     expect(texts.a9).toContain(texts.deleteTitle);
@@ -49,5 +42,6 @@ describe.each([
     expect(texts.stateConfirmedLess).toContain(texts.voteSeen);
     expect(texts.stateDisputedText).toContain(texts.voteNotTrue);
     expect(texts.how2Text).toContain(texts.voteSeen);
+    expect(texts.how3Text).toContain(texts.voteOver);
   });
 });

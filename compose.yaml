@@ -26,7 +26,6 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@landalert.example}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run start-services.bat, it adds it to .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      PUSH_KEY: ${PUSH_KEY:?Run start-services.bat, it adds it to .env}
       MAIL_HOST: mail
       MAIL_PORT: 1025
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs

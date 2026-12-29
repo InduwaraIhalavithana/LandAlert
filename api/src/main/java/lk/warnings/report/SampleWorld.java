@@ -29,10 +29,7 @@ class SampleWorld {
 
     enum What { SEEN, NOT_TRUE, CLEARED, FLAG, FAKE, MISTAKE }
 
-    /** An exact spot; what is saved is rounded, as for everyone. {@code reach} empty: the whole area. */
-    record Home(String name, Spot spot, Integer reach) {}
-
-    record Person(String email, int hoursOld, List<Home> places) {}
+    record Person(String email, int hoursOld) {}
 
     /** {@code minute}: so long after the post. {@code who} is empty for what the admin does. */
     record Event(int minute, What what, Person who) {}
@@ -42,12 +39,7 @@ class SampleWorld {
 
     private record Town(Spot spot, String district) {}
 
-    private static final Set<String> TAMIL = Set.of("LK-41", "LK-42", "LK-43", "LK-44", "LK-45", "LK-51"),
-        HILLS = Set.of("LK-13", "LK-21", "LK-22", "LK-23", "LK-81", "LK-91", "LK-92");
-    private static final List<List<String>> PLACE_NAMES = List.of(
-        List.of("Home", "Workplace", "Parents' house", "School", "Shop"),
-        List.of("නිවස", "සේවා ස්ථානය", "දෙමාපියන්ගේ නිවස", "පාසල", "කඩේ"),
-        List.of("வீடு", "பணியிடம்", "பெற்றோர் வீடு", "பாடசாலை", "கடை"));
+    private static final Set<String> HILLS = Set.of("LK-13", "LK-21", "LK-22", "LK-23", "LK-81", "LK-91", "LK-92");
     private static final String[] NAMES = {"kasun", "nadeesha", "tharindu", "sanduni", "chamara", "dilini", "ruwan", "ishara", "suresh", "priya",
         "kavitha", "arun", "meena", "rizwan", "fathima", "nuwan", "hasini", "lakmal", "anoma", "siva"};
     static final int DAY = 24 * 60;
@@ -69,7 +61,7 @@ class SampleWorld {
         List<Person> named = famous();
         for (int i = named.size(); i < PEOPLE; i++) {
             Town town = towns.get(i % towns.size());
-            Person p = new Person(NAMES[i % NAMES.length] + i + "@example.com", 24 * between(40, 300), homes(town));
+            Person p = new Person(NAMES[i % NAMES.length] + i + "@example.com", 24 * between(40, 300));
             people.add(p);
             byDistrict.computeIfAbsent(town.district(), d -> new ArrayList<>()).add(p);
         }
@@ -79,31 +71,28 @@ class SampleWorld {
     }
 
     private List<Person> famous() {
-        Spot kandy = new Spot(7.2906, 80.6337);
-        List<Home> homes = List.of(new Home("Home", kandy, 3), new Home("Workplace", new Spot(7.2830, 80.6830), 5), new Home("Parents' house", new Spot(7.4675, 80.6234), null));
-        List<Person> all = List.of(new Person(MAIN, 24 * 200, homes), new Person(NEW, 3, List.of(new Home("Home", kandy, 5))),
-            new Person(BLOCKED, 24 * 90, List.of(new Home("Home", kandy, 10))));
+        List<Person> all = List.of(new Person(MAIN, 24 * 200), new Person(NEW, 3), new Person(BLOCKED, 24 * 90));
         people.addAll(all);
         return all;
     }
 
     /** What a demo needs to find, whatever the random part brings. */
     private void special(Person main, Person newcomer, Person blocked) {
-        // Distances to a place are measured from what is saved of it, which is rounded.
-        Spot home = new Spot(7.29, 80.63);
+        // All around the middle of Kandy.
+        Spot middle = new Spot(7.29, 80.63);
         List<Person> kandy = byDistrict.get("LK-21");
-        stories.add(new Story(Type.TREE, away(home, 2950, 0), kandy.get(0), 100, votes(What.SEEN, kandy.subList(1, 5), 10, 12)));
-        stories.add(new Story(Type.ROAD, away(home, 3050, 0), kandy.get(1), 95, votes(What.SEEN, kandy.subList(2, 6), 10, 12)));
+        stories.add(new Story(Type.TREE, away(middle, 2950, 0), kandy.get(0), 100, votes(What.SEEN, kandy.subList(1, 5), 10, 12)));
+        stories.add(new Story(Type.ROAD, away(middle, 3050, 0), kandy.get(1), 95, votes(What.SEEN, kandy.subList(2, 6), 10, 12)));
         // One confirmation is missing: the main person can give it.
-        stories.add(new Story(Type.BUILDING, away(home, 0, 500), kandy.get(2), 50, votes(What.SEEN, kandy.subList(3, 5), 10, 12)));
+        stories.add(new Story(Type.BUILDING, away(middle, 0, 500), kandy.get(2), 50, votes(What.SEEN, kandy.subList(3, 5), 10, 12)));
         // Their own, which nobody has confirmed: it can be deleted. The newcomer's vote on the next one does not count.
-        stories.add(new Story(Type.FLOOD, away(home, -400, 300), main, 25, List.of()));
-        stories.add(new Story(Type.POWER, away(home, 200, -900), kandy.get(3), 40, List.of(new Event(15, What.SEEN, newcomer), new Event(20, What.SEEN, kandy.get(4)))));
+        stories.add(new Story(Type.FLOOD, away(middle, -400, 300), main, 25, List.of()));
+        stories.add(new Story(Type.POWER, away(middle, 200, -900), kandy.get(3), 40, List.of(new Event(15, What.SEEN, newcomer), new Event(20, What.SEEN, kandy.get(4)))));
         // In the overlap of Kalmunai and Kalmunai North, so it belongs to both.
         List<Person> ampara = byDistrict.get("LK-52");
         stories.add(new Story(Type.FLOOD, overlap(), ampara.get(0), 80, votes(What.SEEN, ampara.subList(1, 5), 5, 15)));
         for (int i = 0; i < 3; i++)
-            stories.add(new Story(Type.values()[i], away(home, 1500, 700 * i), blocked, (6 + 3 * i) * DAY, List.of(new Event(20, What.FLAG, kandy.get(i)), new Event(45, What.FAKE, null))));
+            stories.add(new Story(Type.values()[i], away(middle, 1500, 700 * i), blocked, (6 + 3 * i) * DAY, List.of(new Event(20, What.FLAG, kandy.get(i)), new Event(45, What.FAKE, null))));
     }
 
     private void ordinary(int i) {
@@ -167,22 +156,6 @@ class SampleWorld {
     private Spot overlap() {
         return IntStream.range(0, 40_000).mapToObj(i -> new Spot(7.3 + i / 200 * 0.001, 81.7 + i % 200 * 0.001))
             .filter(s -> areas.at(s.latitude(), s.longitude()).size() == 2).findFirst().orElseThrow();
-    }
-
-    private List<Home> homes(Town town) {
-        int language = random.nextInt(4) == 0 ? 0 : TAMIL.contains(town.district()) ? 2 : 1, first = towns.indexOf(town);
-        List<Home> homes = new ArrayList<>();
-        for (int n = between(1, 4); n >= 0; n--) {
-            // The first one near the own town, the others also in the next towns of the list, which are not far.
-            Spot around = towns.get((first + (n == 0 ? 0 : random.nextInt(3))) % towns.size()).spot(), spot = around;
-            for (int tries = 0; tries < 50; tries++) {
-                Spot s = away(around, between(-2500, 2500), between(-2500, 2500));
-                if (areas.covers(s.latitude(), s.longitude())) { spot = s; break; }
-            }
-            Integer[] reach = {3, 3, 5, 10, null};
-            homes.add(new Home(PLACE_NAMES.get(language).get(n), spot, reach[random.nextInt(reach.length)]));
-        }
-        return homes;
     }
 
     private static List<Event> votes(What vote, List<Person> people, int first, int gap) {

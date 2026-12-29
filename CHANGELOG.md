@@ -1,6 +1,15 @@
 # Changelog
 
-## Phase 4: alerts (built, not yet tried with a real phone)
+## Simpler version, step 1: no saved places, no browser alerts (2026-12-29)
+
+- LandAlert becomes a simple community site. My places and browser alerts are gone: the pages, the server's part, the service worker and the admin's "Not sent" view.
+- Saved places, devices and alerts are deleted from the database for good at the first start. Accounts, warnings, votes and the admin log stay.
+- `PUSH_KEY` in `.env` is no longer used. The line can be deleted.
+- After signing in or signing up, Warnings opens. The old address of My places leads there too.
+- Home, Help and Privacy no longer speak of alerts or saved places.
+- The sample data has no saved places any more and now makes 563 warnings.
+
+## Phase 4: alerts (2026-12-28, taken out again in step 1 of the simpler version)
 
 - The server can keep a browser that wants alerts, in one of three languages. Signing out stops them in that browser, a new password in all of them. A session that
   only runs out stops nothing. A browser belongs to one account at a time, so the next person never gets the alerts of the one before.

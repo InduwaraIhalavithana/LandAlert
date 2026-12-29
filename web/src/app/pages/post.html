@@ -121,7 +121,7 @@
               </fieldset>
               @if (byMap()) {
                 <p class="hint">{{ t().mapHow }}</p>
-                <app-street-map [goTo]="goTo()" down="mapDownPost" (spot)="moved($event)" />
+                <app-street-map [goTo]="goTo()" (spot)="moved($event)" />
                 <p class="found-me" role="status" [class.ready]="pin() && !tooFar()">
                   <app-icon [name]="!pin() ? 'search' : tooFar() ? 'alert' : 'check'" />
                   {{ !pin() ? t().mapCloser : tooFar() ? t().pinFar : awayText() }}

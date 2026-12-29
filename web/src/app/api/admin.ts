@@ -15,13 +15,6 @@ export type Review = Required<Omit<Schemas['Review'], Maybe>> & {
 };
 export type Reason = NonNullable<Review['hiddenReason']>;
 export type ReviewPage = { reports: Review[]; more: boolean };
-/** A message that never arrived. `answer`: the number the push service gave, if it said anything. */
-export type FailedSend = Required<Omit<Schemas['Failed'], 'answer' | 'type'>> & {
-  type: Review['type'];
-  answer?: number | null;
-};
-export type FailedPage = { sends: FailedSend[]; more: boolean };
-export type AlertAbout = Schemas['AlertAbout'];
 export type Blocked = Required<Schemas['Blocked']>;
 
 /** Three of them stop a person from posting and voting (report_rules.blocked). */
@@ -37,6 +30,7 @@ export const ACTIONS: Record<LogEntry['action'], { text: keyof Messages; icon: s
   HIDDEN_MISTAKE: { text: 'logHiddenMistake', icon: 'eye-off' },
   FAKE_CORRECTED: { text: 'logFakeCorrected', icon: 'check' },
   UNBLOCKED: { text: 'logUnblocked', icon: 'people' },
+  // Only in old lines: the site sends no alerts any more.
   PUSH_APPROVED: { text: 'logPushApproved', icon: 'alert' },
 };
 
@@ -65,16 +59,6 @@ export const hideReport = (http: HttpClient, id: number, reason: Reason) =>
 /** It was hidden as fake but was only a mistake. */
 export const correctFake = (http: HttpClient, id: number) =>
   http.delete(`${ADMIN}/reports/${id}/strike`).pipe(timeout(PATIENCE));
-
-export const failedSends = (http: HttpClient, before?: number): Observable<FailedPage> =>
-  http
-    .get<FailedPage>(`${ADMIN}/failed-sends`, { params: before ? { before } : {} })
-    .pipe(timeout(PATIENCE));
-
-/** Whether people were told about a warning (GET), or tell them now (PUT). */
-export const alertUrl = (id: number | string) => `${ADMIN}/reports/${id}/alert`;
-export const approveAlert = (http: HttpClient, id: number) =>
-  http.put(alertUrl(id), null).pipe(timeout(PATIENCE));
 
 export const blockedPeople = (http: HttpClient): Observable<Blocked[]> =>
   http.get<Blocked[]>(`${ADMIN}/blocked`).pipe(timeout(PATIENCE));

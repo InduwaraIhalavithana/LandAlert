@@ -14,7 +14,7 @@ test.afterEach(async ({ context }, { status, expectedStatus }) => {
       await send('POST', '/me/delete', { password });
 });
 
-test('a person signs up, saves places, changes the password and deletes the account, with the keyboard only', async ({
+test('a person signs up, changes the password and deletes the account, with the keyboard only', async ({
   page,
   browser,
 }) => {
@@ -27,7 +27,7 @@ test('a person signs up, saves places, changes the password and deletes the acco
   const button = (name: string) =>
     page.getByRole('main').getByRole('button', { name, exact: true });
 
-  await page.goto('/places');
+  await page.goto('/account');
   await page.getByRole('link', { name: 'Make an account' }).press('Enter');
   // The page before also has a box for the email.
   await expect(page.getByRole('heading', { name: 'Make an account' })).toBeVisible();
@@ -41,27 +41,10 @@ test('a person signs up, saves places, changes the password and deletes the acco
   await page.getByLabel('Code from the email').fill(sent);
   await page.getByLabel('Password', { exact: true }).fill(first);
   await page.getByLabel('Password', { exact: true }).press('Enter');
-  await expect(page).toHaveURL(/\/places$/);
-
-  // Without the map. The server finds the area that was chosen.
-  await page.getByLabel('Name of the place').fill('<b>අම්මාගේ</b> 🏡');
-  await page.getByRole('radio', { name: 'Street map' }).focus();
-  await page.keyboard.press('ArrowLeft');
-  await expect(page.getByRole('radio', { name: 'List of areas' })).toBeChecked();
-  await page.getByLabel('Search for an area').fill('Kalmunai North');
-  await page.keyboard.press('Enter');
-  await enter('Save the place');
-  const place = page.locator('.place');
-  await expect(place).toContainText('<b>අම්මාගේ</b> 🏡');
-  await expect(place).toContainText('Kalmunai North');
-  await expect(place).toContainText('The whole area');
-  await expect(page.locator('h1')).toBeFocused();
-  await enter('Change: <b>අම්මාගේ</b> 🏡');
-  await page.getByLabel('Name of the place').fill('Home');
-  await page.getByLabel('Name of the place').press('Enter');
-  await expect(place.getByRole('heading', { level: 2 })).toHaveText('Home');
-  await page.reload();
-  await expect(place.getByRole('heading', { level: 2 })).toHaveText('Home');
+  await expect(page).toHaveURL(/\/warnings$/);
+  const me = page.locator('.me');
+  await page.goto('/account');
+  await expect(me).toContainText(email);
 
   // The same person on a second device.
   const other = await (await browser.newContext()).newPage();
@@ -69,7 +52,9 @@ test('a person signs up, saves places, changes the password and deletes the acco
   await other.getByLabel('Email').fill(email.toUpperCase());
   await other.getByLabel('Password', { exact: true }).fill(first);
   await other.getByLabel('Password', { exact: true }).press('Enter');
-  await expect(other.locator('.place')).toHaveCount(1);
+  await expect(other).toHaveURL(/\/warnings$/);
+  await other.goto('/account');
+  await expect(other.locator('.me')).toContainText(email);
 
   // A new password signs out both, and the old one no longer works.
   await page.goto('/new-password');
@@ -82,7 +67,7 @@ test('a person signs up, saves places, changes the password and deletes the acco
   await expect(page.getByText('Your new password is saved.')).toBeVisible();
   await other.reload();
   await expect(other.getByLabel('Email')).toBeVisible();
-  await expect(other.locator('.place')).toHaveCount(0);
+  await expect(other.locator('.me')).toHaveCount(0);
   await other.context().close();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(first);
@@ -93,21 +78,22 @@ test('a person signs up, saves places, changes the password and deletes the acco
   await page.context().clearCookies();
   await page.getByLabel('Password', { exact: true }).fill(second);
   await button('Sign in').press('Enter');
-  await expect(place).toHaveCount(1);
+  await expect(page).toHaveURL(/\/warnings$/);
 
-  // Sign out: the back button shows no places.
+  // Sign out: the back button does not bring the account back.
   await page.goto('/account');
+  await expect(me).toContainText(email);
   await enter('Sign out');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeFocused();
+  await page.goto('/warnings');
   await page.goBack();
   await expect(page.getByLabel('Email')).toBeVisible();
-  await expect(place).toHaveCount(0);
+  await expect(me).toHaveCount(0);
 
-  await page.goto('/account');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(second);
   await button('Sign in').press('Enter');
-  await expect(place).toHaveCount(1);
+  await expect(page).toHaveURL(/\/warnings$/);
   await page.goto('/account');
   await enter('Delete my account');
   await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
@@ -116,8 +102,8 @@ test('a person signs up, saves places, changes the password and deletes the acco
   await expect(page.getByText('The password is wrong.')).toBeVisible();
   await page.getByLabel('Password', { exact: true }).fill(second);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Your account and your places are deleted.')).toBeVisible();
-  expect((await page.request.get('/api/v1/me/places')).status()).toBe(401);
+  await expect(page.getByText('Your account is deleted.')).toBeVisible();
+  expect((await page.request.get('/api/v1/me/reports')).status()).toBe(401);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(second);
   await button('Sign in').press('Enter');

@@ -27,17 +27,13 @@ export const routes: Routes = [
     data: title('warningTitle'),
     loadComponent: () => import('./pages/warning').then((m) => m.Warning),
   },
-  // The page of phase 1 that only listed the areas.
+  // Pages that are gone: the list of areas of phase 1, and the saved places.
   { path: 'areas', redirectTo: 'warnings' },
+  { path: 'places', redirectTo: 'warnings' },
   {
     path: 'help',
     data: title('helpTitle'),
     loadComponent: () => import('./pages/help').then((m) => m.Help),
-  },
-  {
-    path: 'places',
-    data: title('navPlaces'),
-    loadComponent: () => import('./pages/places').then((m) => m.Places),
   },
   {
     path: 'account',

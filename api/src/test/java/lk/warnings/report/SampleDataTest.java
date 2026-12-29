@@ -97,7 +97,7 @@ class SampleDataTest extends ReportSteps {
     @Test void it_holds_everything_a_demo_needs() throws Exception {
         Loaded loaded = loaded();
         assertEquals(SampleWorld.PEOPLE, loaded.people());
-        assertTrue(loaded.places() > 700 && loaded.warnings() > 500, loaded.toString());
+        assertTrue(loaded.warnings() > 500, loaded.toString());
         List<JsonNode> all = samples();
         assertEquals(loaded.active(), all.size());
         assertTrue(all.size() > 200 && all.size() < 350, "On the map: " + all.size());
@@ -132,23 +132,8 @@ class SampleDataTest extends ReportSteps {
         assertEquals(0, count("""
             (SELECT a.id FROM report a JOIN report b ON b.user_id = a.user_id AND b.posted_at <= a.posted_at AND b.posted_at > a.posted_at - INTERVAL '1' DAY
              WHERE a.sample = 1 GROUP BY a.id HAVING COUNT(*) > 3)"""));
-        assertEquals(0, count("(SELECT user_id FROM place GROUP BY user_id HAVING COUNT(*) > 5)"));
         assertEquals(0, count("report WHERE sample = 1 AND (posted_at > SYSTIMESTAMP OR confirmed_at < posted_at OR ends_at <= posted_at)"));
         assertEquals(0, count("report r JOIN app_user u ON u.id = r.user_id WHERE r.sample = 1 AND r.posted_at < u.created_at"));
-    }
-
-    @Test void one_is_just_inside_and_one_just_outside_3_km_of_a_saved_place() throws Exception {
-        loaded();
-        Visitor v = signedIn(SampleWorld.MAIN);
-        JsonNode home = json(v.send(get("/api/v1/me/places")).andExpect(jsonPath("$[0].reach").value("3"))).get(0);
-        Spot at = new Spot(home.get("latitude").asDouble(), home.get("longitude").asDouble());
-        double inside = 0, outside = 9999;
-        for (JsonNode r : samples()) {
-            if (!r.get("state").asString().equals("CONFIRMED")) continue;
-            double metres = ReportService.metres(at, new Spot(r.get("latitude").asDouble(), r.get("longitude").asDouble()));
-            if (metres <= 3000) inside = Math.max(inside, metres); else outside = Math.min(outside, metres);
-        }
-        assertTrue(inside > 2900 && outside < 3100, inside + " and " + outside);
     }
 
     @Test void the_named_people_can_sign_in_and_show_each_case() throws Exception {
@@ -181,7 +166,7 @@ class SampleDataTest extends ReportSteps {
         assertEquals(0, samples().size());
         assertEquals(first, load());
         assertEquals(first.active(), samples().size());
-        old.send(get("/api/v1/me/places")).andExpect(status().isUnauthorized());
+        old.send(get(MINE)).andExpect(status().isUnauthorized());
     }
 
     @Test void it_refuses_when_there_is_a_real_account_and_changes_nothing() throws Exception {

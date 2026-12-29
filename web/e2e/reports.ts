@@ -13,7 +13,7 @@ export const STATES = ['NEW', 'CONFIRMED', 'DISPUTED', 'CLEARED'] as const;
 
 const MINUTE = 60_000;
 const DEGREE = 111_195;
-/** In Kaduwela, where the places of the tests are too. */
+/** In Kaduwela. */
 export const HOME = { latitude: 6.9, longitude: 79.98 };
 const iso = (at: number) => new Date(at).toISOString();
 

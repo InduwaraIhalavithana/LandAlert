@@ -36,22 +36,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/me/places/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["changePlace"];
-        post?: never;
-        delete: operations["deletePlace"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/me/flags/{report}": {
         parameters: {
             query?: never;
@@ -68,22 +52,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/me/device": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["device"];
-        put: operations["turnOn"];
-        post?: never;
-        delete: operations["turnOff"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/admin/reports/{id}/hidden": {
         parameters: {
             query?: never;
@@ -93,22 +61,6 @@ export interface paths {
         };
         get?: never;
         put: operations["hide"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/reports/{id}/alert": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["alert"];
-        put: operations["approve"];
         post?: never;
         delete?: never;
         options?: never;
@@ -158,22 +110,6 @@ export interface paths {
         get: operations["myReports"];
         put?: never;
         post: operations["postReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/me/places": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["places"];
-        put?: never;
-        post: operations["addPlace"];
         delete?: never;
         options?: never;
         head?: never;
@@ -356,22 +292,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/failed-sends": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["failed"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/admin/blocked": {
         parameters: {
             query?: never;
@@ -460,29 +380,6 @@ export interface components {
             vote?: "SEEN" | "NOT_TRUE" | "CLEARED";
             counts?: boolean;
         };
-        PlaceChange: {
-            name: string;
-            reach: string;
-            off?: string[];
-        };
-        Place: {
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            /** Format: double */
-            latitude?: number;
-            /** Format: double */
-            longitude?: number;
-            reach?: string;
-            areas?: string[];
-            off?: string[];
-        };
-        NewDevice: {
-            endpoint: string;
-            p256dh: string;
-            auth: string;
-            language: string;
-        };
         Hiding: {
             /** @enum {string} */
             reason: "FAKE" | "MISTAKE";
@@ -517,14 +414,6 @@ export interface components {
         MyReport: {
             /** Format: int64 */
             id?: number;
-        };
-        NewPlace: {
-            name: string;
-            /** Format: double */
-            latitude: number;
-            /** Format: double */
-            longitude: number;
-            reach: string;
         };
         Deletion: {
             password: string;
@@ -575,11 +464,6 @@ export interface components {
             /** Format: date-time */
             givenAt?: string;
         };
-        Device: {
-            key?: string;
-            endpoint?: string;
-            language?: string;
-        };
         Division: {
             code?: string;
             districtCode?: string;
@@ -625,10 +509,6 @@ export interface components {
             reports?: components["schemas"]["Review"][];
             more?: boolean;
         };
-        AlertAbout: {
-            /** @enum {string} */
-            state: "SENT" | "POSSIBLE" | "NOT_POSSIBLE";
-        };
         LogEntry: {
             /** Format: int64 */
             id?: number;
@@ -642,25 +522,6 @@ export interface components {
         };
         LogPage: {
             entries?: components["schemas"]["LogEntry"][];
-            more?: boolean;
-        };
-        Failed: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            report?: number;
-            type?: string;
-            /** @enum {string} */
-            kind?: "WARNING" | "CLEARED" | "HIDDEN";
-            /** Format: date-time */
-            doneAt?: string;
-            /** Format: int32 */
-            tries?: number;
-            /** Format: int32 */
-            answer?: number;
-        };
-        FailedPage: {
-            sends?: components["schemas"]["Failed"][];
             more?: boolean;
         };
         Blocked: {
@@ -728,52 +589,6 @@ export interface operations {
             };
         };
     };
-    changePlace: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlaceChange"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Place"];
-                };
-            };
-        };
-    };
-    deletePlace: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     flag: {
         parameters: {
             query?: never;
@@ -781,66 +596,6 @@ export interface operations {
             path: {
                 report: number;
             };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    device: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Device"];
-                };
-            };
-        };
-    };
-    turnOn: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NewDevice"];
-            };
-        };
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    turnOff: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -868,48 +623,6 @@ export interface operations {
                 "application/json": components["schemas"]["Hiding"];
             };
         };
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    alert: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AlertAbout"];
-                };
-            };
-        };
-    };
-    approve: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {
@@ -1044,50 +757,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyReport"];
-                };
-            };
-        };
-    };
-    places: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Place"][];
-                };
-            };
-        };
-    };
-    addPlace: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NewPlace"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Place"];
                 };
             };
         };
@@ -1325,28 +994,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogPage"];
-                };
-            };
-        };
-    };
-    failed: {
-        parameters: {
-            query?: {
-                before?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FailedPage"];
                 };
             };
         };

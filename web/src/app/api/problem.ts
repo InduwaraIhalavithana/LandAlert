@@ -7,8 +7,6 @@ export interface Problem {
   count?: number;
 }
 
-export const NAME_LENGTH = 40;
-
 /** Every reason word of the server (Refused.java) with its text. problem.spec.ts fails when one is missing. */
 export const REASONS: Record<string, Problem> = {
   WRONG_CODE: { text: 'wrongCode' },
@@ -20,11 +18,7 @@ export const REASONS: Record<string, Problem> = {
   BAD_TOKEN: { text: 'failed' },
   NOT_ADMIN: { text: 'adminOnly' },
   ADMIN_STAYS: { text: 'adminStays' },
-  BAD_NAME: { text: 'badName', count: NAME_LENGTH },
-  NAME_TAKEN: { text: 'nameTaken' },
-  NO_PLACE: { text: 'noPlace' },
   OUTSIDE: { text: 'outside' },
-  PLACES_FULL: { text: 'placesFull' },
   TOO_FAR: { text: 'tooFar' },
   SAME_NEARBY: { text: 'sameNearby' },
   NO_REPORT: { text: 'noReport' },
@@ -34,8 +28,6 @@ export const REASONS: Record<string, Problem> = {
   BLOCKED: { text: 'blocked' },
   REPORT_HIDDEN: { text: 'reportHidden' },
   NOT_BLOCKED: { text: 'notBlocked' },
-  BAD_DEVICE: { text: 'badDevice' },
-  NO_ALERT: { text: 'noAlert' },
 };
 
 export function reasonOf(error: unknown): string | undefined {

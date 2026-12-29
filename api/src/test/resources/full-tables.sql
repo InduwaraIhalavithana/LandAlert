@@ -1,17 +1,10 @@
--- Fills the tables to see whether the queries stay fast: {people} people, 5 places and 10 warnings each, 3 votes on each warning.
+-- Fills the tables to see whether the queries stay fast: {people} people, 10 warnings each, 3 votes on each warning.
 -- {active} of 100 warnings are still active. Straight into the tables and not through report_rules, so only the sizes are realistic.
 -- Everything is marked as a sample, so removing the sample data removes it. Only for a throwaway database.
 BEGIN
   DBMS_RANDOM.SEED(117);
   INSERT INTO app_user (email, password_hash, created_at, sample)
   SELECT 'load' || LEVEL || '@example.com', 'none', SYSTIMESTAMP - 60, 1 FROM dual CONNECT BY LEVEL <= {people};
-
-  INSERT INTO place (user_id, name, latitude, longitude, reach_km)
-  SELECT u.id, 'Place ' || n.n, ROUND(DBMS_RANDOM.VALUE(6.5, 9), 2), ROUND(DBMS_RANDOM.VALUE(80, 81), 2), 3
-  FROM app_user u CROSS JOIN (SELECT LEVEL AS n FROM dual CONNECT BY LEVEL <= 5) n WHERE u.email LIKE 'load%';
-  INSERT INTO place_area (place_id, division_code)
-  SELECT p.id, d.code FROM (SELECT id, MOD(ROWNUM, 340) AS n FROM place WHERE name LIKE 'Place %') p
-  JOIN (SELECT code, ROW_NUMBER() OVER (ORDER BY code) - 1 AS n FROM division) d ON d.n = p.n;
 
   -- The ended ones ended at some moment of the last 28 days, one in fifty was flagged, one in fifty hidden.
   INSERT INTO report (type_code, user_id, latitude, longitude, posted_at, confirmations, last_confirmed_at, confirmed_at, ends_at, flagged_at, hidden_at, hidden_reason, sample)
