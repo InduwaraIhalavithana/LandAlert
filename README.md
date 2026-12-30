@@ -9,6 +9,8 @@ Disaster warnings from the community in Sri Lanka, in Sinhala, Tamil and English
 confirm, everyone can read it. A student project that runs on one computer. **The warnings are not official.
 In danger, call 117.**
 
+**Demo video:** [watch the walkthrough on LinkedIn](https://lnkd.in/p/gw75mq8S)
+
 <p align="center">
   <img src="docs/screenshots/warnings.jpg" alt="Warnings: all active ones on a map of Sri Lanka and as a list, in dark mode" width="49%">
   <img src="docs/screenshots/warning.jpg" alt="One warning: a confirmed flood, when it ends, what to do and who to call" width="49%">
