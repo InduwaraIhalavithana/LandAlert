@@ -1,5 +1,14 @@
 # Changelog
 
+## Phase 7: small fixes (2026-12-30)
+
+- When many people post or vote in the same moment, one new reading of the list serves all of them. Before, each of them had the whole list read again. Everybody still
+  sees the own change at once.
+- The list of warnings is also made once for all visitors who wait for it, and no longer once for each. With thousands of warnings it now opens much faster while
+  others post and vote.
+- "To check": a warning or a comment whose reporters deleted their accounts no longer says "Reports 0". It stays in the list.
+- Oracle gets up to 60 seconds to close when the site stops. Docker cut it off after 10.
+
 ## Simpler version, step 5: texts and the whole journey (2026-12-29)
 
 - Help, Privacy and the sign-in pages now name everything an account is for, "Notify me" too, and say what is deleted with it and what the email address is used for.
