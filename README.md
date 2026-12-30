@@ -9,11 +9,29 @@ Disaster warnings from the community in Sri Lanka, in Sinhala, Tamil and English
 confirm, everyone can read it. A student project that runs on one computer. **The warnings are not official.
 In danger, call 117.**
 
+<p align="center">
+  <img src="docs/screenshots/warnings.jpg" alt="Warnings: all active ones on a map of Sri Lanka and as a list, in dark mode" width="49%">
+  <img src="docs/screenshots/warning.jpg" alt="One warning: a confirmed flood, when it ends, what to do and who to call" width="49%">
+</p>
+
 **State:** a simple community site, built and tested on one computer. It has no saved places, no browser alerts and never uses a person's location.
 The site opens in three languages with light and dark themes and shows the 340 Divisional Secretariat divisions
 from its database. A person can make an account, set a new password and delete everything again. Everyone can see the warnings on a map and as a list, for the whole
 country or one area, and people with an account can post with a pin on the street map, vote, write comments and get an email when a warning changes ("Notify me"). The admin checks reported and disputed warnings and reported comments, hides or deletes bad
 ones, and blocks and unblocks people.
+
+## Pictures
+
+Everything in them is made up. The wide ones show the site in Chrome, the last one at the width of a phone.
+
+<p align="center">
+  <img src="docs/screenshots/home.jpg" alt="Home page with the search for an area" width="49%">
+  <img src="docs/screenshots/post.jpg" alt="Post a warning: choose the type and set the pin on the street map" width="49%">
+  <img src="docs/screenshots/votes-and-comments.jpg" alt="Votes, Notify me, and comments that show Member 1 and Member 2, no names" width="49%">
+  <img src="docs/screenshots/sinhala.jpg" alt="The warnings page in Sinhala" width="49%">
+  <img src="docs/screenshots/help.jpg" alt="Help page with emergency numbers and questions" width="49%">
+  <img src="docs/screenshots/phone.jpg" alt="One warning at phone width" width="17%">
+</p>
 
 ## Run it (Windows)
 
@@ -30,7 +48,7 @@ There is no reset by mail. To use another address, add `ADMIN_EMAIL=` with it to
 Every mail the site sends, such as the code for a new account, stays on this computer, in the test inbox at <http://localhost:8303>. None reaches
 a real address. The street map needs the internet, and nobody can post without that map. The rest works without.
 
-**Sample data:** double-click `load-sample-data.bat` while the site runs. It loads 300 made-up people and 563 warnings from all 25 districts, about 300 of them
+**Sample data:** double-click `load-sample-data.bat` while the site runs. It loads 300 made-up people and about 560 warnings from all 25 districts, about 300 of them
 active, with times counted back from now. They end after 3 to 6 hours like real ones, so load again shortly before a demo. Loading replaces the older samples and
 is refused when the database has any account besides the admin and the samples. The same file removes them. Each is marked "Sample" on every page.
 Sign in with the `SAMPLE_PASSWORD` in your `.env` as `nimal@example.com` (one own warning in Kandy, and a damaged building near it that needs one more confirmation),
@@ -52,7 +70,7 @@ browser -> web (nginx, :8300) -> /api -> api (Spring Boot, :8301) -> oracle (:83
 | `web/` | Angular. Texts in `src/app/i18n`, colours and sizes in `src/styles/tokens.css` |
 | `database/` | Runs once on a new database: makes the API's own limited account |
 | `fixtures/` | The divisions: names, shapes, other spellings |
-| `docs/` | The logo for this page |
+| `docs/` | The logo and the pictures for this page |
 | `scripts/` | Make the division migration, the map, the logo and the small fonts of the language buttons; checks used by the launchers and CI |
 
 Rules worth knowing:
@@ -81,6 +99,7 @@ Rules worth knowing:
 - **The pages share one list** (`web/src/app/api/reports.ts`), read again every 30 seconds while someone looks. It stays when the server fails, and goes by the server's clock,
   because the one of a phone can be wrong.
 - **The public list is written and zipped once** for each reading and sent to everyone as it is. Doing it for each visitor was the first thing to become slow.
+  When many people post or vote at the same moment, they share one new reading, which starts after their changes were saved.
 - **Sample data** is a program of its own in the API's image (`SampleData`), which signs in as the owner of the tables. The site has no address for it. It plays
   made-up posts, votes and comments through `report_rules` and then moves their times back. What a sample person posts by hand is marked as a sample too.
 - **The street map** ([Leaflet](https://leafletjs.com) with pictures from OpenStreetMap) loads only when it is chosen, because OpenStreetMap then sees the
@@ -108,6 +127,23 @@ Needs Java 17 and Node 22. The tests start their own throwaway Oracle, so **stop
 | Mail and database stopped and back (site running, about a minute) | `web/` | `npm run e2e:stop`, alone: it stops the site's own containers for a moment |
 | Before a commit | project folder | `bash scripts/check-repo.sh` |
 
+## Measured, and not checked
+
+All on one computer, with made-up people and warnings (2026-12-30). There is no live site.
+
+| What | Result |
+|---|---|
+| Speed of the API: 50 people post and vote while 50 others read, about 4,000 active warnings | 95 of 100 requests under 145 ms. The target was 300 |
+| The same without any pause between requests | Target missed: posts 2 to 2.5 s, votes about 0.6 s, the list about 0.4 s. Nothing failed |
+| Main content on a simulated slow phone (Lighthouse), about 300 active warnings | Home 2.1 to 2.2 s. Most other pages 2.6 to 3.1 s, over the target of 2.5 |
+| Backup put back into an empty database (301 people, 625 warnings) | About 3.5 minutes, with the same contents |
+| Tests | 196 for the API, 828 for the web code, 232 in the browser, all green |
+| Accessibility | Lighthouse 100 on all pages measured; axe finds nothing in the browser tests, in three languages |
+| Browsers | Chrome and Edge |
+
+**Not checked:** a screen reader, a real phone, real 200% zoom, Firefox, Safari, the speed of pages while signed in, and a run of many hours.
+**Nothing makes a backup by itself.** Before the site ever goes live it needs a daily one.
+
 ## Sources and licences
 
 The code is under the [MIT licence](LICENSE). The photos, fonts and area data are not: they keep their own licences, below.
@@ -115,6 +151,8 @@ The code is under the [MIT licence](LICENSE). The photos, fonts and area data ar
 Area names and shapes: [lk_admin_regions](https://github.com/nuuuwan/lk_admin_regions) (MIT). Fonts: Noto Sans (SIL Open Font License);
 `web/src/styles/fonts/name-*.woff2` are cut-down copies of it, with only a few letters, under the same licence.
 Street map: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (data under ODbL), shown with [Leaflet](https://leafletjs.com) (BSD 2-Clause).
+
+The street map in `docs/screenshots/post.jpg` is © OpenStreetMap contributors too. The home page picture there shows one of the photos below.
 
 Photos, cropped and with changed colours. They keep their own licence; the two CC BY-SA ones stay CC BY-SA 4.0 in our copies too.
 
@@ -129,4 +167,4 @@ Photos, cropped and with changed colours. They keep their own licence; the two C
 | `ella-rock` | [Ella Rock](https://commons.wikimedia.org/wiki/File:Ella,_Sri_Lanka,_Ella_rock.jpg) | Vyacheslav Argenberg | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `knuckles` | [Knuckles mountains](https://commons.wikimedia.org/wiki/File:Knuckles_5.jpg) | Javith Dulnita | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
-What was learned about the area data and Oracle: [FINDINGS.md](FINDINGS.md). Changes: [CHANGELOG.md](CHANGELOG.md).
+What was learned about the area data, Oracle, speed and backups: [FINDINGS.md](FINDINGS.md). Changes: [CHANGELOG.md](CHANGELOG.md).

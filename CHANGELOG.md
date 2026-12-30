@@ -8,6 +8,7 @@
   others post and vote.
 - "To check": a warning or a comment whose reporters deleted their accounts no longer says "Reports 0". It stays in the list.
 - Oracle gets up to 60 seconds to close when the site stops. Docker cut it off after 10.
+- README and [FINDINGS](FINDINGS.md) say what was measured, what missed its target and what was not checked. The README has pictures of the site.
 
 ## Simpler version, step 5: texts and the whole journey (2026-12-29)
 
