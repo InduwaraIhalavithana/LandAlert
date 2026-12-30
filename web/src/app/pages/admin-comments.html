@@ -23,10 +23,12 @@
             <time [attr.datetime]="c.postedAt">{{ times.short(c.postedAt, reports.now()) }}</time>
           </dd>
         </div>
-        <div>
-          <dt>{{ t().factReports }}</dt>
-          <dd>{{ i18n.count('{count}', c.flags) }}</dd>
-        </div>
+        @if (c.flags) {
+          <div>
+            <dt>{{ t().factReports }}</dt>
+            <dd>{{ i18n.count('{count}', c.flags) }}</dd>
+          </div>
+        }
         <div>
           <dt>{{ t().commentOn }}</dt>
           <dd>

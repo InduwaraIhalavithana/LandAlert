@@ -27,10 +27,11 @@ class ReportBoard {
     /** {@code live} is false when the reports could not be read for a while: the page must then say how old they are. */
     record ReportList(Instant asOf, boolean live, List<Report> reports) {}
 
-    /** The list as it is sent, plain and zipped. Good from {@code from} until {@code until}, when a report ends or the list becomes old. */
-    record Answer(Known known, Instant from, Instant until, byte[] plain, byte[] zipped) {}
+    /** The list as it is sent, plain and zipped. Good until {@code until}, when a report ends or the list becomes old. */
+    record Answer(Known known, Instant until, byte[] plain, byte[] zipped) {}
 
-    record Known(Instant asOf, List<Report> reports) {}
+    /** {@code number}: a higher one was read later. */
+    record Known(long number, Instant asOf, List<Report> reports) {}
 
     private static final Logger LOG = LoggerFactory.getLogger(ReportBoard.class);
     static final Duration OLD = Duration.ofSeconds(20);
@@ -41,6 +42,9 @@ class ReportBoard {
     private volatile Known known;
     private volatile Answer answer;
     private volatile boolean down;
+    /** Readings are numbered. Both change only under {@code reading}. */
+    private volatile long started;
+    private long finished;
 
     ReportBoard(ReportRepository repository, JsonMapper json) {
         this.repository = repository;
@@ -65,22 +69,24 @@ class ReportBoard {
 
     /** The same for everyone, so it is written and zipped once and not for each visitor. That was the slowest part with thousands of reports. */
     Answer answer(Instant now) {
-        Known k = last();
+        long wanted = last().number();
         Answer a = answer;
-        if (fits(a, k, now)) return a;
+        if (fits(a, wanted, now)) return a;
+        // Who waits here takes the list that was made meanwhile, if it is not older than what they came for. Else everybody would make it again.
         synchronized (this) {
-            if (fits(answer, k, now)) return answer;
+            if (fits(answer, wanted, now)) return answer;
+            Known k = last();
             ReportList list = list(k, now);
             Instant until = list.live() ? k.asOf().plus(OLD) : Instant.MAX;
             for (Report r : list.reports()) if (r.endsAt().isBefore(until)) until = r.endsAt();
             byte[] plain = json.writeValueAsBytes(list);
-            answer = new Answer(k, now, until, plain, zipped(plain));
+            answer = new Answer(k, until, plain, zipped(plain));
             return answer;
         }
     }
 
-    private static boolean fits(Answer a, Known k, Instant now) {
-        return a != null && a.known() == k && !now.isBefore(a.from()) && now.isBefore(a.until());
+    private static boolean fits(Answer a, long wanted, Instant now) {
+        return a != null && a.known().number() >= wanted && now.isBefore(a.until());
     }
 
     private static byte[] zipped(byte[] plain) {
@@ -112,8 +118,12 @@ class ReportBoard {
         }
     }
 
-    /** One at a time, so an older answer never replaces a newer one. Does not queue behind a database that is stuck. */
+    /**
+     * One at a time, so an older answer never replaces a newer one. Does not queue behind a database that is stuck.
+     * Everyone who waits meanwhile shares the next reading. The one under way is not enough: it may have started before their change was saved.
+     */
     private void read() {
+        long before = started;
         try {
             if (!reading.tryLock(2, TimeUnit.SECONDS)) return;
         } catch (InterruptedException e) {
@@ -121,8 +131,12 @@ class ReportBoard {
             return;
         }
         try {
+            if (finished > before) return;
+            long number = started + 1;
             Instant start = Instant.now();
-            known = new Known(start, List.copyOf(repository.active()));
+            started = number;
+            known = new Known(number, start, List.copyOf(repository.active()));
+            finished = number;
             // Here and not in keepUp: a change can be the first to get through, and the next failure must be logged again.
             if (down) LOG.info("The reports can be read again");
             down = false;

@@ -322,6 +322,25 @@ test('a card says who, what, when and how often, and never an email address', as
   expect(await page.locator('.adm-cards').innerText()).not.toContain('@');
 });
 
+/** The mark stays when the account that reported it is deleted: the report can still be right. */
+test('a reported warning or comment without any report left shows no number 0', async ({
+  page,
+}) => {
+  await fake(page, [review(7, { flags: 0 }), review(6)], [comment(9, { flags: 0 }), comment(8)]);
+  const facts = (id: number) =>
+    card(page, id)
+      .locator('dt')
+      .filter({ hasText: /^Reports$/ });
+  await page.goto('/admin');
+  await expect(card(page, 7).locator('.state')).toHaveText(['Reported']);
+  await expect(facts(6)).toHaveCount(1);
+  await expect(facts(7)).toHaveCount(0);
+  await page.goto('/admin?view=comments');
+  await expect(card(page, 9)).toContainText('Rude words 9');
+  await expect(facts(8)).toHaveCount(1);
+  await expect(facts(9)).toHaveCount(0);
+});
+
 test('without the names of the areas their codes are shown', async ({ page }) => {
   await fake(page, [review(7)]);
   await page.route('**/api/v1/divisions', (route) => route.fulfill({ status: 503 }));

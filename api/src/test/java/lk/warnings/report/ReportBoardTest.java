@@ -12,10 +12,16 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.AbstractList;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.GZIPInputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -125,5 +131,116 @@ class ReportBoardTest {
         }
         stuck.get(5, TimeUnit.SECONDS);
         assertEquals(List.of(), board.at(now).reports());
+    }
+
+    /** Reading the list as the database does it: what is saved when the reading starts. The first reading then waits for {@code go}. */
+    private void readsSlowly(List<Report> saved, CountDownLatch asked, CountDownLatch go, boolean secondFails) {
+        AtomicInteger readings = new AtomicInteger();
+        when(repository.active()).thenAnswer(i -> {
+            int reading = readings.incrementAndGet();
+            List<Report> found = List.copyOf(saved);
+            if (reading == 1) {
+                asked.countDown();
+                go.await();
+            }
+            if (reading == 2 && secondFails) throw new DataAccessResourceFailureException("down");
+            return found;
+        });
+    }
+
+    /** Several people save something while the list is being read; returns when all of them are waiting. */
+    private List<Thread> changesDuringAReading(int people, List<Report> saved, CountDownLatch asked) throws Exception {
+        List<Thread> waiting = new ArrayList<>();
+        waiting.add(new Thread(board::keepUp));
+        waiting.get(0).start();
+        assertTrue(asked.await(5, TimeUnit.SECONDS));
+        for (int i = 0; i < people; i++) {
+            long id = 100 + i;
+            saved.add(ending(id, Duration.ofHours(2)));
+            Thread person = new Thread(() -> {
+                board.changed();
+                if (board.at(now).reports().stream().noneMatch(r -> r.id() == id)) missing.incrementAndGet();
+            });
+            person.start();
+            waiting.add(person);
+        }
+        for (Thread t : waiting.subList(1, waiting.size()))
+            for (int i = 0; i < 1000 && t.getState() != Thread.State.TIMED_WAITING; i++) Thread.sleep(1);
+        assertTrue(waiting.stream().skip(1).allMatch(t -> t.getState() == Thread.State.TIMED_WAITING), "All of them wait");
+        return waiting;
+    }
+
+    private final AtomicInteger missing = new AtomicInteger();
+
+    /** The reading that is under way started before their change was saved, so it is not enough. One new reading is, for all of them. */
+    @Test void changes_at_the_same_time_share_one_reading_and_each_person_sees_the_own_change() throws Exception {
+        List<Report> saved = new CopyOnWriteArrayList<>();
+        CountDownLatch asked = new CountDownLatch(1), go = new CountDownLatch(1);
+        readsSlowly(saved, asked, go, false);
+        List<Thread> all = changesDuringAReading(20, saved, asked);
+        go.countDown();
+        for (Thread t : all) t.join(5000);
+        assertEquals(0, missing.get(), "People who do not see what they just saved");
+        verify(repository, times(2)).active();
+    }
+
+    @Test void a_shared_reading_that_fails_is_done_again_by_the_next_person() throws Exception {
+        List<Report> saved = new CopyOnWriteArrayList<>();
+        CountDownLatch asked = new CountDownLatch(1), go = new CountDownLatch(1);
+        readsSlowly(saved, asked, go, true);
+        List<Thread> all = changesDuringAReading(5, saved, asked);
+        go.countDown();
+        for (Thread t : all) t.join(5000);
+        assertEquals(5, board.at(now).reports().size());
+        verify(repository, times(3)).active();
+    }
+
+    /** While the list is being made, others change something and ask for it. One new list is enough for all of them, but the one being made is not. */
+    @Test void visitors_who_wait_share_one_new_list_and_it_is_never_older_than_what_they_came_for() throws Exception {
+        CountDownLatch making = new CountDownLatch(1), go = new CountDownLatch(1);
+        AtomicInteger made = new AtomicInteger();
+        List<String> slow = new AbstractList<>() {
+            @Override public int size() {
+                return 1;
+            }
+
+            @Override public String get(int i) {
+                making.countDown();
+                try {
+                    go.await();
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+                if (made.incrementAndGet() > 1) board.changed();   // as in real use: somebody votes while each list is being made
+                return "LK-1103";
+            }
+        };
+        List<Report> saved = new CopyOnWriteArrayList<>();
+        saved.add(new Report(1, Report.Type.FLOOD, 7, 80, slow, Report.State.NEW, 0, now.minusSeconds(60), null, now.plusSeconds(7200), false));
+        when(repository.active()).thenAnswer(i -> List.copyOf(saved));
+        board.keepUp();
+        List<Thread> visitors = new ArrayList<>();
+        visitors.add(new Thread(() -> board.answer(now)));
+        visitors.get(0).start();
+        assertTrue(making.await(5, TimeUnit.SECONDS));
+        Set<ReportBoard.Answer> lists = ConcurrentHashMap.newKeySet();
+        for (int i = 0; i < 20; i++) {
+            long id = 100 + i;
+            saved.add(ending(id, Duration.ofHours(2)));
+            board.changed();
+            Thread visitor = new Thread(() -> {
+                var got = board.answer(now);
+                lists.add(got);
+                if (!new String(got.plain(), StandardCharsets.UTF_8).contains("\"id\":" + id + ",")) missing.incrementAndGet();
+            });
+            visitor.start();
+            for (int wait = 0; wait < 1000 && visitor.getState() != Thread.State.BLOCKED; wait++) Thread.sleep(1);
+            assertEquals(Thread.State.BLOCKED, visitor.getState(), "It waits");
+            visitors.add(visitor);
+        }
+        go.countDown();
+        for (Thread t : visitors) t.join(5000);
+        assertEquals(0, missing.get(), "Visitors who got a list without the newest change");
+        assertEquals(1, lists.size(), "New lists made for 20 visitors");
     }
 }
