@@ -5,12 +5,11 @@
 
 # LandAlert
 
-Disaster warnings from people in your area of Sri Lanka, in Sinhala, Tamil and English: one person posts, others
+Disaster warnings from the community in Sri Lanka, in Sinhala, Tamil and English: one person posts, others
 confirm, everyone can read it. A student project that runs on one computer. **The warnings are not official.
 In danger, call 117.**
 
-**State:** foundations, accounts, admin and community warnings are built. The site is now being made simpler: saved places, browser alerts and
-everything that needed a person's location were taken out, comments and emails about a warning came in.
+**State:** a simple community site, built and tested on one computer. It has no saved places, no browser alerts and never uses a person's location.
 The site opens in three languages with light and dark themes and shows the 340 Divisional Secretariat divisions
 from its database. A person can make an account, set a new password and delete everything again. Everyone can see the warnings on a map and as a list, for the whole
 country or one area, and people with an account can post with a pin on the street map, vote, write comments and get an email when a warning changes ("Notify me"). The admin checks reported and disputed warnings and reported comments, hides or deletes bad

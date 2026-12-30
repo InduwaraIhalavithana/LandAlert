@@ -18,6 +18,34 @@ export async function code(context: BrowserContext, email: string, mails: number
   return found;
 }
 
+/** All mails to this address, the newest first. */
+async function inbox(context: BrowserContext, email: string) {
+  const answer = await context.request.get(`${INBOX}/api/v1/search?query=to:${email}`);
+  return ((await answer.json()) as { messages: { ID: string; Subject: string }[] }).messages;
+}
+
+export const subjects = async (context: BrowserContext, email: string) =>
+  (await inbox(context, email)).map((m) => m.Subject);
+
+/** Waits for the mail with exactly this subject and gives its text. "Notify me" looks for news only once a minute. */
+export async function mailText(context: BrowserContext, email: string, subject: string) {
+  await expect.poll(() => subjects(context, email), { timeout: 90_000 }).toContain(subject);
+  const id = (await inbox(context, email)).find((m) => m.Subject === subject)?.ID;
+  const answer = await context.request.get(`${INBOX}/api/v1/message/${id}`);
+  return ((await answer.json()) as { Text: string }).Text;
+}
+
+/** The page of the site that a mail links to. */
+export const linkIn = (text: string) => new URL(/https?:\S+/.exec(text)?.[0] ?? '').pathname;
+
+/** Deletes an account that a test made on the page and could not delete there. The sample data is refused while there is one. */
+export async function cleanUp(context: BrowserContext, email: string, passwords: string[]) {
+  const send = await sender(context);
+  for (const password of passwords)
+    if ((await send('POST', '/session', { email, password })).ok())
+      await send('POST', '/me/delete', { password });
+}
+
 /** Sends as our own page does: with the cookies of this browser context and the anti-forgery header. */
 export async function sender(context: BrowserContext) {
   const send = async (method: string, path: string, data?: object): Promise<APIResponse> => {

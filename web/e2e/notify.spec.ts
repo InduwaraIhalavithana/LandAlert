@@ -1,11 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { LANGUAGES, THEMES, WCAG, WIDTHS, choose, expect, troubles, wide } from './base';
-import { test } from './people';
+import { linkIn, mailText, subjects, test } from './people';
 import { type Report, fakeReports, report } from './reports';
 
 type Answer = Parameters<Route['fulfill']>[0];
-const INBOX = process.env['MAIL_URL'] ?? 'http://127.0.0.1:8303';
 const refusal = (status: number, reason: string, headers = {}): Answer => ({
   status,
   json: { reason, detail: 'English text of the server' },
@@ -221,21 +220,11 @@ test('a real person presses it, three confirm, and one email comes', async ({
     const answer = await voter.send('PUT', `/me/votes/${id}`, { vote: 'SEEN' });
     expect(answer.status()).toBe(200);
   }
-  const mails = async () => {
-    const found = await context.request.get(`${INBOX}/api/v1/search?query=to:${email}`);
-    return ((await found.json()) as { messages: { ID: string; Subject: string }[] }).messages;
-  };
+  const area = await page.locator('.one-area').innerText();
+  const text = await mailText(context, email, `Fallen tree or power line in ${area}: confirmed`);
   // The first is the code for signing up.
-  await expect.poll(async () => (await mails()).length, { timeout: 90_000 }).toBe(2);
-  const [mail] = await mails();
-  expect(mail?.Subject).toMatch(/^Fallen tree or power line in .+: confirmed$/);
-  const text = (await (
-    await context.request.get(`${INBOX}/api/v1/message/${mail?.ID}`)
-  ).json()) as {
-    Text: string;
-  };
-  const link = /https?:\S+/.exec(text.Text)?.[0] ?? '';
-  expect(new URL(link).pathname).toBe(`/warnings/${id}`);
-  await page.goto(new URL(link).pathname);
+  expect(await subjects(context, email)).toHaveLength(2);
+  expect(linkIn(text)).toBe(`/warnings/${id}`);
+  await page.goto(linkIn(text));
   await expect(page.locator('.one-state .state')).toContainText('Confirmed');
 });

@@ -1,5 +1,5 @@
 import { expect, test } from './base';
-import { code, sender } from './people';
+import { cleanUp, code } from './people';
 
 // Uses the real server and its test inbox. Nothing is recorded, because passwords are typed.
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
@@ -8,10 +8,7 @@ test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 let mine = { email: '', passwords: [''] };
 test.afterEach(async ({ context }, { status, expectedStatus }) => {
   if (status === expectedStatus) return;
-  const send = await sender(context);
-  for (const password of mine.passwords)
-    if ((await send('POST', '/session', { email: mine.email, password })).ok())
-      await send('POST', '/me/delete', { password });
+  await cleanUp(context, mine.email, mine.passwords);
 });
 
 test('a person signs up, changes the password and deletes the account, with the keyboard only', async ({
