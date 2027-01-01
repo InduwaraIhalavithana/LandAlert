@@ -1060,7 +1060,7 @@ public final class DistributionInstaller {
         }
         PasswordAuthentication fallback = null;
         for (int i = 0; i < tokens.size(); ) {
-            String token = tokens.get(i++);
+            String token = tokens.get(i++); // allow-secret: a variable read from ~/.netrc, not a value
             boolean machine = "machine".equals(token);
             if (!machine && !"default".equals(token)) {
                 continue;
@@ -1073,7 +1073,7 @@ public final class DistributionInstaller {
                 if ("login".equals(key)) {
                     login = tokens.get(i++);
                 } else if ("password".equals(key)) {
-                    password = tokens.get(i++);
+                    password = tokens.get(i++); // allow-secret: a variable read from ~/.netrc, not a value
                 } else if ("account".equals(key) || "macdef".equals(key)) {
                     i++;
                 }
