@@ -5,59 +5,36 @@
 
 # LandAlert
 
-Disaster warnings from the community in Sri Lanka, in Sinhala, Tamil and English: one person posts, others
-confirm, everyone can read it. A student project that runs on one computer. **The warnings are not official.
-In danger, call 117.**
+Community disaster warnings for Sri Lanka in Sinhala, Tamil and English: one person posts, others confirm, everyone can read. A student project that runs on one computer. **The warnings are not official. In danger, call 117.**
 
-**Demo video:** [watch the walkthrough on LinkedIn](https://lnkd.in/p/gw75mq8S)
+**[Demo video](https://lnkd.in/p/gw75mq8S)** · **[What was measured](#measured-and-not-checked)** · **[Findings](FINDINGS.md)** · **[Changes](CHANGELOG.md)**
 
 <p align="center">
   <img src="docs/screenshots/warnings.jpg" alt="Warnings: all active ones on a map of Sri Lanka and as a list, in dark mode" width="49%">
   <img src="docs/screenshots/warning.jpg" alt="One warning: a confirmed flood, when it ends, what to do and who to call" width="49%">
-</p>
-
-**State:** a simple community site, built and tested on one computer. It has no saved places, no browser alerts and never uses a person's location.
-The site opens in three languages with light and dark themes and shows the 340 Divisional Secretariat divisions
-from its database. A person can make an account, set a new password and delete everything again. Everyone can see the warnings on a map and as a list, for the whole
-country or one area, and people with an account can post with a pin on the street map, vote, write comments and get an email when a warning changes ("Notify me"). The admin checks reported and disputed warnings and reported comments, hides or deletes bad
-ones, and blocks and unblocks people.
-
-## Pictures
-
-Everything in them is made up. The wide ones show the site in Chrome, the last one at the width of a phone.
-
-<p align="center">
-  <img src="docs/screenshots/home.jpg" alt="Home page with the search for an area" width="49%">
   <img src="docs/screenshots/post.jpg" alt="Post a warning: choose the type and set the pin on the street map" width="49%">
-  <img src="docs/screenshots/votes-and-comments.jpg" alt="Votes, Notify me, and comments that show Member 1 and Member 2, no names" width="49%">
   <img src="docs/screenshots/sinhala.jpg" alt="The warnings page in Sinhala" width="49%">
-  <img src="docs/screenshots/help.jpg" alt="Help page with emergency numbers and questions" width="49%">
-  <img src="docs/screenshots/phone.jpg" alt="One warning at phone width" width="17%">
 </p>
 
-## Run it (Windows)
+Everything in the pictures is made up. The street map in the posting picture is © OpenStreetMap contributors.
 
-You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) with about 3 GB of free memory and 8 GB of disk.
+## Features
 
-1. Double-click `start-services.bat`. The first time takes several minutes. It makes `.env` with random passwords.
-2. Open <http://localhost:8300>.
-3. Double-click `stop-services.bat` to stop. The data is kept.
+- Warnings on a map and as a list, for the whole country or one of 340 Divisional Secretariat divisions
+- Post with a pin, vote (three confirm a warning), comment, and get an email when it changes ("Notify me")
+- **Private:** comments show "Member 2", not a name, and the site never asks where you are
+- **Reading never waits for the database:** if it is down, the last list stays and says how old it is
+- One admin reviews reported and disputed warnings and comments, and blocks people; every admin change is logged
+- Light and dark themes. No saved places and no browser alerts
 
-**Admin:** open <http://localhost:8300/admin> and sign in with `admin@landalert.example` and the `ADMIN_PASSWORD` in your `.env`. It is not in
-the menu. To choose your own password (10 characters or more, letters and digits only), change it in `.env` and start again: that also signs the admin out everywhere.
-There is no reset by mail. To use another address, add `ADMIN_EMAIL=` with it to `.env`.
+## Tech
 
-Every mail the site sends, such as the code for a new account, stays on this computer, in the test inbox at <http://localhost:8303>. None reaches
-a real address. The street map needs the internet, and nobody can post without that map. The rest works without.
-
-**Sample data:** double-click `load-sample-data.bat` while the site runs. It loads 300 made-up people and about 560 warnings from all 25 districts, about 300 of them
-active, with times counted back from now. They end after 3 to 6 hours like real ones, so load again shortly before a demo. Loading replaces the older samples and
-is refused when the database has any account besides the admin and the samples. The same file removes them. Each is marked "Sample" on every page.
-Sign in with the `SAMPLE_PASSWORD` in your `.env` as `nimal@example.com` (one own warning in Kandy, and a damaged building near it that needs one more confirmation),
-`newcomer@example.com` (joined three hours ago, votes count like any other) or `blocked@example.com` (blocked by the admin).
-
-On Linux or macOS: copy `.env.example` to `.env`, fill in the five values (letters and digits, starting with a letter),
-then `docker compose up -d --build --wait`. For the samples: `docker compose run --rm --build sample-data load` (or `remove`).
+| Part | Technologies |
+|---|---|
+| `web/` | Angular 22, TypeScript, Leaflet with OpenStreetMap, served by nginx |
+| `api/` | Java 17, Spring Boot 4, Flyway |
+| Database | Oracle Database Free, with the posting and voting rules in PL/SQL |
+| Running and testing | Docker Compose, Mailpit, JUnit, Testcontainers, Vitest, Playwright, axe, GitHub Actions |
 
 ## How it fits together
 
@@ -66,67 +43,43 @@ browser -> web (nginx, :8300) -> /api -> api (Spring Boot, :8301) -> oracle (:83
                                                                        -> mail (test inbox, :8303)
 ```
 
-| Folder | Holds |
-|---|---|
-| `api/` | Java 17, Spring Boot. One package per feature. Flyway migrations in `src/main/resources/db/migration` |
-| `web/` | Angular. Texts in `src/app/i18n`, colours and sizes in `src/styles/tokens.css` |
-| `database/` | Runs once on a new database: makes the API's own limited account |
-| `fixtures/` | The divisions: names, shapes, other spellings |
-| `docs/` | The logo and the pictures for this page |
-| `scripts/` | Make the division migration, the map, the logo and the small fonts of the language buttons; checks used by the launchers and CI |
+`database/` makes the API's limited account, `fixtures/` holds the divisions, `scripts/` builds generated files and checks the repo.
 
-Rules worth knowing:
+**Design rules**
 
-- **Two database accounts.** Flyway signs in as the owner of the tables. The API can only do what a migration grants it.
-- **Accounts.** The session cookie is `HttpOnly`, sessions and limits are kept in the database, and every write needs the
-  `XSRF-TOKEN` cookie sent back as the `X-XSRF-TOKEN` header, which Angular does by itself. Everything under `/api/v1/me` needs an
-  account; `AccessTest` fails when another address is open to guests without being on its list.
-- **No answer tells who has an account**, and no email address or password is ever logged.
-- **One admin**, the account with the address in `ADMIN_EMAIL`. The server makes it at the start, and nobody can sign up with that address,
-  reset it or delete it. Everything under `/api/v1/admin` is for the admin only, checked on every request.
-- **Every admin change is logged** in `admin_log`, in the same transaction as the change (`AdminLog.add`). The API's database account can add
-  a line and read the log. It cannot change or delete one, or choose its time.
-- **The site never asks where someone is.** The only spot it knows is the pin that a person sets, and everyone can see that. nginx also turns the browser's location off
-  (`geolocation=()`), and a browser test fails if a page asks for it.
-- **Every vote counts at once, one for each person and warning.** Three confirm a warning. The admin blocks and unblocks by hand; nothing blocks by itself.
-- **"Notify me" never slows a vote.** Voting and hiding know nothing about emails. Once a minute the API compares each warning with what every person who
-  pressed the button was told last, and mails the newest state, at least 10 minutes after the last one. Each email is claimed in the database first, so two copies of the
-  API do not send it twice. The links start with `SITE_ADDRESS` (`http://localhost:8300` unless `.env` says otherwise).
-- **Comments show a number, not a person.** "Member 2" is the same person on one warning and means nothing on another. The database package gives the number, from a
-  counter that only goes up. The account behind it never leaves the server, except to the admin for a reported comment. Comments go with their account, unlike votes.
-- **Warnings are called reports in the code.** The API's database account can only read them. Every change goes through the PL/SQL package `report_rules`
-  (`R__report_rules.sql`, which Flyway runs again when it changes), because that is where two people acting at the same moment meet.
-- **Reading is for everyone and never waits for the database.** `ReportBoard` keeps the active reports in memory and reads them again every 5 seconds. When it cannot,
-  the answer has `live: false` and the time of the last reading. `PublicReading` hides the session cookie on these addresses, so signed-in people are treated the same.
-- **The pages share one list** (`web/src/app/api/reports.ts`), read again every 30 seconds while someone looks. It stays when the server fails, and goes by the server's clock,
-  because the one of a phone can be wrong.
-- **The public list is written and zipped once** for each reading and sent to everyone as it is. Doing it for each visitor was the first thing to become slow.
-  When many people post or vote at the same moment, they share one new reading, which starts after their changes were saved.
-- **Sample data** is a program of its own in the API's image (`SampleData`), which signs in as the owner of the tables. The site has no address for it. It plays
-  made-up posts, votes and comments through `report_rules` and then moves their times back. What a sample person posts by hand is marked as a sample too.
-- **The street map** ([Leaflet](https://leafletjs.com) with pictures from OpenStreetMap) loads only when it is chosen, because OpenStreetMap then sees the
-  visitor's address. It is the only other site the Content-Security-Policy allows.
-  It opens on the area chosen before, or on the whole island, and gives no spot before one picture was loaded. Its free server is not for heavy use or for robots, so the browser tests use a fake one.
-- **With HTTPS**, set `COOKIE_SECURE=true` in `.env`.
-- **Translations are typed.** A text missing in Sinhala or Tamil stops the build. A visitor loads only the chosen language.
-- **No component styles and no inline styles.** The Content-Security-Policy blocks them, and the linter refuses them.
-- **Yellow, amber and red are only for the warnings themselves.**
-- **No PDFs, `.env` files or passwords in git.** `scripts/check-repo.sh` fails if one gets in, under any name.
+- The API's database account only does what a migration grants; warnings change only through the PL/SQL package `report_rules`, where simultaneous actions meet.
+- Sessions use an `HttpOnly` cookie, every write needs a CSRF token, and no answer reveals who has an account.
+- A strict Content-Security-Policy: no inline styles, and OpenStreetMap is the only outside site. The street map loads only when chosen.
+- A text missing in Sinhala or Tamil stops the build.
+
+## Run it (Windows)
+
+Needs [Docker Desktop](https://www.docker.com/products/docker-desktop/) with about 3 GB of free memory and 8 GB of disk.
+
+1. Double-click `start-services.bat`. It makes `.env` with random passwords; the first start takes several minutes.
+2. Open <http://localhost:8300>.
+3. Stop with `stop-services.bat`. The data is kept.
+
+- **Admin:** <http://localhost:8300/admin>, `admin@landalert.example` and the `ADMIN_PASSWORD` in `.env`. To change it (10+ letters and digits), edit `.env` and start again. `ADMIN_EMAIL=` sets another address.
+- **Mail** never leaves the computer; read it at <http://localhost:8303>.
+- **Internet** is needed for the street map, and so for posting.
+- **Sample data:** `load-sample-data.bat` (while the site runs) loads 300 made-up people and about 560 warnings, marked "Sample"; the same file removes them. It is refused if other accounts exist. The warnings expire in hours, so load shortly before a demo. Sign in with `SAMPLE_PASSWORD` as `nimal@example.com`, `newcomer@example.com` or `blocked@example.com`.
+- **Linux or macOS:** copy `.env.example` to `.env`, fill in the five values (letters and digits, starting with a letter), then `docker compose up -d --build --wait`. Samples: `docker compose run --rm --build sample-data load` (or `remove`).
+- **With HTTPS,** set `COOKIE_SECURE=true`.
 
 ## Work on it
 
-Needs Java 17 and Node 22. The tests start their own throwaway Oracle, so **stop the site first** if Docker has less than
-6 GB of memory.
+Needs Java 17 and Node 22. Tests start their own Oracle, so stop the site first if Docker has under 6 GB of memory.
 
 | Do | In | Run |
 |---|---|---|
 | API tests | `api/` | `./mvnw verify` |
 | After changing the API | `api/`, then `web/` | `./mvnw test -Dopenapi.write=true`, then `npm run types` |
-| Web checks | `web/` | `npm ci`, then `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` |
+| Web checks | `web/` | `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` |
 | Live reload | `web/` | `docker compose stop web`, then `npm start` |
-| Whole-site tests (site running) | `web/` | `npm run e2e` |
-| Everyone in one journey: guest, new and sample accounts, someone blocked, the admin (load the sample data before each run) | `web/` | `npm run e2e:samples` |
-| Mail and database stopped and back (site running, about a minute) | `web/` | `npm run e2e:stop`, alone: it stops the site's own containers for a moment |
+| Browser tests (site running) | `web/` | `npm run e2e` |
+| Full journey (load sample data first) | `web/` | `npm run e2e:samples` |
+| Mail and database outage (run alone, about a minute) | `web/` | `npm run e2e:stop` |
 | Before a commit | project folder | `bash scripts/check-repo.sh` |
 
 ## Measured, and not checked
