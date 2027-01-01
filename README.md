@@ -148,7 +148,8 @@ All on one computer, with made-up people and warnings (2026-12-30). There is no 
 
 ## Sources and licences
 
-The code is under the [MIT licence](LICENSE). The photos, fonts and area data are not: they keep their own licences, below.
+Copyright (c) 2026 Induwara Ihalavithana. All rights reserved.
+The photos, fonts and area data belong to others: they keep their own licences, below.
 
 Area names and shapes: [lk_admin_regions](https://github.com/nuuuwan/lk_admin_regions) (MIT). Fonts: Noto Sans (SIL Open Font License);
 `web/src/styles/fonts/name-*.woff2` are cut-down copies of it, with only a few letters, under the same licence.
